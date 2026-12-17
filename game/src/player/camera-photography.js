@@ -6,6 +6,7 @@ import { worldToScreen } from '../render/follow-camera.js';
 import { setFlashLamp } from '../render/lighting-compositor.js';
 import { refreshPreview, starText } from './photo-scoring.js';
 import { acceptShot, say } from '../story/targets-and-moments.js';
+import { cropPrint, jpegOf, printId, rememberPrint } from './photo-film.js';
 
 const STAR_LINE = [
   '',
@@ -15,15 +16,6 @@ const STAR_LINE = [
   'Crisp! Frame it.',
   'FIVE STARS. Pulitzer. Pulitzer!',
 ];
-
-function makeCanvas(width, height) {
-  if (typeof document === 'undefined') return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  return { canvas, ctx };
-}
 
 export function createPhotography() {
   return {
@@ -73,6 +65,10 @@ function takeShot(session, world, input) {
     key: !!best?.score.key,
     caption: best?.subject.name || 'Nothing much',
     age: 0,
+    x: ruby.x,
+    y: ruby.y,
+    flash: !!photo.flashOn,
+    levelId: session.levelId,
   };
   photo.shots.push(shot);
   photo.show = shot;
@@ -175,21 +171,30 @@ export function stampPendingPhoto(canvas, session) {
   photo.pending = null;
   const shot = photo.show;
   if (!shot || typeof document === 'undefined') return;
-  const dpr = canvas.width / CONFIG.logicalWidth;
-  const sw = 320;
-  const sh = 240;
+  const sw = 168;
+  const sh = 126;
   const aim = pending.aim || photo.aim;
-  let sx = aim.x - sw / 2;
-  let sy = aim.y - sh / 2;
-  sx = Math.max(0, Math.min(CONFIG.logicalWidth - sw, sx));
-  sy = Math.max(CONFIG.hudTop, Math.min(CONFIG.hudTop + CONFIG.rows * CONFIG.tileSize - sh, sy));
-  const frame = makeCanvas(sw, sh);
-  if (!frame) return;
-  frame.ctx.drawImage(canvas, sx * dpr, sy * dpr, sw * dpr, sh * dpr, 0, 0, sw, sh);
-  shot.thumb = frame.canvas;
+  const sx = Math.max(sw / 2, Math.min(CONFIG.logicalWidth - sw / 2, aim.x));
+  const sy = Math.max(CONFIG.hudTop + sh / 2, Math.min(CONFIG.hudTop + CONFIG.rows * CONFIG.tileSize - sh / 2, aim.y));
+  const frame = cropPrint(canvas, sx, sy, sw, sh, !!shot.flash);
+  shot.thumb = frame;
+  shot.image = frame;
+  shot.evidenceId = shot.qualified?.[0]?.subject?.evidenceId || (shot.gag ? 'gag' : '');
+  if (shot.evidenceId || shot.gag) {
+    try {
+      shot.jpeg = jpegOf(frame);
+      rememberPrint({
+        id: printId({ levelId: session.levelId, evidenceId: shot.evidenceId || shot.label }),
+        gag: !!shot.gag,
+        jpeg: shot.jpeg,
+      });
+    } catch {
+      /* storage full or blocked */
+    }
+  }
   for (const hit of shot.qualified || []) {
     const item = session.story?.evidence?.find((entry) => entry.id === hit.subject.evidenceId);
-    if (item?.got) item.thumb = frame.canvas;
+    if (item?.got) item.thumb = frame;
   }
 }
 

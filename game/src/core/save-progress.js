@@ -1,5 +1,6 @@
 import { normalizeDifficulty } from './difficulty.js';
 import { rankValue } from './score-and-grade.js';
+import { jpegOf, printId, rememberPrint } from '../player/photo-film.js';
 
 const STORAGE_KEY = 'exposure-hotel-velvet';
 
@@ -61,15 +62,27 @@ export function saveProgress(progress) {
 }
 
 function photoId(photo) {
-  return photo.id || `${photo.levelId}:${photo.evidenceId || photo.label}`;
+  return printId(photo);
 }
 
-/** Keep the sharper print of each evidence shot. */
+/** Keep the sharper print of each evidence shot. The pixels live in the print store. */
 export function recordPhoto(save, photo) {
   if (!Array.isArray(save.album)) save.album = [];
-  const next = { ...photo, id: photoId(photo), stars: photo.stars || 0 };
+  const id = photoId(photo);
+  const source = photo.image || photo.thumb;
+  if (source && typeof document !== 'undefined') {
+    try {
+      rememberPrint({ id, gag: !!photo.gag, jpeg: photo.jpeg || jpegOf(source) });
+    } catch {
+      /* quota or a canvas that cannot encode */
+    }
+  }
+  const next = { ...photo, id, stars: photo.stars || 0 };
   delete next.image;
   delete next.thumb;
+  delete next.jpeg;
+  delete next.qualified;
+  delete next.preview;
   const prev = save.album.findIndex((item) => item.id === next.id);
   if (prev >= 0) {
     if ((save.album[prev].stars || 0) > next.stars) return save.album[prev];
