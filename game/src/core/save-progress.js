@@ -6,7 +6,15 @@ function emptyProgress() {
     album: [],
     ending: null,
     disguise: false,
-    settings: { volume: 0.8, difficulty: 'standard', hints: true },
+    settings: {
+      volume: 0.8,
+      master: 0.8,
+      music: 0.72,
+      sfx: 0.9,
+      muted: false,
+      difficulty: 'standard',
+      hints: true,
+    },
   };
 }
 
@@ -16,10 +24,14 @@ export function loadProgress() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return emptyProgress();
     const data = JSON.parse(raw);
+    const settings = { ...emptyProgress().settings, ...(data.settings ?? {}) };
+    if (data.settings && data.settings.master == null && data.settings.volume != null) {
+      settings.master = data.settings.volume;
+    }
     return {
       ...emptyProgress(),
       ...data,
-      settings: { ...emptyProgress().settings, ...(data.settings ?? {}) },
+      settings,
     };
   } catch {
     return emptyProgress();

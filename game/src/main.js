@@ -8,6 +8,7 @@ import { getLevel } from './levels/level-index.js';
 import { createDebugRenderer } from './render/renderer.js';
 import { loadLevel } from './world/level-loader.js';
 import { createPlaySession, fastForwardReview, updatePlaySession } from './world/play-session.js';
+import { createHotelAudio } from './audio/sound-effects.js';
 
 const canvas = document.querySelector('#game');
 const ctx = canvas.getContext('2d');
@@ -35,6 +36,7 @@ const debug = params.get('debug') === '1';
 const pose = params.get('pose') || '';
 const view = params.get('view') || '';
 const seed = Number(params.get('seed') ?? '1') || 1;
+const screen = params.get('screen') || '';
 
 window.__EXPOSURE__ = { ready: false, screens: [], level: levelId, review };
 
@@ -45,6 +47,8 @@ const input = createInputControls(canvas, CONFIG.logicalWidth, CONFIG.logicalHei
 const scenes = createSceneManager();
 const renderer = createDebugRenderer(ctx, canvas);
 const session = createPlaySession(world, save, pose, view);
+const audio = createHotelAudio(save, { levelId, screen });
+window.__EXPOSURE__.audio = audio;
 const frameState = { simTime: 0, review, debug, seed, pose, rng, save, input, session };
 
 const paint = (alpha) => {
@@ -58,6 +62,7 @@ scenes.register('level', {
     if (!review) {
       frameState.simTime += dt;
       updatePlaySession(session, input, world, save, dt);
+      audio.follow(session, world, input, frameState.simTime);
     }
     input.endFrame();
   },
