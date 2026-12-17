@@ -85,8 +85,15 @@ export function updateRuby(session, input, world, dt) {
     ruby.vx = 0;
     ruby.vy = 0;
     ruby.moving = false;
-    ruby.stance = 'hidden';
-    ruby.aiming = false;
+    const peek = (ruby.hideSpot?.char === 'u' || ruby.hideSpot?.char === 'p') && !!input.mouse.right;
+    ruby.aiming = peek;
+    ruby.stance = peek ? 'aim' : 'hidden';
+    if (peek && session.camera) {
+      const worldPoint = screenToWorld(session.camera, input.mouse.x, input.mouse.y);
+      const dx = worldPoint.x / CONFIG.tileSize - ruby.x;
+      const dy = (worldPoint.y - CONFIG.hudTop) / CONFIG.tileSize - ruby.y;
+      if (dx * dx + dy * dy > 0.002) ruby.facing = Math.atan2(dy, dx);
+    }
     return;
   }
 

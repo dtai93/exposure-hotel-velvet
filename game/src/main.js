@@ -9,6 +9,7 @@ import { createDebugRenderer } from './render/renderer.js';
 import { loadLevel } from './world/level-loader.js';
 import { runSmokeDrill } from './core/smoke-drill.js';
 import { presentReviewVoices } from './story/earpiece-tofu.js';
+import { evidenceComplete, touchExit } from './story/targets-and-moments.js';
 import { createPlaySession, fastForwardReview, restartPlaySession, updatePlaySession } from './world/play-session.js';
 import { createHotelAudio } from './audio/sound-effects.js';
 import { createTitleScreen } from './ui/screen-title.js';
@@ -108,7 +109,9 @@ scenes.register('level', {
       updatePlaySession(live.session, input, live.world, save, dt);
       audio.follow(live.session, live.world, input, frameState.simTime);
       const leave = input.pressed('Escape') && !live.session.busted;
-      const clear = rubyAtExit();
+      const atExit = rubyAtExit();
+      const clear = atExit && evidenceComplete(live.session);
+      if (atExit && !clear) touchExit(live.session);
       input.endFrame();
       if (leave) scenes.go('pause');
       else if (clear) scenes.go('cutscene', { scene: 'outro', levelId: live.world.id, then: 'cleared' });

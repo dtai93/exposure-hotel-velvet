@@ -3,10 +3,13 @@ import { drawAlertNet } from '../ai/alert-network.js';
 import { drawCameraBodies, drawCameraCones } from '../ai/cctv-camera.js';
 import { drawGadgetHud, drawGadgetWorld } from '../player/gadgets.js';
 import { drawEarpiece } from '../story/earpiece-tofu.js';
+import { drawStoryMarks } from '../story/targets-and-moments.js';
 import { drawNpcGags, drawSpeechBubbles } from '../story/npc-gags.js';
 import { drawHearingChrome, drawHearingFloor } from '../ai/hearing-and-noise.js';
 import { drawDoorOverlays } from '../world/doors-and-keycards.js';
 import { drawHidingJuice } from '../world/hiding-spots.js';
+import { drawAimWorld, drawPhotoChrome, stampPendingPhoto } from '../player/camera-photography.js';
+import { refreshPreview } from '../player/photo-scoring.js';
 import { drawUniforms } from '../player/disguise.js';
 import { drawAlertOverlay } from './alert-overlay.js';
 import { paintCharacter, paintFlashlightPool, paintOverheadIcon } from './character-painter.js';
@@ -124,6 +127,7 @@ export function createDebugRenderer(ctx, canvas) {
         for (const actor of [session.ruby, ...session.cast]) placeActor(actor, alpha);
       }
       lighting.composite(ctx, world, time);
+      if (session?.ruby?.aiming) refreshPreview(session, world);
       if (session) {
         paintConeFills(ctx, session, time);
         const people = [session.ruby, ...session.cast];
@@ -145,6 +149,8 @@ export function createDebugRenderer(ctx, canvas) {
         drawHearingChrome(ctx, session);
         drawAlertNet(ctx, session);
         drawHidingJuice(ctx, session, TOP);
+        drawStoryMarks(ctx, session, world, time);
+        drawAimWorld(ctx, session);
         const blend = camera?.blend || 0;
         if (blend > 0.04) {
           ctx.fillStyle = `rgba(6, 4, 12, ${0.58 * blend})`;
@@ -159,6 +165,7 @@ export function createDebugRenderer(ctx, canvas) {
         }
       }
       ctx.restore();
+      if (session) stampPendingPhoto(canvas, session);
       post.apply(ctx, world, time);
       drawAlertOverlay(ctx, session, time);
       if (session) drawSpeechBubbles(ctx, session);
@@ -170,6 +177,7 @@ export function createDebugRenderer(ctx, canvas) {
       }
       if (!frame.hideChrome) {
         drawHud(ctx, world, frame);
+        drawPhotoChrome(ctx, session, time);
         drawEarpiece(ctx, session);
         drawGadgetHud(ctx, session);
       }

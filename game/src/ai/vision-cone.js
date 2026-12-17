@@ -346,13 +346,14 @@ export function sightOnRuby(tiles, guard, ruby, angle, range) {
 
 /** White camera wedge. Lens t is 0 at 28 mm and 1 at 200 mm. */
 export function updateCameraCone(ruby, tiles, lensT) {
-  if (!ruby.aiming || ruby.hidden) {
+  if (!ruby.aiming) {
     ruby.aimCone = null;
     return;
   }
   const t = Math.max(0, Math.min(1, lensT || 0));
-  const degrees = CONFIG.camera.coneDegWide
+  let degrees = CONFIG.camera.coneDegWide
     + (CONFIG.camera.coneDegTight - CONFIG.camera.coneDegWide) * t;
+  if (ruby.hidden) degrees = Math.min(40, degrees);
   const range = CONFIG.camera.rangeTilesWide
     + (CONFIG.camera.rangeTilesTight - CONFIG.camera.rangeTilesWide) * t;
   ruby.aimCone = castCone(tiles, ruby.x, ruby.y, ruby.facing || 0, (degrees * Math.PI) / 180, range);

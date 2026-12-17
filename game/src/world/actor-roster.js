@@ -83,6 +83,8 @@ function makeActor(person, role) {
     fade: 1,
     inWater: !!person.inWater,
     pocket: person.pocket || null,
+    beside: person.beside || null,
+    respawn: person.respawn || null,
     age: 0,
     aiming: false,
     stance: 'walk',
@@ -209,6 +211,7 @@ export function updateRoutes(actors, world, dt) {
       actor.age += dt;
       continue;
     }
+    if (actor.role === 'target' && (actor.id === 'richard' || actor.id === 'countess' || actor.id === 'victoria' || actor.id === 'nico')) continue;
     actor.prevX = actor.x;
     actor.prevY = actor.y;
     stepActor(actor, dt);

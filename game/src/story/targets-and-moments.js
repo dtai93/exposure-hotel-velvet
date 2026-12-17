@@ -1,6 +1,7 @@
 /** Richard, the Countess, Victoria and Nico. Loops, key moments, evidence. */
 import { CONFIG } from '../config.js';
 import { ensureDestination, stepToward } from '../ai/patrol-routes.js';
+import { pingEarpiece } from './earpiece-tofu.js';
 import { refreshLook } from '../world/actor-roster.js';
 import { cellAt } from '../world/tile-grid.js';
 
@@ -103,6 +104,7 @@ export function say(session, text, seconds = 4.2) {
   if (!story || !text) return;
   story.line = text;
   story.lineLife = seconds;
+  pingEarpiece(session, text, 'story');
 }
 
 export function evidenceComplete(session) {
@@ -134,6 +136,8 @@ export function acceptShot(session, shot) {
       if (shot.thumb) item.thumb = shot.thumb;
     }
     if (fresh) gained = true;
+    session.evidence = session.evidence || {};
+    session.evidence[item.id] = true;
   }
   if (gained && session.noteEvidence) session.noteEvidence(shot.qualified[0].subject.evidenceId);
   if (gained && evidenceComplete(session) && !story.announced) {

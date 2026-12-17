@@ -3,6 +3,8 @@ import { createCameras, updateCameras } from '../ai/cctv-camera.js';
 import { refreshGuardVision, updateGuardMinds } from '../ai/guard-brain.js';
 import { createHearing, updateHearing } from '../ai/hearing-and-noise.js';
 import { updateCameraCone } from '../ai/vision-cone.js';
+import { createPhotography, pinAim, updatePhotography } from '../player/camera-photography.js';
+import { refreshPreview } from '../player/photo-scoring.js';
 import { createDisguise, updateDisguise } from '../player/disguise.js';
 import { createGadgets, updateGadgets } from '../player/gadgets.js';
 import { createRuby, updateRuby } from '../player/ruby-controller.js';
@@ -10,6 +12,7 @@ import { createEarpiece, updateEarpiece } from '../story/earpiece-tofu.js';
 import { updateNpcGags } from '../story/npc-gags.js';
 import { createFollowCamera, snapFollowCamera, updateFollowCamera } from '../render/follow-camera.js';
 import { createCast, updateRoutes } from './actor-roster.js';
+import { createStory, stageCameraShot, updateStory } from '../story/targets-and-moments.js';
 import { createDoorState, updateDoors } from './doors-and-keycards.js';
 import { createHidingSpots, updateHiding } from './hiding-spots.js';
 import { cellAt } from './tile-grid.js';
@@ -165,13 +168,6 @@ function decayJuice(session, dt) {
   if (session.nearMiss > 0) session.nearMiss = Math.max(0, session.nearMiss - dt);
 }
 
-function zoomLens(session, input) {
-  if (!input.mouse.wheel) return;
-  const next = Math.max(0, Math.min(1, session.lens.t - input.mouse.wheel * 0.08));
-  session.lens.t = next;
-  session.lens.mm = Math.round(28 + next * (200 - 28));
-}
-
 /** Ruby, the cast, doors, hiding spots, guards and the follow camera. */
 export function createPlaySession(world, save, pose, view) {
   const ruby = createRuby(world);
@@ -199,6 +195,8 @@ export function createPlaySession(world, save, pose, view) {
     cameras: createCameras(world),
     gadgets: createGadgets(world),
     earpiece: createEarpiece(world),
+    story: createStory(world),
+    photo: createPhotography(),
     radioLines: [],
     stats: { nearMisses: 0, alerts: 0 },
     masked: 0,
@@ -237,20 +235,20 @@ export function updatePlaySession(session, input, world, save, dt) {
   if (session.slow > 0) dt = real * 0.6;
   session.time = (session.time || 0) + dt;
   session.interact.used = false;
-  zoomLens(session, input);
   updateRuby(session, input, world, dt);
   updateGadgets(session, input, world, dt);
   updateHiding(session, input, world, dt);
   updateDoors(session, input, world, dt);
   updateDisguise(session, input, world, save);
+  updateStory(session, world, dt);
   updateRoutes(session.cast, world, dt);
   updateCameras(session, world, dt);
+  updatePhotography(session, input, world, dt);
   updateGuardMinds(session, world, dt);
   updateHearing(session, world, dt);
   updateNpcGags(session, world, dt);
   updateEarpiece(session, world, input, dt);
   syncAlertLevel(session, session.cast.filter((actor) => actor.mind === 'guard'));
-  updateCameraCone(session.ruby, world.tiles, session.lens.t);
   updateFollowCamera(session.camera, session, input, real);
   decayJuice(session, real);
   tickAlertJuice(session, real);
@@ -265,13 +263,18 @@ export function fastForwardReview(session, input, world, save, seconds) {
   if (session.busted) restartPlaySession(session, world, save);
   if (session.pose === 'walk') applyWalkPose(session);
   if (session.pose === 'aim') applyAimPose(session, world);
-  if (session.pose === 'photo') applyPhotoPose(session, world);
   if (session.pose === 'bar') applyBarPose(session);
   if (session.pose === 'disguise') applyDisguisePose(session);
   if (session.pose) {
     refreshGuardVision(session, world);
+    if (session.busted) session.busted = null;
+    if (session.pose === 'photo' || session.pose === 'shot') stageCameraShot(session, world);
     updateCameraCone(session.ruby, world.tiles, session.lens.t);
     if (session.pose === 'walk') applyWalkPose(session);
     snapFollowCamera(session.camera, session);
+    if (session.ruby?.aiming) {
+      refreshPreview(session, world);
+      pinAim(session);
+    }
   }
 }

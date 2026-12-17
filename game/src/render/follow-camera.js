@@ -51,6 +51,15 @@ export function screenToWorld(cam, sx, sy) {
   };
 }
 
+/** World pixel (same space as the follow camera) back to a logical screen pixel. */
+export function worldToScreen(cam, wx, wy) {
+  const zoom = cam?.zoom || 1;
+  return {
+    x: PLAY_X + (wx - cam.x) * zoom,
+    y: PLAY_Y + (wy - cam.y) * zoom,
+  };
+}
+
 function lookahead(cam, ruby, input) {
   const maxPx = 4 * CONFIG.tileSize;
   const origin = rubyPixel(ruby);

@@ -28,15 +28,35 @@ const POWER = {
 const DIR = { east: 0, south: Math.PI / 2, west: Math.PI, north: -Math.PI / 2 };
 
 let active = null;
+let burst = null;
+
+/** A short camera-flash lamp. x and y are map pixels, under the HUD. */
+export function setFlashLamp(lamp) {
+  burst = lamp && lamp.power > 0 ? lamp : null;
+}
+
+export function hasLightmap() {
+  return !!active?.grid;
+}
 
 /** Light 0..1 at a map pixel. y starts at the top row of the level, under the HUD. */
 export function getLightLevelAt(x, y) {
   const grid = active?.grid;
-  if (!grid) return 0;
   const col = Math.floor(x / TILE);
   const row = Math.floor(y / TILE);
-  if (col < 0 || row < 0 || col >= COLS || row >= ROWS) return 0;
-  return grid[row][col];
+  let level = 0;
+  if (grid && col >= 0 && row >= 0 && col < COLS && row < ROWS) level = grid[row][col];
+  if (burst && burst.power > 0.04) {
+    const dx = x - burst.x;
+    const dy = y - burst.y;
+    const reach = 8 * TILE;
+    const dist = Math.hypot(dx, dy);
+    if (dist < reach) {
+      const fall = 1 - dist / reach;
+      level = Math.min(1, level + burst.power * fall * fall * 1.15);
+    }
+  }
+  return level;
 }
 
 function parseHex(hex) {
@@ -169,7 +189,7 @@ function resolveOrigin(raw, tiles) {
 }
 
 function isDynamic(raw) {
-  return !!(raw.flicker || raw.broken || raw.type === 'spot' || raw.type === 'neon');
+  return !!(raw.flicker || raw.broken || raw.type === 'spot' || raw.type === 'neon' || raw.type === 'flash');
 }
 
 function nominalGain(raw) {
@@ -552,6 +572,17 @@ function makeCanvas(width, height) {
   return { canvas, ctx };
 }
 
+function lightsWithFlash(data, world) {
+  if (!burst || burst.power < 0.04 || !data.segments) return data.lights;
+  const col = Math.max(0, Math.min(COLS - 1, Math.floor(burst.x / TILE)));
+  const row = Math.max(0, Math.min(ROWS - 1, Math.floor(burst.y / TILE)));
+  const raw = { col, row, radius: 8, type: 'flash', color: '#fff6ea' };
+  const light = prepareLight(raw, 90, data.segments, world.tiles);
+  light.dynamic = true;
+  light.power = 1.7 * burst.power;
+  return data.lights.concat(light);
+}
+
 /** Visibility polygons, soft light, bloom. Static lights stay cached. */
 export function createLightingCompositor() {
   const scratch = makeCanvas(HALF_W, HALF_H);
@@ -583,6 +614,7 @@ export function createLightingCompositor() {
     cache = {
       id: world.id,
       lights,
+      segments,
       grid: buildGrid(world, lights),
       staticPunch: bakeStatic(lights, 'punch'),
       staticTint: bakeStatic(lights, 'color'),
@@ -635,8 +667,9 @@ export function createLightingCompositor() {
     composite(ctx, world, time) {
       const data = ensure(world);
       const now = time || 0;
-      buildLayer(punch, data.staticPunch, data.lights, now, 'punch');
-      buildLayer(tint, data.staticTint, data.lights, now, 'color');
+      const lights = lightsWithFlash(data, world);
+      buildLayer(punch, data.staticPunch, lights, now, 'punch');
+      buildLayer(tint, data.staticTint, lights, now, 'color');
       buildOverlay(data);
       const top = CONFIG.hudTop;
       ctx.save();

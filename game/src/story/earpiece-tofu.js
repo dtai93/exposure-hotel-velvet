@@ -160,6 +160,12 @@ export function presentReviewVoices(session, world) {
     5: { id: 'hollis', who: 'MR. HOLLIS', text: 'Mother, the geese are in the stock market again…', tofu: BUG_INTRO },
     6: { id: 'richard', who: 'RICHARD', text: 'Should I read it first? Nah. Trust is pawsome.', tofu: LEVELS[6].intro[0].text },
   }[world.id] || { id: 'gus', who: 'GUS', text: 'Nothing ever happens in P2.', tofu: TUTORIAL.start };
+  if (session.pose === 'photo' || session.pose === 'shot') {
+    if (!session.earpiece) session.earpiece = createEarpiece(world);
+    session.earpiece.current = { text: card.tofu, kind: 'story', life: 90 };
+    session.earpiece.queue = [];
+    return;
+  }
   let actor = session.cast.find((item) => item.id === card.id)
     || session.cast.find((item) => item.role === 'npc')
     || session.cast.find((item) => item.role === 'guard');
