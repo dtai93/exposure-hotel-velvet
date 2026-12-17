@@ -184,9 +184,15 @@ function paintChrome(ctx, time, index, mode, sheet) {
   setFont(ctx, 600, 22, FONT);
   ctx.fillStyle = '#f6f1e8';
   ctx.fillText('One Night at Hotel Velvet', 58, 214);
-  setFont(ctx, 500, 16, FONT);
+  const tagline = "A stealth game. Get the shot. Don't be in one.";
+  let taglineSize = 16;
+  setFont(ctx, 500, taglineSize, FONT);
+  while (taglineSize > 11 && ctx.measureText(tagline).width > 430) {
+    taglineSize -= 0.5;
+    setFont(ctx, 500, taglineSize, FONT);
+  }
   ctx.fillStyle = '#f0c14a';
-  ctx.fillText("Get the shot. Don't be in one.", 58, 248);
+  ctx.fillText(tagline, 58, 248);
   ctx.strokeStyle = 'rgba(240, 193, 74, 0.45)';
   ctx.lineWidth = 1;
   ctx.beginPath();
