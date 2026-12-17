@@ -1,4 +1,5 @@
 import { CONFIG } from '../config.js';
+import { createMaterialBakery } from './material-bakery.js';
 
 const S = CONFIG.tileSize;
 const TOP = CONFIG.hudTop;
@@ -37,23 +38,36 @@ function label(ctx, text, x, y, size, color) {
   ctx.fillText(text, x, y);
 }
 
-/** Flat debug map: floors, merged props, lights, routes, start and exit. */
+/** Baked materials, with routes and labels only when ?debug=1. */
 export function createDebugRenderer(ctx, canvas) {
+  const bakery = createMaterialBakery();
   return {
     draw(world, frame) {
       const dpr = canvas.width / CONFIG.logicalWidth;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.imageSmoothingEnabled = true;
       ctx.clearRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
       ctx.fillStyle = '#100d12';
       ctx.fillRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
-      drawWorld(ctx, world);
-      drawHud(ctx, world, frame);
-      if (frame.input?.mouse.inside) {
-        const { x, y } = frame.input.mouse;
-        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(x - 4, y - 4, 8, 8);
+      const baked = bakery.canvasFor(world);
+      ctx.drawImage(baked, 0, TOP, CONFIG.logicalWidth, CONFIG.rows * S);
+      if (frame.debug) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, TOP, CONFIG.logicalWidth, CONFIG.rows * S);
+        ctx.clip();
+        drawRoutes(ctx, world);
+        drawProps(ctx, world);
+        drawMarkers(ctx, world);
+        ctx.restore();
+        if (frame.input?.mouse.inside) {
+          const { x, y } = frame.input.mouse;
+          ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(x - 4, y - 4, 8, 8);
+        }
       }
+      drawHud(ctx, world, frame);
     },
   };
 }

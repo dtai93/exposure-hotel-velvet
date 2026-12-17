@@ -1,0 +1,532 @@
+import { TILE, MAP_W, MAP_H, at, floorAt, hash01, clipCells } from './material-floors.js';
+
+const GOLD = {
+  2: '#e8c56a',
+  3: '#f0d2a4',
+  4: '#e6c478',
+  5: '#f3d29a',
+  6: '#e4c27a',
+};
+
+function paintLabel(ctx, text, x, y, color, size) {
+  ctx.font = `700 ${size}px Segoe UI, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(16, 12, 8, 0.82)';
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+}
+
+function paintThresholds(ctx, world) {
+  for (const line of world.tiles) {
+    for (const cell of line) {
+      const key = floorAt(world, cell.col, cell.row);
+      if (!key || key === '~' || key === '=' || key === ',') continue;
+      const east = floorAt(world, cell.col + 1, cell.row);
+      const south = floorAt(world, cell.col, cell.row + 1);
+      if (east && east !== key && east !== '~' && east !== '=' && east !== ',') {
+        brass(ctx, cell.col * TILE + TILE - 2, cell.row * TILE, 4, TILE);
+      }
+      if (south && south !== key && south !== '~' && south !== '=' && south !== ',') {
+        brass(ctx, cell.col * TILE, cell.row * TILE + TILE - 2, TILE, 4);
+      }
+    }
+  }
+}
+
+function brass(ctx, x, y, w, h) {
+  ctx.fillStyle = '#5e4b38';
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = '#f0e0bc';
+  if (w > h) ctx.fillRect(x, y, w, 1);
+  else ctx.fillRect(x, y, 1, h);
+  ctx.fillStyle = '#3a2c20';
+  if (w > h) ctx.fillRect(x, y + h - 1, w, 1);
+  else ctx.fillRect(x + w - 1, y, 1, h);
+}
+
+function paintCarpetBorders(ctx, world) {
+  const gold = GOLD[world.id] ?? '#e6c98a';
+  for (const line of world.tiles) {
+    for (const cell of line) {
+      if (floorAt(world, cell.col, cell.row) !== ',') continue;
+      const x = cell.col * TILE;
+      const y = cell.row * TILE;
+      const edges = [
+        [0, -1, (w) => [x, y, TILE, w], (w) => [x, y + w - 1, TILE, 1]],
+        [0, 1, (w) => [x, y + TILE - w, TILE, w], (w) => [x, y + TILE - w, TILE, 1]],
+        [-1, 0, (w) => [x, y, w, TILE], (w) => [x + w - 1, y, 1, TILE]],
+        [1, 0, (w) => [x + TILE - w, y, w, TILE], (w) => [x + TILE - w, y, 1, TILE]],
+      ];
+      for (const [dc, dr, band, hair] of edges) {
+        const n = at(world, cell.col + dc, cell.row + dr);
+        const nFloor = floorAt(world, cell.col + dc, cell.row + dr);
+        const blocked = !n || n.kind === 'wall' || n.kind === 'glass' || n.kind === 'column' || n.kind === 'keydoor';
+        const other = nFloor && nFloor !== ',' && nFloor !== '~';
+        if (!blocked && !other) continue;
+        const width = blocked ? 5 : 3;
+        const [bx, by, bw, bh] = band(width);
+        ctx.fillStyle = gold;
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.fillStyle = 'rgba(70, 46, 12, 0.55)';
+        const [hx, hy, hw, hh] = hair(width);
+        ctx.fillRect(hx, hy, hw, hh);
+      }
+    }
+  }
+}
+
+function paintHazardStripes(ctx, world) {
+  for (const line of world.tiles) {
+    for (const cell of line) {
+      if (floorAt(world, cell.col, cell.row) !== '=') continue;
+      const x = cell.col * TILE;
+      const y = cell.row * TILE;
+      const bands = [
+        [0, -1, x, y, TILE, 7],
+        [0, 1, x, y + TILE - 7, TILE, 7],
+        [-1, 0, x, y, 7, TILE],
+        [1, 0, x + TILE - 7, y, 7, TILE],
+      ];
+      for (const [dc, dr, rx, ry, rw, rh] of bands) {
+        const nFloor = floorAt(world, cell.col + dc, cell.row + dr);
+        if (nFloor == null || nFloor === '=') continue;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(rx, ry, rw, rh);
+        ctx.clip();
+        for (let i = -TILE; i < TILE * 2; i += 6) {
+          ctx.fillStyle = (Math.floor(i / 6) % 2 === 0) ? '#f2c314' : '#1a1814';
+          ctx.beginPath();
+          ctx.moveTo(x + i, y);
+          ctx.lineTo(x + i + 6, y);
+          ctx.lineTo(x + i + 6 + 20, y + TILE);
+          ctx.lineTo(x + i + 20, y + TILE);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+  }
+}
+
+function paintArrow(ctx, x, y, angle) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.fillStyle = '#f6c513';
+  ctx.beginPath();
+  ctx.moveTo(10, 0);
+  ctx.lineTo(-7, -5.5);
+  ctx.lineTo(-3.5, 0);
+  ctx.lineTo(-7, 5.5);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function frontOfStall(world, prop) {
+  const north = openSpan(world, prop.col, prop.row - 1, prop.w);
+  const south = openSpan(world, prop.col, prop.row + prop.h, prop.w);
+  const col = prop.col + (prop.w >> 1);
+  if (south >= north) return { col, row: prop.row + prop.h, back: 'north' };
+  return { col, row: prop.row - 1, back: 'south' };
+}
+
+function openSpan(world, col, row, w) {
+  let n = 0;
+  for (let i = 0; i < w; i += 1) {
+    const cell = at(world, col + i, row);
+    if (cell && cell.kind !== 'wall' && cell.kind !== 'column') n += 1;
+  }
+  return n;
+}
+
+/** Level 1 bay boxes, numbers, arrows and the limo's reserved stall. */
+function paintParking(ctx, world) {
+  if (world.id !== 1) return;
+  let stall = 12;
+  ctx.lineWidth = 2;
+  for (const prop of world.props) {
+    if (prop.char !== 'A') continue;
+    const x = prop.col * TILE;
+    const y = prop.row * TILE;
+    const w = prop.w * TILE;
+    const h = prop.h * TILE;
+    const limo = prop.note?.role === 'limo';
+    ctx.strokeStyle = limo ? '#f4f1ea' : '#f6c513';
+    ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
+    const front = frontOfStall(world, prop);
+    const stopY = front.back === 'north' ? y + 3 : y + h - 7;
+    ctx.fillStyle = '#5c5852';
+    ctx.fillRect(x + 8, stopY, w - 16, 4);
+    ctx.fillStyle = 'rgba(255,255,255,0.25)';
+    ctx.fillRect(x + 8, stopY, w - 16, 1);
+    const tx = x + w / 2;
+    const ty = front.back === 'north' ? y + h - 14 : y + 14;
+    if (limo) paintLabel(ctx, 'RESERVED', tx, ty, '#f7f4ee', 9);
+    else {
+      paintLabel(ctx, String(stall), tx, ty, '#f6c513', 12);
+      stall += 1;
+    }
+  }
+  const laneRows = new Set([1, 4, 9, 15, 18]);
+  for (const line of world.tiles) {
+    for (const cell of line) {
+      if (!laneRows.has(cell.row) || cell.col % 10 !== 5) continue;
+      if (cell.char !== 'c' && cell.char !== 'd') continue;
+      const left = at(world, cell.col - 1, cell.row);
+      const right = at(world, cell.col + 1, cell.row);
+      const open = (ch) => ch === 'c' || ch === 'd';
+      if (!open(left?.char) || !open(right?.char)) continue;
+      const angle = cell.row % 8 < 4 ? 0 : Math.PI;
+      paintArrow(ctx, cell.col * TILE + TILE / 2, cell.row * TILE + TILE / 2, angle);
+    }
+  }
+}
+
+function shadeEdge(ctx, x, y, w, h, toward, alpha) {
+  const x1 = toward === 'right' ? x + w : toward === 'left' ? x : x;
+  const y1 = toward === 'down' ? y + h : toward === 'up' ? y : y;
+  const x0 = toward === 'left' ? x + w : x;
+  const y0 = toward === 'up' ? y + h : y;
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  g.addColorStop(0, `rgba(0,0,0,${alpha})`);
+  g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(x, y, w, h);
+}
+
+function castsOcclusion(cell) {
+  return !cell || cell.kind === 'wall' || cell.kind === 'column' || cell.kind === 'keydoor';
+}
+
+function paintOcclusion(ctx, world) {
+  const depth = 11;
+  for (const line of world.tiles) {
+    for (const cell of line) {
+      if (cell.kind === 'wall') continue;
+      const x = cell.col * TILE;
+      const y = cell.row * TILE;
+      const n = at(world, cell.col, cell.row - 1);
+      const s = at(world, cell.col, cell.row + 1);
+      const w = at(world, cell.col - 1, cell.row);
+      const e = at(world, cell.col + 1, cell.row);
+      if (castsOcclusion(n)) shadeEdge(ctx, x, y, TILE, depth, 'down', 0.5);
+      if (castsOcclusion(s)) shadeEdge(ctx, x, y + TILE - depth, TILE, depth, 'up', 0.5);
+      if (castsOcclusion(w)) shadeEdge(ctx, x, y, depth, TILE, 'right', 0.5);
+      if (castsOcclusion(e)) shadeEdge(ctx, x + TILE - depth, y, depth, TILE, 'left', 0.5);
+      if (n?.kind === 'glass') shadeEdge(ctx, x, y, TILE, 6, 'down', 0.22);
+      if (s?.kind === 'glass') shadeEdge(ctx, x, y + TILE - 6, TILE, 6, 'up', 0.22);
+      if (w?.kind === 'glass') shadeEdge(ctx, x, y, 6, TILE, 'right', 0.22);
+      if (e?.kind === 'glass') shadeEdge(ctx, x + TILE - 6, y, 6, TILE, 'left', 0.22);
+    }
+  }
+}
+
+function passageAxis(world, cell) {
+  const w = at(world, cell.col - 1, cell.row)?.kind === 'wall';
+  const e = at(world, cell.col + 1, cell.row)?.kind === 'wall';
+  const n = at(world, cell.col, cell.row - 1)?.kind === 'wall';
+  const s = at(world, cell.col, cell.row + 1)?.kind === 'wall';
+  if ((w || e) && !(n && s)) return 'ns';
+  if (n || s) return 'ew';
+  return w || e ? 'ns' : 'ew';
+}
+
+function paintWoodLeaf(ctx, x, y, w, h) {
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  ctx.fillRect(x + 3, y + 3, w, h);
+  ctx.fillStyle = '#3f2a1c';
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = '#c4894a';
+  if (h > w) {
+    ctx.fillRect(x + 1, y + 2, w - 2, h * 0.38);
+    ctx.fillRect(x + 1, y + h * 0.54, w - 2, h * 0.38);
+  } else {
+    ctx.fillRect(x + 2, y + 1, w * 0.38, h - 2);
+    ctx.fillRect(x + w * 0.54, y + 1, w * 0.38, h - 2);
+  }
+}
+
+function paintOpenDoors(ctx, world) {
+  for (const line of world.tiles) {
+    for (const cell of line) {
+      if (cell.kind !== 'door') continue;
+      const x = cell.col * TILE;
+      const y = cell.row * TILE;
+      const axis = passageAxis(world, cell);
+      if (axis === 'ns') {
+        const hingeWest = at(world, cell.col - 1, cell.row)?.kind === 'wall';
+        const hx = hingeWest ? x : x + TILE - 8;
+        paintWoodLeaf(ctx, hx, y + 1, 8, 30);
+        ctx.fillStyle = '#f0d48a';
+        ctx.beginPath();
+        ctx.arc(hingeWest ? x + 4 : x + TILE - 4, y + 4, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const hingeNorth = at(world, cell.col, cell.row - 1)?.kind === 'wall';
+        const hy = hingeNorth ? y : y + TILE - 8;
+        paintWoodLeaf(ctx, x + 1, hy, 30, 8);
+        ctx.fillStyle = '#f0d48a';
+        ctx.beginPath();
+        ctx.arc(x + 4, hingeNorth ? y + 4 : y + TILE - 4, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+}
+
+function paintKeycardDoors(ctx, world) {
+  for (const line of world.tiles) {
+    for (const cell of line) {
+      if (cell.kind !== 'keydoor') continue;
+      const x = cell.col * TILE;
+      const y = cell.row * TILE;
+      const axis = passageAxis(world, cell);
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      if (axis === 'ns') ctx.fillRect(x + 2, y + 12, TILE - 4, 14);
+      else ctx.fillRect(x + 12, y + 2, 14, TILE - 4);
+      ctx.fillStyle = '#2b3036';
+      if (axis === 'ns') ctx.fillRect(x, y + 9, TILE, 14);
+      else ctx.fillRect(x + 9, y, 14, TILE);
+      ctx.fillStyle = '#6d4c34';
+      if (axis === 'ns') ctx.fillRect(x + 2, y + 12, TILE - 4, 8);
+      else ctx.fillRect(x + 12, y + 2, 8, TILE - 4);
+      const lx = axis === 'ns' ? x + TILE - 7 : x + TILE / 2;
+      const ly = axis === 'ns' ? y + TILE / 2 : y + TILE - 7;
+      const glow = ctx.createRadialGradient(lx, ly, 0, lx, ly, 8);
+      glow.addColorStop(0, 'rgba(255, 48, 64, 0.95)');
+      glow.addColorStop(1, 'rgba(255, 40, 50, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(lx, ly, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ff3144';
+      ctx.beginPath();
+      ctx.arc(lx, ly, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(lx - 0.6, ly - 0.6, 1.2, 1.2);
+    }
+  }
+}
+
+function paintPillars(ctx, world) {
+  for (const line of world.tiles) {
+    for (const cell of line) {
+      if (cell.kind !== 'column') continue;
+      const cx = (cell.col + 0.5) * TILE;
+      const cy = (cell.row + 0.5) * TILE;
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.beginPath();
+      ctx.ellipse(cx + 3.5, cy + 5, 13, 8.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const g = ctx.createRadialGradient(cx - 4, cy - 5, 1.5, cx, cy, 12);
+      g.addColorStop(0, '#c4bbb0');
+      g.addColorStop(0.5, '#6e675f');
+      g.addColorStop(1, '#2a2623');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 248, 240, 0.55)';
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.arc(cx - 1, cy - 1, 8, Math.PI * 1.05, Math.PI * 1.9);
+      ctx.stroke();
+    }
+  }
+}
+
+function paintWaterEdges(ctx, world) {
+  const coping = world.id === 4 ? '#e4e0d8' : '#efe6d6';
+  for (const line of world.tiles) {
+    for (const cell of line) {
+      if (cell.kind !== 'water') continue;
+      const x = cell.col * TILE;
+      const y = cell.row * TILE;
+      const sides = [
+        [0, -1, x, y, TILE, 7, x, y],
+        [0, 1, x, y + TILE - 7, TILE, 7, x, y + TILE - 1],
+        [-1, 0, x, y, 7, TILE, x, y],
+        [1, 0, x + TILE - 7, y, 7, TILE, x + TILE - 1, y],
+      ];
+      for (const [dc, dr, rx, ry, rw, rh, fx, fy] of sides) {
+        const n = at(world, cell.col + dc, cell.row + dr);
+        if (n?.kind === 'water') continue;
+        ctx.fillStyle = 'rgba(0, 24, 32, 0.4)';
+        ctx.fillRect(rx, ry, rw, rh);
+        ctx.fillStyle = 'rgba(236, 255, 255, 0.6)';
+        if (dr !== 0) ctx.fillRect(fx, fy, TILE, 1);
+        else ctx.fillRect(fx, fy, 1, TILE);
+        if (!n || n.kind === 'wall' || n.kind === 'glass') continue;
+        const nx = n.col * TILE;
+        const ny = n.row * TILE;
+        ctx.fillStyle = coping;
+        if (dr === -1) ctx.fillRect(nx, ny + TILE - 5, TILE, 5);
+        if (dr === 1) ctx.fillRect(nx, ny, TILE, 5);
+        if (dc === -1) ctx.fillRect(nx + TILE - 5, ny, 5, TILE);
+        if (dc === 1) ctx.fillRect(nx, ny, 5, TILE);
+        ctx.fillStyle = 'rgba(255,255,255,0.4)';
+        if (dr === -1) ctx.fillRect(nx, ny + TILE - 5, TILE, 1);
+        if (dr === 1) ctx.fillRect(nx, ny + 4, TILE, 1);
+        if (dc === -1) ctx.fillRect(nx + TILE - 5, ny, 1, TILE);
+        if (dc === 1) ctx.fillRect(nx + 4, ny, 1, TILE);
+      }
+    }
+  }
+}
+
+function paintGlassWalls(ctx, world) {
+  const glass = [];
+  for (const line of world.tiles) {
+    for (const cell of line) if (cell.kind === 'glass') glass.push(cell);
+  }
+  if (!glass.length) return;
+  ctx.save();
+  clipCells(ctx, glass);
+  ctx.fillStyle = 'rgba(168, 224, 230, 0.34)';
+  ctx.fillRect(0, 0, MAP_W, MAP_H);
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+  ctx.lineWidth = 1.6;
+  for (let i = -MAP_H; i < MAP_W + MAP_H; i += 18) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i + MAP_H * 0.85, MAP_H);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+  ctx.lineWidth = 5;
+  for (let i = -MAP_H; i < MAP_W + MAP_H; i += 70) {
+    ctx.beginPath();
+    ctx.moveTo(i + 8, 0);
+    ctx.lineTo(i + 8 + MAP_H * 0.85, MAP_H);
+    ctx.stroke();
+  }
+  ctx.restore();
+  for (const cell of glass) {
+    const x = cell.col * TILE;
+    const y = cell.row * TILE;
+    const n = at(world, cell.col, cell.row - 1);
+    const s = at(world, cell.col, cell.row + 1);
+    const w = at(world, cell.col - 1, cell.row);
+    const e = at(world, cell.col + 1, cell.row);
+    ctx.fillStyle = '#e7eef2';
+    if (!n || n.kind !== 'glass') ctx.fillRect(x, y, TILE, 3);
+    if (!s || s.kind !== 'glass') ctx.fillRect(x, y + TILE - 3, TILE, 3);
+    if (!w || w.kind !== 'glass') ctx.fillRect(x, y, 3, TILE);
+    if (!e || e.kind !== 'glass') ctx.fillRect(x + TILE - 3, y, 3, TILE);
+    ctx.fillStyle = '#66727a';
+    if (!n || n.kind !== 'glass') ctx.fillRect(x, y + 3, TILE, 1);
+    if (!s || s.kind !== 'glass') ctx.fillRect(x, y + TILE - 4, TILE, 1);
+    if (!w || w.kind !== 'glass') ctx.fillRect(x + 3, y, 1, TILE);
+    if (!e || e.kind !== 'glass') ctx.fillRect(x + TILE - 4, y, 1, TILE);
+    if (e?.kind === 'glass' && cell.col % 4 === 3) {
+      ctx.fillStyle = 'rgba(244, 250, 252, 0.9)';
+      ctx.fillRect(x + TILE - 1, y + 5, 2, TILE - 10);
+    }
+    if (s?.kind === 'glass' && cell.row % 4 === 3 && n?.kind === 'glass') {
+      ctx.fillStyle = 'rgba(244, 250, 252, 0.9)';
+      ctx.fillRect(x + 5, y + TILE - 1, TILE - 10, 2);
+    }
+  }
+}
+
+function paintWallCaps(ctx, world) {
+  for (const line of world.tiles) {
+    for (const cell of line) {
+      if (cell.kind !== 'wall') continue;
+      const x = cell.col * TILE;
+      const y = cell.row * TILE;
+      const h = hash01(cell.col, cell.row, 77);
+      const g = ctx.createLinearGradient(x, y, x + 4, y + TILE);
+      g.addColorStop(0, '#5a534e');
+      g.addColorStop(0.42, `rgb(${54 + (h * 10) | 0},${50 + (h * 8) | 0},${46 + (h * 6) | 0})`);
+      g.addColorStop(1, '#161311');
+      ctx.fillStyle = g;
+      ctx.fillRect(x, y, TILE, TILE);
+      ctx.fillStyle = '#f6f1ea';
+      ctx.fillRect(x, y, TILE, 3);
+      ctx.fillStyle = '#0d0c0b';
+      ctx.fillRect(x, y + TILE - 4, TILE, 4);
+      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      ctx.fillRect(x, y + 3, 1, TILE - 7);
+      if (h > 0.86) {
+        ctx.fillStyle = 'rgba(255,255,255,0.07)';
+        ctx.fillRect(x + 8, y + 12, 10, 1);
+      }
+    }
+  }
+}
+
+function paintExitSign(ctx, x, y) {
+  ctx.fillStyle = '#042615';
+  ctx.fillRect(x, y, 48, 15);
+  ctx.fillStyle = '#1fa34a';
+  ctx.fillRect(x + 1, y + 1, 46, 13);
+  ctx.fillStyle = '#e9ffef';
+  ctx.font = '700 10px Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('EXIT', x + 24, y + 8);
+}
+
+function paintExits(ctx, world) {
+  for (const line of world.tiles) {
+    for (const cell of line) {
+      if (cell.kind !== 'exit') continue;
+      const x = cell.col * TILE;
+      const y = cell.row * TILE;
+      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      let wall = [1, 0];
+      for (const dir of dirs) {
+        if (at(world, cell.col + dir[0], cell.row + dir[1])?.kind === 'wall') wall = dir;
+      }
+      const [dc, dr] = wall;
+      ctx.fillStyle = '#4a1218';
+      if (dc !== 0) {
+        const leafX = dc > 0 ? x + TILE - 28 : x + 1;
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.fillRect(leafX + 2, y + 8, 26, 8);
+        ctx.fillStyle = '#9a1f28';
+        ctx.fillRect(leafX, y + 3, 26, 7);
+        ctx.fillStyle = '#d5dee4';
+        ctx.fillRect(leafX + 4, y + 5, 16, 2.5);
+      } else {
+        const leafY = dr > 0 ? y + TILE - 28 : y + 1;
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.fillRect(x + 8, leafY + 2, 8, 26);
+        ctx.fillStyle = '#9a1f28';
+        ctx.fillRect(x + 3, leafY, 7, 26);
+        ctx.fillStyle = '#d5dee4';
+        ctx.fillRect(x + 5, leafY + 4, 2.5, 16);
+      }
+      let sx = x + TILE / 2 - 24 - dc * 6;
+      let sy = dr === 1 ? y + TILE - 18 : y + 2;
+      if (dr === 0) sy = y - 16;
+      sx = Math.max(6, Math.min(MAP_W - 54, sx));
+      sy = Math.max(4, Math.min(MAP_H - 20, sy));
+      paintExitSign(ctx, sx, sy);
+    }
+  }
+}
+
+/** Walls, glass, doors, pillars, exits, transitions and parking paint. */
+export function paintArchitecture(ctx, world) {
+  paintOcclusion(ctx, world);
+  paintThresholds(ctx, world);
+  paintCarpetBorders(ctx, world);
+  paintHazardStripes(ctx, world);
+  paintParking(ctx, world);
+  paintWaterEdges(ctx, world);
+  paintOpenDoors(ctx, world);
+  paintKeycardDoors(ctx, world);
+  paintPillars(ctx, world);
+  paintGlassWalls(ctx, world);
+  paintWallCaps(ctx, world);
+  paintExits(ctx, world);
+}

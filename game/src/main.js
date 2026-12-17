@@ -30,6 +30,7 @@ function fitCanvas() {
 const levelRaw = Number(params.get('level') ?? '1');
 const levelId = Number.isInteger(levelRaw) && levelRaw >= 1 && levelRaw <= 6 ? levelRaw : 1;
 const review = params.get('review') === '1';
+const debug = params.get('debug') === '1';
 const seed = Number(params.get('seed') ?? '1') || 1;
 
 window.__EXPOSURE__ = { ready: false, screens: [], level: levelId, review };
@@ -40,7 +41,7 @@ const world = loadLevel(getLevel(levelId));
 const input = createInputControls(canvas, CONFIG.logicalWidth, CONFIG.logicalHeight);
 const scenes = createSceneManager();
 const renderer = createDebugRenderer(ctx, canvas);
-const frameState = { simTime: 0, review, seed, rng, save, input };
+const frameState = { simTime: 0, review, debug, seed, rng, save, input };
 
 const paint = (alpha) => {
   fitCanvas();
