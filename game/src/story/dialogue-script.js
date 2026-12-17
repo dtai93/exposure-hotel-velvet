@@ -278,6 +278,43 @@ export function pickFresh(pool, salt, lastIndex) {
   return { text: pool[index], index };
 }
 
+/** Lines that name a place. Missing key means the line is safe on every floor. */
+export const BARK_AREAS = {
+  "Who puts a fountain in a lobby? Rich people, that's who.": [2],
+  "Pierre, is that you? …No, Pierre's taller.": [2],
+  "I'm checking every plant. Every. Plant.": [2, 6],
+};
+
+export function linesForLevel(pool, levelId) {
+  const id = Number(levelId);
+  return (pool || []).filter((text) => {
+    const areas = BARK_AREAS[text];
+    return !areas || areas.includes(id);
+  });
+}
+
+export function barkBlocked(session, text) {
+  if (!session || !text) return false;
+  const now = session.time || 0;
+  return (session.barkRecent || []).some((item) => item.text === text && now - item.at < 30);
+}
+
+export function rememberBark(session, text) {
+  if (!session || !text) return;
+  const now = session.time || 0;
+  const list = (session.barkRecent || []).filter((item) => now - item.at < 30 && item.text !== text);
+  list.push({ text, at: now });
+  session.barkRecent = list;
+}
+
+/** Level-legal line that nobody has used in the last 30 seconds. */
+export function pickBarkLine(pool, levelId, salt, lastText, session) {
+  let open = linesForLevel(pool, levelId).filter((text) => !barkBlocked(session, text));
+  if (open.length > 1 && lastText) open = open.filter((text) => text !== lastText);
+  if (!open.length) return { text: '', index: -1 };
+  return pickFresh(open, salt, -1);
+}
+
 function walk(value, out) {
   if (typeof value === 'string') out.push(value);
   else if (Array.isArray(value)) value.forEach((item) => walk(item, out));

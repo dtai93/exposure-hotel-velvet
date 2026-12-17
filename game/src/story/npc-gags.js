@@ -2,29 +2,34 @@
 
 import { CONFIG } from '../config.js';
 import { cellAt } from '../world/tile-grid.js';
-import { GUARD_BARKS, NPC_LINES, TOFU_WORLD, pickFresh } from './dialogue-script.js';
+import { hudBlockRects } from '../ui/hud-camera-overlay.js';
+import { layoutEarpiece } from './earpiece-tofu.js';
+import { GUARD_BARKS, NPC_LINES, TOFU_WORLD, barkBlocked, pickBarkLine, rememberBark } from './dialogue-script.js';
 
 const S = CONFIG.tileSize;
 const TOP = CONFIG.hudTop;
 
-function speak(actor, text, who, life = 3.4) {
+function speak(actor, text, who, life = 3.4, session) {
   if (!actor || !text) return;
   actor.sinceSaid = actor.sinceSaid || 0;
   if (actor.bark === text && actor.barkLife > 0.35) return;
-  if (actor.lastSaid === text && actor.sinceSaid < 9) return;
+  if (barkBlocked(session, text)) return;
+  if (actor.lastSaid === text && actor.sinceSaid < 30) return;
   actor.bark = text;
   actor.barkWho = who || String(actor.name || actor.id || '').toUpperCase();
   actor.barkLife = life;
   actor.lastSaid = text;
   actor.sinceSaid = 0;
+  rememberBark(session, text);
 }
 
-function sayFresh(actor, pool, who) {
+function sayFresh(actor, pool, who, session) {
   if (!actor || actor.barkLife > 0.4) return;
-  const pick = pickFresh(pool, (actor.barkN || 0) + 1 + (actor.x || 0), actor.lastBark ?? -1);
-  actor.lastBark = pick.index;
+  const pick = pickBarkLine(pool, session?.levelId, (actor.barkN || 0) + 1 + (actor.x || 0), actor.lastBarkText, session);
+  if (!pick.text) return;
+  actor.lastBarkText = pick.text;
   actor.barkN = (actor.barkN || 0) + 1;
-  speak(actor, pick.text, who, 2.6);
+  speak(actor, pick.text, who, 2.6, session);
 }
 
 function due(actor, time, every, slot) {
@@ -107,7 +112,7 @@ function updateFall(session, world, dt, time) {
   if (!gags.falling) {
     gags.falling = true;
     gags.splashed = false;
-    speak(dancer, NPC_LINES.bachelorettes, 'BACHELORETTES', 2.2);
+    speak(dancer, NPC_LINES.bachelorettes, 'BACHELORETTES', 2.2, session);
   }
   const wet = stepToward(dancer, world, 8.4, 11.4, dt, 2.4);
   if (wet && !gags.splashed) {
@@ -121,15 +126,15 @@ function updateFall(session, world, dt, time) {
 function updateHollis(session) {
   const hollis = byId(session, 'hollis');
   if (!hollis) return;
-  speak(hollis, NPC_LINES.hollis, 'MR. HOLLIS', 2.8);
+  speak(hollis, NPC_LINES.hollis, 'MR. HOLLIS', 2.8, session);
   for (const guard of session.cast) {
     if (guard.mind !== 'guard' || guard.reports === false) continue;
     if (Math.hypot(guard.x - hollis.x, guard.y - hollis.y) > 0.72) continue;
     const key = guard.id;
     if ((session.gags.bumped[key] || 0) > 0) continue;
     session.gags.bumped[key] = 8;
-    speak(hollis, NPC_LINES.hollis, 'MR. HOLLIS', 2.4);
-    speak(guard, NPC_LINES.hollisBump, 'GUARD', 2.6);
+    speak(hollis, NPC_LINES.hollis, 'MR. HOLLIS', 2.4, session);
+    speak(guard, NPC_LINES.hollisBump, 'GUARD', 2.6, session);
     const away = Math.atan2(hollis.y - guard.y, hollis.x - guard.x) + Math.PI;
     guard.facing = away;
     guard.baseFacing = away;
@@ -179,33 +184,33 @@ export function updateNpcGags(session, world, dt) {
   const brenda = byId(session, 'brenda');
   if (brenda) {
     brenda.veil = (time % 30) < 4;
-    if (brenda.veil) speak(brenda, NPC_LINES.brenda, 'BRENDA', 3.2);
+    if (brenda.veil) speak(brenda, NPC_LINES.brenda, 'BRENDA', 3.2, session);
   }
 
   const gus = byId(session, 'gus');
   if (gus) {
     gus.asleep = (time % 60) > 55;
-    if (gus.asleep) speak(gus, 'Zzz', 'GUS', 1.4);
-    else if (due(gus, time, 9, 'sudoku')) sayFresh(gus, GUARD_BARKS.gus, 'GUS');
+    if (gus.asleep) speak(gus, 'Zzz', 'GUS', 1.4, session);
+    else if (due(gus, time, 9, 'sudoku')) sayFresh(gus, GUARD_BARKS.gus, 'GUS', session);
   }
 
   const chef = byId(session, 'anton');
-  if (chef && due(chef, time, 11, 'souffle')) speak(chef, NPC_LINES.chef, 'CHEF ANTON', 3.6);
+  if (chef && due(chef, time, 11, 'souffle')) speak(chef, NPC_LINES.chef, 'CHEF ANTON', 3.6, session);
 
   const pierre = byId(session, 'pierre');
   if (pierre && Math.hypot(pierre.x - ruby.x, pierre.y - ruby.y) < 2.3) {
-    speak(pierre, NPC_LINES.pierre, 'PIERRE', 2.4);
+    speak(pierre, NPC_LINES.pierre, 'PIERRE', 2.4, session);
   }
 
   const pianist = byId(session, 'pianist');
   const pianoOn = (session.hearing?.maskers || []).some((masker) => masker.kind === 'piano' && masker.active);
-  if (pianist && pianoOn && due(pianist, time, 12, 'nocturne')) speak(pianist, NPC_LINES.pianist, 'PIANIST', 3);
+  if (pianist && pianoOn && due(pianist, time, 12, 'nocturne')) speak(pianist, NPC_LINES.pianist, 'PIANIST', 3, session);
 
   for (const actor of session.cast) {
     if (actor.kind === 'bachelorette' || actor.type === 'bachelorette' || actor.id?.startsWith('bach')) {
       if (actor.id !== 'bach-3') {
         dance(actor, time + (actor.routeIndex || 0));
-        if (due(actor, time, 8, 'lyric')) speak(actor, NPC_LINES.bachelorettes, 'BACHELORETTES', 2.2);
+        if (due(actor, time, 8, 'lyric')) speak(actor, NPC_LINES.bachelorettes, 'BACHELORETTES', 2.2, session);
       }
     }
   }
@@ -214,26 +219,26 @@ export function updateNpcGags(session, world, dt) {
 
   const mouse = byId(session, 'mouse');
   const moose = byId(session, 'moose');
-  if (mouse && world.id === 4 && due(mouse, time, 14, 'duck')) speak(mouse, NPC_LINES.mouse, 'MOUSE', 3);
-  if (moose && world.id === 4 && due(moose, time, 14, 'duck')) speak(moose, NPC_LINES.moose, 'MOOSE', 2.2);
+  if (mouse && world.id === 4 && due(mouse, time, 14, 'duck')) speak(mouse, NPC_LINES.mouse, 'MOUSE', 3, session);
+  if (moose && world.id === 4 && due(moose, time, 14, 'duck')) speak(moose, NPC_LINES.moose, 'MOOSE', 2.2, session);
 
   const marge = byId(session, 'marge');
-  if (marge && marge.state === 'PATROL' && due(marge, time, 16, 'spot')) speak(marge, NPC_LINES.marge, 'MARGE', 2.8);
-  if (world.id === 6 && (session.alertLevel || 0) >= 2 && marge) speak(marge, NPC_LINES.margeLock, 'MARGE', 3);
+  if (marge && marge.state === 'PATROL' && due(marge, time, 16, 'spot')) speak(marge, NPC_LINES.marge, 'MARGE', 2.8, session);
+  if (world.id === 6 && (session.alertLevel || 0) >= 2 && marge) speak(marge, NPC_LINES.margeLock, 'MARGE', 3, session);
 
   const nico = byId(session, 'nico');
-  if (nico && Math.hypot(nico.x - ruby.x, nico.y - ruby.y) < 3.2) speak(nico, NPC_LINES.nico, 'NICO', 2.6);
+  if (nico && Math.hypot(nico.x - ruby.x, nico.y - ruby.y) < 3.2) speak(nico, NPC_LINES.nico, 'NICO', 2.6, session);
   const countess = byId(session, 'countess');
-  if (countess && world.id === 6 && due(countess, time, 18, 'phone')) speak(countess, NPC_LINES.countessPhone, 'COUNTESS', 3.2);
+  if (countess && world.id === 6 && due(countess, time, 18, 'phone')) speak(countess, NPC_LINES.countessPhone, 'COUNTESS', 3.2, session);
   const richard = byId(session, 'richard');
-  if (richard && world.id === 6 && due(richard, time, 16, 'pawsome')) speak(richard, NPC_LINES.richardTrust, 'RICHARD', 3);
+  if (richard && world.id === 6 && due(richard, time, 16, 'pawsome')) speak(richard, NPC_LINES.richardTrust, 'RICHARD', 3, session);
 
   for (const guard of session.cast) {
     if (guard.mind !== 'guard' || guard.barkLife > 0.2) continue;
     if (guard.state !== 'PATROL' && guard.state !== 'RETURN') continue;
     if (guard.id === 'gus' || guard.id === 'anton' || guard.id === 'marge') continue;
     if (!due(guard, time, 10, 'idle')) continue;
-    sayFresh(guard, GUARD_BARKS.patrol, guard.name);
+    sayFresh(guard, GUARD_BARKS.patrol, guard.name, session);
   }
   applyLooks(session, dt);
 }
@@ -280,70 +285,150 @@ function toScreen(cam, wx, wy) {
   };
 }
 
-/** Rounded speech bubbles in screen space so zoom does not fling them off the head. */
+function boxesOverlap(a, b) {
+  return a.x < b.x + b.w + 6 && a.x + a.w + 6 > b.x && a.y < b.y + b.h + 6 && a.y + a.h + 6 > b.y;
+}
+
+function bubbleRank(actor, session) {
+  if (session.reviewHold?.id === actor.id) return 0;
+  if (actor.role === 'npc' || actor.role === 'target') return 1;
+  if (actor.state === 'ALERT' || actor.state === 'SUSPICIOUS') return 2;
+  return 3;
+}
+
+function chipRects(session) {
+  const zoom = session.camera?.zoom || 1;
+  const rects = [];
+  const add = (wx, wy, ww, wh) => {
+    const head = toScreen(session.camera, wx, wy);
+    rects.push({
+      x: head.x - (ww * zoom) / 2,
+      y: head.y - (wh * zoom) / 2,
+      w: ww * zoom,
+      h: wh * zoom,
+    });
+  };
+  const ruby = session.ruby;
+  if (ruby?.px != null && (session.hearing?.masked || 0) > 0.04) add(ruby.px, ruby.py - 36, 96, 22);
+  if (ruby?.px != null && (ruby.shadowChip || 0) > 0.2) add(ruby.px, ruby.py - 30, 96, 22);
+  for (const spot of session.hiding?.spots || []) {
+    if (!spot.occupied || (session.hiding.chip || 0) < 0.2) continue;
+    add(spot.col * S + 16, TOP + spot.row * S - 8, 90, 22);
+  }
+  for (const cam of session.cameras || []) {
+    const x = cam.col * S + S / 2;
+    const y = TOP + cam.row * S + S / 2 - 14;
+    add(x, y, 52, 16);
+  }
+  return rects;
+}
+
+function clampBubble(box) {
+  const minX = 8;
+  const maxX = CONFIG.logicalWidth - 8 - box.w;
+  const minY = CONFIG.hudTop + 6;
+  const maxY = CONFIG.logicalHeight - CONFIG.hudBottom - 8 - box.h;
+  box.x = Math.max(minX, Math.min(maxX, box.x));
+  box.y = Math.max(minY, Math.min(maxY, box.y));
+  return box.w < maxX + 8 && box.h < maxY;
+}
+
+function placeBubble(head, w, h, blockers) {
+  const anchors = [
+    [-w / 2, -h - 20],
+    [-w / 2, 22],
+    [-w - 16, -h / 2],
+    [16, -h / 2],
+    [-w / 2 - 36, -h - 20],
+    [-w / 2 + 36, -h - 20],
+    [-w - 16, -h - 6],
+    [16, -h - 6],
+    [-w / 2, -h - 20 - h],
+    [-w / 2, 22 + h],
+  ];
+  for (const [dx, dy] of anchors) {
+    const box = { x: head.x + dx, y: head.y + dy, w, h };
+    if (!clampBubble(box)) continue;
+    if (blockers.some((rect) => boxesOverlap(box, rect))) continue;
+    return box;
+  }
+  return null;
+}
+
+function drawTail(ctx, box, head, fill) {
+  const dx = head.x - (box.x + box.w / 2);
+  const dy = head.y - (box.y + box.h / 2);
+  ctx.fillStyle = fill;
+  ctx.beginPath();
+  if (Math.abs(dy) >= Math.abs(dx)) {
+    const y = dy > 0 ? box.y + box.h : box.y;
+    const dir = dy > 0 ? 1 : -1;
+    const x = Math.max(box.x + 12, Math.min(box.x + box.w - 12, head.x));
+    ctx.moveTo(x - 6, y);
+    ctx.lineTo(x + 6, y);
+    ctx.lineTo(x, y + dir * 8);
+  } else {
+    const x = dx > 0 ? box.x + box.w : box.x;
+    const dir = dx > 0 ? 1 : -1;
+    const y = Math.max(box.y + 8, Math.min(box.y + box.h - 8, head.y));
+    ctx.moveTo(x, y - 5);
+    ctx.lineTo(x, y + 5);
+    ctx.lineTo(x + dir * 8, y);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** At most three bubbles. They dodge the HUD, chips, and each other. */
 export function drawSpeechBubbles(ctx, session) {
   if (!session?.cast) return;
-  const zoom = session.camera?.zoom || 1;
-  const placed = [];
+  const blockers = hudBlockRects(session);
+  const ear = layoutEarpiece(ctx, session);
+  if (ear) blockers.push(ear);
+  blockers.push(...chipRects(session));
+  const talkers = session.cast
+    .filter((actor) => actor.bark && actor.barkLife > 0 && actor.px != null)
+    .sort((a, b) => bubbleRank(a, session) - bubbleRank(b, session) || (b.barkLife - a.barkLife));
   ctx.save();
   ctx.font = '700 13px Segoe UI, sans-serif';
   ctx.textBaseline = 'middle';
-  for (const actor of session.cast) {
-    if (!actor.bark || actor.barkLife <= 0 || actor.px == null) continue;
-    const lines = wrapTwo(ctx, actor.bark, 340);
+  let shown = 0;
+  for (const actor of talkers) {
+    if (shown >= 3) break;
+    const lines = wrapTwo(ctx, actor.bark, 236);
     const widest = Math.max(...lines.map((line) => ctx.measureText(line).width));
-    const w = Math.min(372, Math.max(64, widest + 22));
+    const w = Math.min(260, Math.max(72, widest + 20));
     const h = lines.length > 1 ? 40 : 26;
-    const head = toScreen(session.camera, actor.px, actor.py);
-    const onScreen = head.x > -24 && head.x < CONFIG.logicalWidth + 24
-      && head.y > CONFIG.hudTop - 24 && head.y < CONFIG.logicalHeight - 24;
-    if (!onScreen) continue;
-    let x = head.x - w / 2;
-    let y = head.y - 18 * zoom - h;
-    let below = false;
-    if (y < CONFIG.hudTop + 6) {
-      below = true;
-      y = head.y + 16 * zoom;
-    }
-    x = Math.max(8, Math.min(CONFIG.logicalWidth - w - 8, x));
-    y = Math.max(CONFIG.hudTop + 4, Math.min(CONFIG.logicalHeight - CONFIG.hudBottom - h - 6, y));
-    for (let nudge = 0; nudge < 4; nudge += 1) {
-      const hit = placed.some((box) => x < box.x + box.w && x + w > box.x && y < box.y + box.h && y + h > box.y);
-      if (!hit) break;
-      y = Math.max(CONFIG.hudTop + 4, y - h - 6);
-    }
-    placed.push({ x, y, w, h });
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    const head = toScreen(session.camera, actor.px, actor.py - 10);
+    const near = head.x > -120 && head.x < CONFIG.logicalWidth + 120
+      && head.y > CONFIG.hudTop - 80 && head.y < CONFIG.logicalHeight + 40;
+    if (!near) continue;
+    const box = placeBubble(head, w, h, blockers);
+    if (!box) continue;
+    blockers.push(box);
+    shown += 1;
+    const fade = Math.min(1, actor.barkLife / 0.35);
+    ctx.globalAlpha = fade;
+    const fill = actor.mind === 'guard' ? '#f3efe4' : '#fffaf1';
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
     ctx.beginPath();
-    ctx.roundRect(x + 2, y + 3, w, h, 9);
+    ctx.roundRect(box.x + 2, box.y + 3, w, h, 8);
     ctx.fill();
-    ctx.fillStyle = actor.mind === 'guard' ? '#f3efe4' : '#fffaf1';
+    ctx.fillStyle = fill;
     ctx.beginPath();
-    ctx.roundRect(x, y, w, h, 9);
+    ctx.roundRect(box.x, box.y, w, h, 8);
     ctx.fill();
-    const tip = Math.max(x + 14, Math.min(x + w - 14, head.x));
-    ctx.fillStyle = '#1a120e';
-    ctx.beginPath();
-    if (below) {
-      ctx.moveTo(tip - 6, y + 0.5);
-      ctx.lineTo(tip + 6, y + 0.5);
-      ctx.lineTo(tip, y - 8);
-    } else {
-      ctx.moveTo(tip - 6, y + h - 0.5);
-      ctx.lineTo(tip + 6, y + h - 0.5);
-      ctx.lineTo(tip, y + h + 8);
-    }
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(40, 24, 18, 0.45)';
+    drawTail(ctx, box, head, fill);
+    ctx.strokeStyle = 'rgba(40, 24, 18, 0.4)';
     ctx.lineWidth = 1;
     ctx.beginPath();
-    ctx.roundRect(x, y, w, h, 9);
+    ctx.roundRect(box.x, box.y, w, h, 8);
     ctx.stroke();
     ctx.fillStyle = '#24160f';
     ctx.textAlign = 'center';
     lines.forEach((line, index) => {
-      const cy = y + (lines.length === 1 ? h / 2 : 12 + index * 15);
-      ctx.fillText(line, x + w / 2, cy);
+      const cy = box.y + (lines.length === 1 ? h / 2 : 13 + index * 15);
+      ctx.fillText(line, box.x + w / 2, cy);
     });
   }
   ctx.restore();

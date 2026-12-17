@@ -57,6 +57,7 @@ function advance(ear, dt) {
     if (ear.current?.kind === 'reactive') ear.cooldown = THROTTLE;
     return;
   }
+  ear.current.age = (ear.current.age || 0) + dt;
   ear.current.life -= dt;
   if (ear.current.life > 0) return;
   ear.current = ear.queue.shift() || null;
@@ -195,58 +196,83 @@ export function presentReviewVoices(session, world) {
   session.earpiece.queue = [];
 }
 
-function wrap(ctx, text, max) {
-  const words = text.split(' ');
+function wrapTwo(ctx, text, max) {
+  const words = String(text).split(' ');
   const lines = [];
   let line = '';
+  let cut = false;
   for (const word of words) {
     const next = line ? `${line} ${word}` : word;
     if (line && ctx.measureText(next).width > max) {
       lines.push(line);
       line = word;
-      if (lines.length === 2) break;
+      if (lines.length === 2) {
+        cut = true;
+        break;
+      }
     } else line = next;
   }
-  if (lines.length < 2 && line) lines.push(line);
+  if (!cut && line && lines.length < 2) lines.push(line);
+  if (cut && lines[1]) {
+    let last = lines[1];
+    while (last.length > 1 && ctx.measureText(`${last}…`).width > max) last = last.slice(0, -1);
+    lines[1] = `${last}…`;
+  }
   return lines.slice(0, 2);
 }
 
-/** Earpiece subtitle. Two lines sit fully inside the chip, rising above the bar if needed. */
-export function drawEarpiece(ctx, session) {
+/** Bottom-left chip above the hint bar. Null when Tofu is quiet. */
+export function layoutEarpiece(ctx, session) {
   const line = session?.earpiece?.current;
-  if (!line?.text) return;
-  const x = 8;
+  if (!line?.text) return null;
   ctx.save();
-  ctx.font = '600 14px Segoe UI, sans-serif';
-  const lines = wrap(ctx, line.text, 540);
-  const textW = Math.max(140, ...lines.map((item) => ctx.measureText(item).width));
-  const w = Math.min(660, 68 + textW);
-  const h = 20 + lines.length * 18;
-  const y = CONFIG.logicalHeight - CONFIG.hudBottom - Math.max(0, h - 38);
-  ctx.fillStyle = 'rgba(6, 18, 14, 0.94)';
-  ctx.shadowColor = 'rgba(0,0,0,0.55)';
-  ctx.shadowBlur = 10;
-  ctx.shadowOffsetY = 2;
+  ctx.font = '600 15px Segoe UI, sans-serif';
+  const inner = 492;
+  const lines = wrapTwo(ctx, line.text, inner);
+  const textW = Math.max(120, ...lines.map((item) => ctx.measureText(item).width));
+  const w = Math.min(560, 64 + textW);
+  const h = 14 + 14 + lines.length * 18;
+  const x = 12;
+  const y = CONFIG.logicalHeight - CONFIG.hudBottom - 8 - h;
+  ctx.restore();
+  const age = line.age == null ? 1 : line.age;
+  const fadeIn = Math.min(1, age / 0.24);
+  const fadeOut = Math.min(1, Math.max(0, line.life) / 0.35);
+  return { x, y, w, h, lines, alpha: Math.max(0, Math.min(fadeIn, fadeOut)) };
+}
+
+/** Earpiece subtitle. Two lines, its own slot, never covering the hint bar. */
+export function drawEarpiece(ctx, session) {
+  const box = layoutEarpiece(ctx, session);
+  if (!box) return;
+  if (session.earpiece) session.earpiece.box = box;
+  const { x, y, w, h, lines } = box;
+  ctx.save();
+  ctx.globalAlpha = box.alpha;
+  ctx.fillStyle = 'rgba(6, 18, 14, 0.92)';
+  ctx.shadowColor = 'rgba(0,0,0,0.45)';
+  ctx.shadowBlur = 12;
+  ctx.shadowOffsetY = 3;
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, 10);
   ctx.fill();
   ctx.shadowColor = 'transparent';
-  ctx.strokeStyle = '#7dffa8';
-  ctx.lineWidth = 1.5;
+  ctx.strokeStyle = 'rgba(125, 255, 168, 0.85)';
+  ctx.lineWidth = 1.25;
   ctx.stroke();
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(x + 4, y + 4, 36, h - 8, 7);
+  ctx.roundRect(x + 5, y + 5, 40, h - 10, 7);
   ctx.clip();
-  paintPortrait(ctx, 'tofu', x + 1, y - 4, 44, h + 10);
+  paintPortrait(ctx, 'tofu', x + 2, y - 2, 48, h + 8);
   ctx.restore();
   ctx.fillStyle = '#7dffa8';
-  ctx.font = '700 9px Segoe UI, sans-serif';
+  ctx.font = '700 10px Segoe UI, sans-serif';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillText('TOFU', x + 46, y + 4);
+  ctx.fillText('TOFU', x + 52, y + 6);
   ctx.fillStyle = '#f6fff8';
-  ctx.font = '600 14px Segoe UI, sans-serif';
-  lines.forEach((text, index) => ctx.fillText(text, x + 46, y + 18 + index * 17));
+  ctx.font = '600 15px Segoe UI, sans-serif';
+  lines.forEach((text, index) => ctx.fillText(text, x + 52, y + 20 + index * 18));
   ctx.restore();
 }

@@ -46,10 +46,6 @@ export function createPhotography() {
   };
 }
 
-function metres(tiles) {
-  return `${(tiles * 1.15).toFixed(1)}m`;
-}
-
 function zoomLens(session, input) {
   if (!input.mouse.wheel) return;
   const next = Math.max(0, Math.min(1, session.lens.t - input.mouse.wheel * 0.08));
@@ -253,144 +249,6 @@ export function drawAimWorld(ctx, session) {
   ctx.restore();
 }
 
-function readout(session) {
-  const mm = session.lens?.mm || 28;
-  const stop = (1.8 + ((mm - 28) / 172) * 2.4).toFixed(1);
-  const speed = mm > 135 ? '1/125' : '1/60';
-  const iso = session.photo.flashOn ? 'ISO 400' : 'ISO 3200';
-  return `${iso}   f/${stop}   ${speed}`;
-}
-
-function drawBrackets(ctx, raise) {
-  const slide = (1 - raise) * 24;
-  const x0 = 10 - slide;
-  const y0 = TOP + 8 - slide;
-  const x1 = CONFIG.logicalWidth - 10 + slide;
-  const y1 = TOP + CONFIG.rows * TILE - 8 + slide;
-  ctx.strokeStyle = `rgba(214, 232, 255, ${0.35 + raise * 0.6})`;
-  ctx.lineWidth = 2;
-  corner(ctx, x0, y0, 1, 1);
-  corner(ctx, x1, y0, -1, 1);
-  corner(ctx, x0, y1, 1, -1);
-  corner(ctx, x1, y1, -1, -1);
-}
-
-function drawReticle(ctx, session) {
-  const photo = session.photo;
-  const aim = photo.aim || { x: 640, y: 400 };
-  const best = photo.preview?.best;
-  ctx.save();
-  ctx.translate(aim.x, aim.y);
-  ctx.strokeStyle = 'rgba(236, 246, 255, 0.95)';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.arc(0, 0, 16, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(-24, 0); ctx.lineTo(-8, 0);
-  ctx.moveTo(8, 0); ctx.lineTo(24, 0);
-  ctx.moveTo(0, -24); ctx.lineTo(0, -8);
-  ctx.moveTo(0, 8); ctx.lineTo(0, 24);
-  ctx.stroke();
-  ctx.font = '700 13px Consolas, "Courier New", monospace';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  const name = best?.subject.name || 'NO SUBJECT';
-  const dist = best ? metres(best.score.dist) : '';
-  const label = dist ? `${name}  ${dist}` : name;
-  const stars = best ? starText(best.score.stars || 0) : '';
-  ctx.font = '700 15px Segoe UI, sans-serif';
-  const starW = stars ? ctx.measureText(stars).width : 0;
-  ctx.font = '700 13px Consolas, "Courier New", monospace';
-  const boxW = Math.max(ctx.measureText(label).width, starW) + 18;
-  ctx.fillStyle = 'rgba(8, 10, 14, 0.82)';
-  ctx.beginPath();
-  ctx.roundRect(22, best ? -42 : -28, boxW, best ? 40 : 18, 6);
-  ctx.fill();
-  ctx.fillStyle = '#f4f8ff';
-  ctx.fillText(label, 30, best ? -30 : -19);
-  if (best) {
-    ctx.fillStyle = '#f0d48a';
-    ctx.font = '700 15px Segoe UI, sans-serif';
-    ctx.fillText(stars, 30, -14);
-  }
-  if (best?.score.key) {
-    ctx.font = '800 11px Segoe UI, sans-serif';
-    const tag = best.subject.gag ? 'GAG SHOT' : 'KEY MOMENT';
-    const tagW = ctx.measureText(tag).width + 12;
-    ctx.fillStyle = best.subject.gag ? '#ffb020' : '#ff5d6c';
-    ctx.beginPath();
-    ctx.roundRect(22, 6, tagW, 16, 4);
-    ctx.fill();
-    ctx.fillStyle = '#1a0c10';
-    ctx.fillText(tag, 28, 14);
-  }
-  ctx.restore();
-}
-
-function boardName(label) {
-  const rules = [
-    [/plate/i, 'PLATE'],
-    [/kiss/i, 'KISS'],
-    [/register/i, 'REGISTER'],
-    [/toast/i, 'TOAST'],
-    [/ticket/i, 'TICKET'],
-    [/envelope/i, 'ENVELOPE'],
-    [/tub|holding/i, 'HANDS'],
-    [/folder/i, 'FOLDER'],
-    [/handshake/i, 'SHAKE'],
-    [/bug|audio|conversation/i, 'AUDIO'],
-    [/pumphrey|licence|license|toledo/i, 'I.D.'],
-    [/sign/i, 'SIGNING'],
-  ];
-  for (const [re, name] of rules) if (re.test(label || '')) return name;
-  return (label || 'SHOT').slice(0, 8).toUpperCase();
-}
-
-function drawEvidence(ctx, session) {
-  const items = session.story?.evidence || [];
-  if (!items.length) return;
-  const gap = 8;
-  const w = 58;
-  const h = 68;
-  let x = CONFIG.logicalWidth - 16 - items.length * w - (items.length - 1) * gap;
-  const y = 54;
-  items.forEach((item, index) => {
-    ctx.save();
-    ctx.translate(x + w / 2, y + h / 2);
-    ctx.rotate(index % 2 === 0 ? -0.035 : 0.04);
-    ctx.fillStyle = '#f7f4ee';
-    ctx.beginPath();
-    ctx.roundRect(-w / 2, -h / 2, w, h, 3);
-    ctx.fill();
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(-w / 2 + 2, -h / 2 + 2, w - 4, h - 4);
-    ctx.clip();
-    ctx.fillStyle = item.got ? '#1a1c22' : 'rgba(20, 16, 18, 0.08)';
-    ctx.fillRect(-w / 2 + 4, -h / 2 + 4, w - 8, h - 28);
-    if (item.got && item.thumb) {
-      ctx.drawImage(item.thumb, -w / 2 + 4, -h / 2 + 4, w - 8, h - 28);
-    } else if (!item.got) {
-      ctx.strokeStyle = 'rgba(40, 32, 28, 0.45)';
-      ctx.setLineDash([3, 3]);
-      ctx.strokeRect(-w / 2 + 7, -h / 2 + 7, w - 14, h - 34);
-      ctx.setLineDash([]);
-    }
-    ctx.fillStyle = '#2a241c';
-    ctx.font = '800 9px Segoe UI, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(boardName(item.label), 0, h / 2 - 16);
-    ctx.fillStyle = item.got ? '#a07820' : '#8a8174';
-    ctx.font = '700 8px Segoe UI, sans-serif';
-    ctx.fillText(item.got ? starText(item.stars) : (item.required ? 'NEED' : 'OPT'), 0, h / 2 - 6);
-    ctx.restore();
-    ctx.restore();
-    x += w + gap;
-  });
-}
-
 function drawPolaroid(ctx, session, time) {
   const shot = session.photo.show;
   if (!shot) return;
@@ -429,73 +287,14 @@ function drawPolaroid(ctx, session, time) {
   ctx.restore();
 }
 
-function drawPopup(ctx, popup) {
-  const intro = Math.min(1, popup.age / 0.16);
-  ctx.save();
-  ctx.globalAlpha = Math.min(1, popup.life * 2) * intro;
-  ctx.translate(CONFIG.logicalWidth / 2, 92);
-  ctx.scale(0.92 + intro * 0.08, 0.92 + intro * 0.08);
-  ctx.font = '800 22px Segoe UI, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = 'rgba(8,6,10,0.8)';
-  ctx.strokeText(popup.text, 0, 0);
-  ctx.fillStyle = popup.color || '#fff';
-  ctx.fillText(popup.text, 0, 0);
-  ctx.restore();
-}
-
-/** Screen-space camera chrome: brackets, reticle, film, evidence, polaroid. */
+/** Developing polaroid and the shutter edge. The viewfinder lives in the HUD. */
 export function drawPhotoChrome(ctx, session, time) {
   const photo = session?.photo;
   if (!photo) return;
-  drawEvidence(ctx, session);
-  const raise = photo.raise || 0;
-  if (raise > 0.03 && session.ruby?.aiming) {
-    drawBrackets(ctx, raise);
-    drawReticle(ctx, session);
-    ctx.save();
-    ctx.globalAlpha = raise;
-    ctx.fillStyle = 'rgba(8, 10, 16, 0.72)';
-    ctx.beginPath();
-    ctx.roundRect(16, TOP + 12, 228, 46, 8);
-    ctx.fill();
-    ctx.fillStyle = '#ff4d5a';
-    ctx.beginPath();
-    ctx.arc(30, TOP + 26, 4, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.font = '700 12px Consolas, "Courier New", monospace';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#f4f7fb';
-    ctx.fillText(`LIVE   EXP ${String(photo.film).padStart(2, '0')}/${photo.filmMax}`, 40, TOP + 26);
-    ctx.fillStyle = '#d5deea';
-    ctx.fillText(`${session.lens?.mm || 28}mm   ${readout(session)}`, 28, TOP + 44);
-    ctx.fillStyle = photo.flashOn ? '#ffe08a' : '#8d98a8';
-    ctx.textAlign = 'right';
-    ctx.fillText(photo.flashOn ? '⚡ ON' : '⚡ OFF', 236, TOP + 26);
-    ctx.restore();
-  } else {
-    ctx.save();
-    const exp = `EXP ${String(photo.film).padStart(2, '0')}/${photo.filmMax}${photo.flashOn ? '  ⚡' : ''}`;
-    ctx.font = '700 11px Consolas, "Courier New", monospace';
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    const tw = ctx.measureText(exp).width;
-    ctx.fillStyle = 'rgba(8, 10, 14, 0.78)';
-    ctx.beginPath();
-    ctx.roundRect(CONFIG.logicalWidth - 26 - tw, 128, tw + 16, 18, 8);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(244, 236, 214, 0.95)';
-    ctx.fillText(exp, CONFIG.logicalWidth - 18, 137);
-    ctx.restore();
-  }
   drawPolaroid(ctx, session, time);
-  for (const popup of photo.popups) drawPopup(ctx, popup);
   if (photo.edge > 0) {
     ctx.save();
-    ctx.strokeStyle = `rgba(255,255,255,${photo.edge / 0.06})`;
+    ctx.strokeStyle = `rgba(255,255,255,${Math.min(1, photo.edge / 0.06)})`;
     ctx.lineWidth = 10;
     ctx.strokeRect(5, 5, CONFIG.logicalWidth - 10, CONFIG.logicalHeight - 10);
     ctx.restore();

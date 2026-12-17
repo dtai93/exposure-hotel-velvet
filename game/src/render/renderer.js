@@ -9,6 +9,8 @@ import { drawHearingChrome, drawHearingFloor } from '../ai/hearing-and-noise.js'
 import { drawDoorOverlays } from '../world/doors-and-keycards.js';
 import { drawHidingJuice } from '../world/hiding-spots.js';
 import { drawAimWorld, drawPhotoChrome, stampPendingPhoto } from '../player/camera-photography.js';
+import { drawCameraHud, drawViewfinderChrome } from '../ui/hud-camera-overlay.js';
+import { drawTacticalDim, drawTacticalOverlay } from '../ui/tactical-view.js';
 import { refreshPreview } from '../player/photo-scoring.js';
 import { drawUniforms } from '../player/disguise.js';
 import { drawAlertOverlay } from './alert-overlay.js';
@@ -152,16 +154,12 @@ export function createDebugRenderer(ctx, canvas) {
         drawStoryMarks(ctx, session, world, time);
         drawAimWorld(ctx, session);
         const blend = camera?.blend || 0;
-        if (blend > 0.04) {
-          ctx.fillStyle = `rgba(6, 4, 12, ${0.58 * blend})`;
-          ctx.fillRect(0, TOP, CONFIG.logicalWidth, mapH);
-        }
-        if (frame.debug || blend > 0.45) {
+        drawTacticalDim(ctx, session);
+        drawTacticalOverlay(ctx, session);
+        if (frame.debug && blend < 0.45) {
           drawRoutes(ctx, world);
-          if (frame.debug) {
-            drawProps(ctx, world);
-            drawMarkers(ctx, world);
-          }
+          drawProps(ctx, world);
+          drawMarkers(ctx, world);
         }
       }
       ctx.restore();
@@ -176,7 +174,8 @@ export function createDebugRenderer(ctx, canvas) {
         ctx.strokeRect(x - 4, y - 4, 8, 8);
       }
       if (!frame.hideChrome) {
-        drawHud(ctx, world, frame);
+        drawCameraHud(ctx, world, frame);
+        drawViewfinderChrome(ctx, session, time);
         drawPhotoChrome(ctx, session, time);
         drawEarpiece(ctx, session);
         drawGadgetHud(ctx, session);
@@ -499,75 +498,6 @@ function badge(ctx, text, col, row, fill) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, x + width / 2, y + height / 2);
-}
-
-function drawHud(ctx, world, frame) {
-  ctx.fillStyle = '#120e14';
-  ctx.fillRect(0, 0, CONFIG.logicalWidth, TOP);
-  ctx.fillRect(0, CONFIG.logicalHeight - CONFIG.hudBottom, CONFIG.logicalWidth, CONFIG.hudBottom);
-  ctx.fillStyle = '#e4c27a';
-  ctx.fillRect(0, TOP - 2, CONFIG.logicalWidth, 2);
-  ctx.fillRect(0, CONFIG.logicalHeight - CONFIG.hudBottom, CONFIG.logicalWidth, 2);
-  ctx.font = '700 12px Segoe UI, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#e4c27a';
-  ctx.fillText('EXPOSURE', 18, 24);
-  ctx.textAlign = 'center';
-  ctx.font = '700 22px Segoe UI, sans-serif';
-  ctx.fillStyle = '#f6f1e8';
-  ctx.fillText(world.name.toUpperCase(), CONFIG.logicalWidth / 2, 24);
-  const minutes = Math.floor(world.parSeconds / 60);
-  const seconds = String(world.parSeconds % 60).padStart(2, '0');
-  ctx.textAlign = 'right';
-  ctx.font = '700 16px Segoe UI, sans-serif';
-  ctx.fillStyle = '#e4c27a';
-  ctx.fillText(`PAR ${minutes}:${seconds}`, CONFIG.logicalWidth - 18, 24);
-  drawAlertPill(ctx, frame.session, frame.simTime || 0);
-  ctx.textAlign = 'left';
-  ctx.font = '600 14px Segoe UI, sans-serif';
-  ctx.fillStyle = '#d9d0c4';
-  const ruby = frame.session?.ruby;
-  const lens = frame.session?.lens?.mm;
-  const state = [
-    ruby?.stance === 'sneak' ? 'SNEAK' : '',
-    ruby?.stance === 'sprint' ? 'SPRINT' : '',
-    ruby?.aiming ? 'AIM' : '',
-    ruby?.inShadow ? 'IN SHADOW' : '',
-    ruby?.hidden ? 'HIDDEN' : '',
-    ruby?.disguised ? 'DISGUISE' : '',
-    (frame.session?.masked || 0) > 0.55 ? 'MASKED' : '',
-    ruby?.hasKeycard ? 'KEYCARD' : '',
-    lens ? `${lens}mm` : '',
-    frame.session?.prompt || '',
-  ].filter(Boolean).join('   ');
-  ctx.fillText(`WASD   Shift sneak   Space sprint   Tab map   E use${state ? `    ${state}` : ''}`, 18, CONFIG.logicalHeight - 24);
-  ctx.textAlign = 'right';
-  ctx.fillStyle = frame.review ? '#e4c27a' : '#8d8478';
-  ctx.fillText(frame.review ? 'REVIEW' : `SEED ${frame.seed}`, CONFIG.logicalWidth - 18, CONFIG.logicalHeight - 24);
-}
-
-function drawAlertPill(ctx, session, time) {
-  const level = Math.min(3, session?.alertLevel || 0);
-  const names = ['UNSEEN', 'SUSPICIOUS', 'ALERT', 'LOCKDOWN'];
-  const marks = ['●', '?', '!', '●'];
-  const colors = ['#3dd68c', '#ffb020', '#ff3048', '#ff2040'];
-  const text = `${marks[level]} ${names[level]}`;
-  ctx.save();
-  ctx.font = '700 12px Segoe UI, sans-serif';
-  const width = ctx.measureText(text).width + 18;
-  const x = 108;
-  const y = 15;
-  if (level >= 2) ctx.globalAlpha = 0.72 + Math.sin(time * 8) * 0.28;
-  ctx.fillStyle = 'rgba(8, 6, 10, 0.78)';
-  ctx.beginPath();
-  ctx.roundRect(x, y, width, 18, 9);
-  ctx.fill();
-  ctx.fillStyle = colors[level];
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, x + width / 2, y + 9);
-  ctx.restore();
 }
 
 function hexAlpha(hex, alpha) {

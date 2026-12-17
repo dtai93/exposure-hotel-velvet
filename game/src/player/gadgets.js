@@ -476,57 +476,39 @@ export function drawGadgetWorld(ctx, session, input, time) {
   ctx.restore();
 }
 
-/** Gadget slots and the bugged conversation, drawn over the HUD. */
+/** Alarm banner and the bugged conversation. Gadget slots live on the camera HUD. */
 export function drawGadgetHud(ctx, session) {
   const kit = session?.gadgets;
   if (!kit) return;
-  const slots = [
-    { id: 'coin', key: '1', name: 'COIN', count: `×${kit.coins}` },
-    { id: 'bug', key: '2', name: 'BUG', count: kit.bugs > 0 ? '×1' : (kit.planted.length ? 'LIVE' : '—') },
-    { id: 'card', key: '3', name: 'CARD', count: session.ruby?.hasKeycard ? 'YES' : '—' },
-  ];
   ctx.save();
-  ctx.font = '700 11px Segoe UI, sans-serif';
-  ctx.textAlign = 'left';
+  ctx.font = '700 13px Segoe UI, sans-serif';
   ctx.textBaseline = 'middle';
-  slots.forEach((slot, index) => {
-    const x = 760 + index * 112;
-    const y = CONFIG.logicalHeight - 40;
-    const on = kit.selected === slot.id;
-    ctx.fillStyle = on ? 'rgba(228, 194, 122, 0.95)' : 'rgba(20, 14, 16, 0.8)';
-    ctx.beginPath();
-    ctx.roundRect(x, y, 104, 28, 6);
-    ctx.fill();
-    ctx.fillStyle = on ? '#1a120c' : '#f6f1e8';
-    ctx.fillText(`${slot.key}  ${slot.name}  ${slot.count}`, x + 8, y + 14);
-  });
-  if (kit.loops > 0 && session.cameras?.length) {
-    ctx.fillStyle = '#9be7ff';
-    ctx.textAlign = 'right';
-    ctx.fillText('CLICK CCTV', 740, CONFIG.logicalHeight - 26);
-  }
   if (kit.alarmLeft > 0) {
     ctx.fillStyle = 'rgba(90, 8, 16, 0.92)';
     ctx.beginPath();
-    ctx.roundRect(520, 56, 240, 26, 8);
+    ctx.roundRect(500, CONFIG.hudTop + 8, 280, 26, 8);
     ctx.fill();
+    ctx.strokeStyle = '#ff8d96';
+    ctx.stroke();
     ctx.fillStyle = '#ffd0d4';
     ctx.textAlign = 'center';
-    ctx.fillText(`FIRE ALARM  ${Math.ceil(kit.alarmLeft)}s   GRADE −1`, 640, 69);
+    ctx.fillText(`FIRE ALARM  ${Math.ceil(kit.alarmLeft)}s   GRADE −1`, 640, CONFIG.hudTop + 21);
   }
   if (kit.convo?.text) {
-    ctx.font = '700 14px Segoe UI, sans-serif';
     const label = `${kit.convo.speaker}: ${kit.convo.text}`;
-    const w = Math.min(760, ctx.measureText(label).width + 28);
+    const w = Math.min(640, ctx.measureText(label).width + 28);
     const x = (CONFIG.logicalWidth - w) / 2;
-    const y = CONFIG.logicalHeight - CONFIG.hudBottom - 36;
+    const aiming = (session.photo?.raise || 0) > 0.35 && session.ruby?.aiming;
+    const y = CONFIG.hudTop + (aiming ? 96 : 10);
     ctx.fillStyle = 'rgba(12, 8, 14, 0.9)';
     ctx.beginPath();
     ctx.roundRect(x, y, w, 28, 8);
     ctx.fill();
+    ctx.strokeStyle = 'rgba(228, 194, 122, 0.7)';
+    ctx.stroke();
     ctx.fillStyle = '#f3d27a';
     ctx.textAlign = 'center';
-    ctx.fillText(label, CONFIG.logicalWidth / 2, y + 15);
+    ctx.fillText(label, CONFIG.logicalWidth / 2, y + 14);
   }
   ctx.restore();
 }

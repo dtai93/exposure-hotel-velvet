@@ -2,7 +2,7 @@ import { CONFIG } from '../config.js';
 import { difficultyNow } from '../core/difficulty.js';
 import { getLightLevelAt } from '../render/lighting-compositor.js';
 import { spawnCastMember } from '../world/actor-roster.js';
-import { GUARD_BARKS } from '../story/dialogue-script.js';
+import { GUARD_BARKS, pickBarkLine, rememberBark } from '../story/dialogue-script.js';
 import { cellAt } from '../world/tile-grid.js';
 import { announceRadio, linkRadio, pulseAlert, registerNearMiss, reinforcementsDue, syncAlertLevel } from './alert-network.js';
 import { profileFor, suspicionFill } from './guard-types.js';
@@ -24,14 +24,17 @@ function hash(n) {
   return x - Math.floor(x);
 }
 
+let barkSession = null;
+
 function say(guard, pool) {
-  if (!pool?.length) return;
-  let index = Math.floor(hash((guard.barkN || 0) + 3 + pool.length * 1.7) * pool.length);
-  if (index === guard.lastBark) index = (index + 1) % pool.length;
-  guard.lastBark = index;
+  const session = barkSession;
+  const pick = pickBarkLine(pool, session?.levelId, (guard.barkN || 0) + 3, guard.lastBarkText, session);
+  if (!pick.text) return;
+  guard.lastBarkText = pick.text;
   guard.barkN = (guard.barkN || 0) + 1;
-  guard.bark = pool[index];
+  guard.bark = pick.text;
   guard.barkLife = 2.3;
+  rememberBark(session, pick.text);
 }
 
 function setIcon(guard, icon, session) {
@@ -261,6 +264,7 @@ function sense(guard, guards, session, world, profile, dt) {
         setIcon(guard, '?!', session);
         guard.bark = 'That is not housekeeping.';
         guard.barkLife = 2.2;
+        rememberBark(barkSession, guard.bark);
       }
     }
   } else if (guard.state !== 'ALERT') {
@@ -338,6 +342,7 @@ function takeSummon(guard, session, profile) {
   guard.radio = 0.75;
   guard.bark = 'Copy, eyes open.';
   guard.barkLife = 1.8;
+  rememberBark(session, guard.bark);
   enterSearch(guard, spot.x, spot.y, profile.searchSeconds, true);
   return true;
 }
@@ -553,6 +558,7 @@ function reinforce(session, world) {
       ? 'Pruitt to all units: lock the floor. Nobody leaves this suite with a camera.'
       : 'Copy, eyes open.';
     actor.barkLife = 2.6;
+    rememberBark(session, actor.bark);
     const partner = session.cast.find((other) => other.mind === 'guard' && other !== actor && other.type !== 'staff');
     linkRadio(session, actor, partner);
     enterSearch(actor, session.ruby.x, session.ruby.y, profileFor(actor).searchSeconds);
@@ -578,6 +584,7 @@ function footCell(actor, world) {
 
 /** Patrol, suspicion, chase, search, staff shouts and the busted check. */
 export function updateGuardMinds(session, world, dt) {
+  barkSession = session;
   if (!session.cast) return;
   attachGuardMinds(session.cast);
   const guards = session.cast.filter((actor) => actor.mind === 'guard');
