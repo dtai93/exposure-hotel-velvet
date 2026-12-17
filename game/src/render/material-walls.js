@@ -148,11 +148,10 @@ function openSpan(world, col, row, w) {
   return n;
 }
 
-/** Level 1 bay boxes, numbers, arrows and the limo's reserved stall. */
+/** Level 1 white bay-side lines, numbers, arrows and the limo's reserved stall. */
 function paintParking(ctx, world) {
   if (world.id !== 1) return;
   let stall = 12;
-  ctx.lineWidth = 2;
   for (const prop of world.props) {
     if (prop.char !== 'A') continue;
     const x = prop.col * TILE;
@@ -160,19 +159,35 @@ function paintParking(ctx, world) {
     const w = prop.w * TILE;
     const h = prop.h * TILE;
     const limo = prop.note?.role === 'limo';
-    ctx.strokeStyle = limo ? '#f4f1ea' : '#f6c513';
-    ctx.strokeRect(x + 2, y + 2, w - 4, h - 4);
+    const horizontal = w >= h;
+    ctx.strokeStyle = limo ? 'rgba(255,255,255,0.92)' : 'rgba(236, 236, 232, 0.88)';
+    ctx.lineWidth = 2;
+    ctx.lineCap = 'butt';
+    ctx.beginPath();
+    const inset = 8;
+    if (horizontal) {
+      ctx.moveTo(x + inset, y + 1.5);
+      ctx.lineTo(x + w - inset, y + 1.5);
+      ctx.moveTo(x + inset, y + h - 1.5);
+      ctx.lineTo(x + w - inset, y + h - 1.5);
+    } else {
+      ctx.moveTo(x + 1.5, y + inset);
+      ctx.lineTo(x + 1.5, y + h - inset);
+      ctx.moveTo(x + w - 1.5, y + inset);
+      ctx.lineTo(x + w - 1.5, y + h - inset);
+    }
+    ctx.stroke();
     const front = frontOfStall(world, prop);
-    const stopY = front.back === 'north' ? y + 3 : y + h - 7;
-    ctx.fillStyle = '#5c5852';
-    ctx.fillRect(x + 8, stopY, w - 16, 4);
-    ctx.fillStyle = 'rgba(255,255,255,0.25)';
-    ctx.fillRect(x + 8, stopY, w - 16, 1);
-    const tx = x + w / 2;
-    const ty = front.back === 'north' ? y + h - 14 : y + 14;
-    if (limo) paintLabel(ctx, 'RESERVED', tx, ty, '#f7f4ee', 9);
+    const stopY = front.back === 'north' ? y + 4 : y + h - 7;
+    ctx.fillStyle = 'rgba(70, 68, 64, 0.85)';
+    ctx.fillRect(x + 14, stopY, w - 28, 3);
+    let tx = x + w / 2;
+    let ty = y + h / 2;
+    if (horizontal) ty = front.back === 'north' ? y + h + 12 : y - 10;
+    else tx = front.back === 'west' ? x + w + 16 : x - 16;
+    if (limo) paintLabel(ctx, 'RESERVED', tx, ty, '#f7f4ee', 8);
     else {
-      paintLabel(ctx, String(stall), tx, ty, '#f6c513', 12);
+      paintLabel(ctx, String(stall), tx, ty, '#f6f1e4', 11);
       stall += 1;
     }
   }
@@ -488,16 +503,22 @@ function paintWaterEdges(ctx, world) {
         if (!n || n.kind === 'wall' || n.kind === 'glass') continue;
         const nx = n.col * TILE;
         const ny = n.row * TILE;
+        const lip = 7;
+        ctx.fillStyle = 'rgba(40, 36, 30, 0.35)';
+        if (dr === -1) ctx.fillRect(nx, ny + TILE - lip - 2, TILE, lip + 2);
+        if (dr === 1) ctx.fillRect(nx, ny, TILE, lip + 2);
+        if (dc === -1) ctx.fillRect(nx + TILE - lip - 2, ny, lip + 2, TILE);
+        if (dc === 1) ctx.fillRect(nx, ny, lip + 2, TILE);
         ctx.fillStyle = coping;
-        if (dr === -1) ctx.fillRect(nx, ny + TILE - 5, TILE, 5);
-        if (dr === 1) ctx.fillRect(nx, ny, TILE, 5);
-        if (dc === -1) ctx.fillRect(nx + TILE - 5, ny, 5, TILE);
-        if (dc === 1) ctx.fillRect(nx, ny, 5, TILE);
-        ctx.fillStyle = 'rgba(255,255,255,0.4)';
-        if (dr === -1) ctx.fillRect(nx, ny + TILE - 5, TILE, 1);
-        if (dr === 1) ctx.fillRect(nx, ny + 4, TILE, 1);
-        if (dc === -1) ctx.fillRect(nx + TILE - 5, ny, 1, TILE);
-        if (dc === 1) ctx.fillRect(nx + 4, ny, 1, TILE);
+        if (dr === -1) ctx.fillRect(nx, ny + TILE - lip, TILE, lip);
+        if (dr === 1) ctx.fillRect(nx, ny, TILE, lip);
+        if (dc === -1) ctx.fillRect(nx + TILE - lip, ny, lip, TILE);
+        if (dc === 1) ctx.fillRect(nx, ny, lip, TILE);
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        if (dr === -1) ctx.fillRect(nx, ny + TILE - lip, TILE, 1);
+        if (dr === 1) ctx.fillRect(nx, ny + lip - 1, TILE, 1);
+        if (dc === -1) ctx.fillRect(nx + TILE - lip, ny, 1, TILE);
+        if (dc === 1) ctx.fillRect(nx + lip - 1, ny, 1, TILE);
       }
     }
   }
