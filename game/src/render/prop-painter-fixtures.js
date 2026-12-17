@@ -370,8 +370,10 @@ export function paintFixtures(ctx, world) {
       if (prop.name === 'Elevator doors' || prop.name === 'Elevator bank') paintElevator(ctx, world, prop);
     }
   }
-  for (const row of world.tiles) {
-    for (const cell of row) if (cell.char === 'p') paintPlant(ctx, cell);
+  if (world.id !== 4) {
+    for (const row of world.tiles) {
+      for (const cell of row) if (cell.char === 'p') paintPlant(ctx, cell);
+    }
   }
   if (world.id === 1) {
     for (const row of world.tiles) {

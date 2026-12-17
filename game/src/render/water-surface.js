@@ -115,7 +115,7 @@ function isHotTub(world, body) {
 }
 
 function styleOf(world, body) {
-  if (isHotTub(world, body) || world.id === 5) return 'hottub';
+  if (isHotTub(world, body)) return 'hottub';
   if (world.id === 2) return 'fountain';
   return 'pool';
 }
@@ -298,6 +298,28 @@ function paintSteam(ctx, box, time) {
   }
 }
 
+function paintPlungeSteps(ctx, box) {
+  const sx = box.x + box.w - 46;
+  const sy = box.y + 10;
+  ctx.fillStyle = 'rgba(214, 236, 236, 0.38)';
+  ctx.fillRect(sx, sy, 34, 12);
+  ctx.fillRect(sx + 8, sy + 16, 26, 12);
+  ctx.fillRect(sx + 16, sy + 32, 18, 12);
+  ctx.strokeStyle = 'rgba(236, 246, 248, 0.85)';
+  ctx.lineWidth = 2;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(box.x + box.w - 18, box.y + 8);
+  ctx.lineTo(box.x + box.w - 18, box.y + box.h - 16);
+  ctx.moveTo(box.x + box.w - 8, box.y + 8);
+  ctx.lineTo(box.x + box.w - 8, box.y + box.h - 16);
+  ctx.moveTo(box.x + box.w - 18, box.y + 24);
+  ctx.lineTo(box.x + box.w - 8, box.y + 24);
+  ctx.moveTo(box.x + box.w - 18, box.y + 40);
+  ctx.lineTo(box.x + box.w - 8, box.y + 40);
+  ctx.stroke();
+}
+
 function paintBody(ctx, world, body, time, layerA, layerB) {
   const box = bounds(body);
   const style = styleOf(world, body);
@@ -309,7 +331,7 @@ function paintBody(ctx, world, body, time, layerA, layerB) {
   const deep = style === 'hottub' ? '#06343e' : style === 'fountain' ? '#127888' : '#08345c';
   ctx.fillStyle = shallow;
   ctx.fillRect(box.x, box.y, box.w, box.h);
-  if (style === 'pool') paintPoolFloor(ctx, box, box.w > box.h * 1.6);
+  if (style === 'pool') paintPoolFloor(ctx, box, world.id === 4 && box.w > 400);
   const reach = Math.max(box.w, box.h) * 0.72;
   const depth = ctx.createRadialGradient(cx, cy + box.h * 0.08, Math.min(box.w, box.h) * 0.12, cx, cy, reach);
   depth.addColorStop(0, deep);
@@ -340,6 +362,7 @@ function paintBody(ctx, world, body, time, layerA, layerB) {
   if (style !== 'hottub') paintStreaks(ctx, box, time);
   paintInnerShadow(ctx, world, body);
   if (style === 'hottub') paintBubbles(ctx, box, time);
+  if (world.id === 6) paintPlungeSteps(ctx, box);
   ctx.restore();
   if (style === 'fountain') paintFountainRim(ctx, box, time);
   if (style === 'hottub') paintSteam(ctx, box, time);

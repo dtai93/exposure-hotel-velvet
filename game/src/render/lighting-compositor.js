@@ -580,17 +580,20 @@ function paintNeon(ctx, x, y, light, alpha) {
 }
 
 function paintFish(ctx, x, y, time) {
-  for (let i = 0; i < 4; i += 1) {
-    const px = x - 36 + i * 22 + Math.sin(time * 0.8 + i) * 6;
-    const py = y + Math.cos(time * 0.6 + i * 1.4) * 3;
-    ctx.fillStyle = 'rgba(3, 24, 36, 0.8)';
+  const span = 128;
+  for (let i = 0; i < 5; i += 1) {
+    const phase = time * (0.32 + i * 0.05) + i * 1.3;
+    const px = x + Math.sin(phase) * span;
+    const py = y + Math.sin(time * 1.2 + i * 1.7) * 4;
+    const face = Math.cos(phase) >= 0 ? 1 : -1;
+    ctx.fillStyle = 'rgba(3, 24, 36, 0.85)';
     ctx.beginPath();
-    ctx.ellipse(px, py, 5, 2.1, Math.sin(time * 1.4 + i) * 0.35, 0, Math.PI * 2);
+    ctx.ellipse(px, py, 5.5, 2.2, face * 0.15, 0, Math.PI * 2);
     ctx.fill();
     ctx.beginPath();
-    ctx.moveTo(px - 4.5, py);
-    ctx.lineTo(px - 8, py - 2.2);
-    ctx.lineTo(px - 8, py + 2.2);
+    ctx.moveTo(px - face * 4.5, py);
+    ctx.lineTo(px - face * 9, py - 2.4);
+    ctx.lineTo(px - face * 9, py + 2.4);
     ctx.fill();
   }
 }

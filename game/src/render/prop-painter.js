@@ -1,6 +1,10 @@
 import { paintVehicles } from './prop-painter-vehicles.js';
 import { paintFurniture } from './prop-painter-furniture.js';
 import { paintFixtures } from './prop-painter-fixtures.js';
+import { paintFloorDressing, paintWallDressing } from './prop-painter-details.js';
+import { paintRooftop } from './prop-painter-rooftop.js';
+import { paintVip } from './prop-painter-vip.js';
+import { paintSuite } from './prop-painter-suite.js';
 
 /** Rounded rectangle path. Radius shrinks to fit tiny props. */
 export function traceRound(ctx, x, y, w, h, r) {
@@ -30,7 +34,12 @@ export function groundShadow(ctx, x, y, w, h, alpha = 0.34) {
 
 /** Realistic props for the baked layer. Unknown levels are left alone. */
 export function paintLevelProps(ctx, world) {
+  paintFloorDressing(ctx, world);
   paintVehicles(ctx, world);
   paintFurniture(ctx, world);
   paintFixtures(ctx, world);
+  paintRooftop(ctx, world);
+  paintVip(ctx, world);
+  paintSuite(ctx, world);
+  paintWallDressing(ctx, world);
 }
