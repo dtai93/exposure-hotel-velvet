@@ -446,7 +446,7 @@ export const level = {
     "#ttAAtttttttAAttttttt#####D#######k#####",
     "#tttttttttttttttttttt#cccccccccc#tttttt#",
     "##########D#########t#ccwwwwwwcc#tttttt#",
-    "#,,,,,,,,,,,,,,,,,,#tDcccccccccc#ttdttt#",
+    "#,,,,,,,,,,,,,,,,,,#tDccccYccccc#ttdttt#",
     "#,,,,,,,,,,,,,,,,,,#t#cccccccccc#tttttt#",
     "#,,,,,,,,,,,,,,,,,,#t######D#####tttttt#",
     "#,,,,,,,,,,,,,,,,,,Dttttttttttttttttttt#",

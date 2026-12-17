@@ -10,7 +10,7 @@ export function createMaterialBakery() {
   return {
     canvasFor(world) {
       const scale = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
-      const key = `${world.id}@${scale}`;
+      const key = `${world.id}@${scale}@${world.bakeRevision || 0}`;
       const hit = cache.get(key);
       if (hit) return hit;
       const canvas = document.createElement('canvas');

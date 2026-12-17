@@ -334,7 +334,7 @@ function paintOpenDoors(ctx, world) {
   const leafThick = 18;
   for (const line of world.tiles) {
     for (const cell of line) {
-      if (cell.kind !== 'door') continue;
+      if (cell.kind !== 'door' && !(cell.kind === 'keydoor' && cell.unlocked)) continue;
       const x = cell.col * TILE;
       const y = cell.row * TILE;
       const axis = passageAxis(world, cell);
@@ -362,6 +362,20 @@ function paintKeycardDoors(ctx, world) {
       const axis = passageAxis(world, cell);
       const lx = axis === 'ns' ? x + TILE - 5 : x + 15;
       const ly = axis === 'ns' ? y + 15 : y + TILE - 5;
+      if (cell.unlocked) {
+        const glow = ctx.createRadialGradient(lx, ly, 0, lx, ly, 8);
+        glow.addColorStop(0, 'rgba(80, 230, 140, 0.95)');
+        glow.addColorStop(1, 'rgba(40, 200, 110, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(lx, ly, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#3ddc7a';
+        ctx.beginPath();
+        ctx.arc(lx, ly, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+        continue;
+      }
       if (axis === 'ns') {
         ctx.fillStyle = 'rgba(0,0,0,0.28)';
         ctx.fillRect(x + 1, y + 16, TILE - 2, 7);

@@ -1,4 +1,8 @@
 import { CONFIG } from '../config.js';
+import { drawDoorOverlays } from '../world/doors-and-keycards.js';
+import { drawHidingJuice } from '../world/hiding-spots.js';
+import { drawUniforms } from '../player/disguise.js';
+import { paintCharacter, paintFlashlightPool, paintOverheadIcon } from './character-painter.js';
 import { createLightingCompositor } from './lighting-compositor.js';
 import { createMaterialBakery } from './material-bakery.js';
 import { createPostEffects } from './post-effects.js';
@@ -41,28 +45,86 @@ function label(ctx, text, x, y, size, color) {
   ctx.fillText(text, x, y);
 }
 
-/** Baked materials, with routes and labels only when ?debug=1. */
+function lightAngle(world, tileX, tileY) {
+  let best = -Math.PI / 2;
+  let bestD = Infinity;
+  for (const light of world.lights ?? []) {
+    const dx = light.col + 0.5 - tileX;
+    const dy = light.row + 0.5 - tileY;
+    const dist = dx * dx + dy * dy;
+    if (dist < bestD && dist > 0.05) {
+      bestD = dist;
+      best = Math.atan2(dy, dx);
+    }
+  }
+  return best;
+}
+
+function placeActor(actor, alpha) {
+  const x = actor.prevX + (actor.x - actor.prevX) * alpha;
+  const y = actor.prevY + (actor.y - actor.prevY) * alpha;
+  actor.px = x * S;
+  actor.py = TOP + y * S;
+  return actor;
+}
+
+function zoomAround(ctx, zoom) {
+  if (!zoom) return;
+  ctx.translate(zoom.cx, zoom.cy);
+  ctx.scale(zoom.scale, zoom.scale);
+  ctx.translate(-zoom.x, -zoom.y);
+}
+
+/** Baked materials, people, and routes when ?debug=1. */
 export function createDebugRenderer(ctx, canvas) {
   const bakery = createMaterialBakery();
   const water = createWaterSurface();
   const lighting = createLightingCompositor();
   const post = createPostEffects();
+  let bakedRevision = 0;
   return {
-    draw(world, frame) {
+    draw(world, frame, alpha = 1) {
+      if ((world.bakeRevision || 0) !== bakedRevision) {
+        bakedRevision = world.bakeRevision || 0;
+        lighting.invalidate();
+      }
       const dpr = canvas.width / CONFIG.logicalWidth;
+      const time = frame.simTime || 0;
+      const zoom = frame.session?.zoom || null;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.imageSmoothingEnabled = true;
       ctx.clearRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
       ctx.fillStyle = '#100d12';
       ctx.fillRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
       const baked = bakery.canvasFor(world);
+      ctx.save();
+      zoomAround(ctx, zoom);
       ctx.drawImage(baked, 0, TOP, CONFIG.logicalWidth, CONFIG.rows * S);
       ctx.save();
       ctx.translate(0, TOP);
-      water.draw(ctx, world, frame.simTime || 0);
+      water.draw(ctx, world, time);
       ctx.restore();
-      lighting.composite(ctx, world, frame.simTime || 0);
-      post.apply(ctx, world, frame.simTime || 0);
+      lighting.composite(ctx, world, time);
+      ctx.restore();
+      post.apply(ctx, world, time);
+      const session = frame.session;
+      if (session) {
+        const people = [session.ruby, ...session.cast];
+        for (const actor of people) {
+          placeActor(actor, alpha);
+          actor.lightAngle = lightAngle(world, actor.px / S, (actor.py - TOP) / S);
+        }
+        people.sort((a, b) => a.py - b.py);
+        ctx.save();
+        zoomAround(ctx, zoom);
+        for (const actor of people) paintFlashlightPool(ctx, actor, time);
+        drawUniforms(ctx, session.disguise, TOP, time);
+        drawDoorOverlays(ctx, session, world, TOP, time);
+        for (const actor of people) paintCharacter(ctx, actor, time);
+        for (const actor of people) paintOverheadIcon(ctx, actor);
+        drawHidingJuice(ctx, session, TOP);
+        ctx.restore();
+      }
       if (frame.debug) {
         ctx.save();
         ctx.beginPath();
@@ -425,7 +487,17 @@ function drawHud(ctx, world, frame) {
   ctx.textAlign = 'left';
   ctx.font = '600 14px Segoe UI, sans-serif';
   ctx.fillStyle = '#d9d0c4';
-  ctx.fillText('WASD move    Shift sneak    Space sprint    RMB aim    LMB shoot    E use', 18, CONFIG.logicalHeight - 24);
+  const ruby = frame.session?.ruby;
+  const state = [
+    ruby?.stance === 'sneak' ? 'SNEAK' : '',
+    ruby?.stance === 'sprint' ? 'SPRINT' : '',
+    ruby?.inShadow ? 'IN SHADOW' : '',
+    ruby?.hidden ? 'HIDDEN' : '',
+    ruby?.disguised ? 'DISGUISE' : '',
+    ruby?.hasKeycard ? 'KEYCARD' : '',
+    frame.session?.prompt || '',
+  ].filter(Boolean).join('   ');
+  ctx.fillText(`WASD   Shift sneak   Space sprint   E use${state ? `    ${state}` : ''}`, 18, CONFIG.logicalHeight - 24);
   ctx.textAlign = 'right';
   ctx.fillStyle = frame.review ? '#e4c27a' : '#8d8478';
   ctx.fillText(frame.review ? 'REVIEW' : `SEED ${frame.seed}`, CONFIG.logicalWidth - 18, CONFIG.logicalHeight - 24);

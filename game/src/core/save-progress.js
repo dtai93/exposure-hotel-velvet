@@ -5,6 +5,7 @@ function emptyProgress() {
     grades: {},
     album: [],
     ending: null,
+    disguise: false,
     settings: { volume: 0.8, difficulty: 'standard', hints: true },
   };
 }

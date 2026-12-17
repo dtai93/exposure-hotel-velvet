@@ -324,6 +324,18 @@ async function main() {
         writeFileSync(file, await session.png());
         console.log('wrote', file);
       }
+      const walkPath = '/?level=1&review=1&pose=walk';
+      await session.goto(walkPath);
+      await sleep(200);
+      const walkErrors = session.pageErrors();
+      if (walkErrors.length) {
+        failPage(walkPath, walkErrors);
+        failed = true;
+      } else {
+        const file = join(dir, 'ruby-walk.png');
+        writeFileSync(file, await session.png());
+        console.log('wrote', file);
+      }
       const screens = JSON.parse(await session.evaluate('JSON.stringify((window.__EXPOSURE__ && window.__EXPOSURE__.screens) || [])'));
       for (const name of screens) {
         const path = `/?screen=${encodeURIComponent(name)}&review=1`;

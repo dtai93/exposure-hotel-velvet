@@ -672,7 +672,5 @@ function paintKitchen(ctx, world) {
   for (const masker of world.maskers ?? []) {
     if (masker.kind === 'dishwasher') paintDishwasher(ctx, masker.col, masker.row);
   }
-  for (const pickup of world.pickups ?? []) {
-    if (pickup.kind === 'uniform') paintUniform(ctx, pickup.col, pickup.row);
-  }
+
 }
