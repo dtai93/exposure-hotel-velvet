@@ -1,6 +1,6 @@
 import { CONFIG } from '../config.js';
 
-const WARMTH = { 1: 0.05, 2: 0.13, 3: 0.05, 4: 0.04, 5: 0.12, 6: 0.1 };
+const WARMTH = { 1: 0.02, 2: 0.05, 3: 0.02, 4: 0.015, 5: 0.04, 6: 0.03 };
 
 function buildGrain() {
   const canvas = document.createElement('canvas');

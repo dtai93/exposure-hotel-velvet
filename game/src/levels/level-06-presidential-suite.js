@@ -6,7 +6,7 @@ export const level = {
   "defaultFloor": "_",
   "ambient": {
     "color": "#9eb6d4",
-    "level": 0.22
+    "level": 0.1
   },
   "props": {
     "A": {
@@ -59,7 +59,15 @@ export const level = {
       "col": 25,
       "row": 14,
       "color": "#ffc48a",
-      "radius": 5.5,
+      "radius": 7.2,
+      "type": "chandelier",
+      "flicker": false
+    },
+    {
+      "col": 14,
+      "row": 17,
+      "color": "#ffcf8a",
+      "radius": 6.6,
       "type": "chandelier",
       "flicker": false
     },

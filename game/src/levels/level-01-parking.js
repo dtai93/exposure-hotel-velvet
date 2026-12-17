@@ -6,7 +6,7 @@ export const level = {
   "defaultFloor": "c",
   "ambient": {
     "color": "#8ea0b8",
-    "level": 0.34
+    "level": 0.16
   },
   "props": {
     "A": {

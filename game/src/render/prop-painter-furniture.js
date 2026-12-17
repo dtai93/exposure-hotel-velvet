@@ -536,41 +536,70 @@ export function paintFurniture(ctx, world) {
   if (world.id === 3) paintDiningTables(ctx, world);
 }
 
+function paintBanquetChair(ctx) {
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  ctx.beginPath();
+  ctx.ellipse(2, 9, 12, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#3a2416';
+  ctx.lineWidth = 3.4;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(0, 3, 10, Math.PI * 1.08, Math.PI * 1.92, false);
+  ctx.stroke();
+  ctx.strokeStyle = '#8d3040';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.arc(0, 3.2, 8.2, Math.PI * 1.12, Math.PI * 1.88, false);
+  ctx.stroke();
+  const seat = ctx.createLinearGradient(-7, 3, 6, 10);
+  seat.addColorStop(0, '#f0c2c6');
+  seat.addColorStop(0.45, '#c45a68');
+  seat.addColorStop(1, '#7a2434');
+  ctx.fillStyle = seat;
+  ctx.beginPath();
+  ctx.ellipse(0, 6.2, 6.4, 4.1, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#f0d7a0';
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+  ctx.fillStyle = '#2a1a12';
+  ctx.fillRect(-6.5, 8.5, 1.6, 3.2);
+  ctx.fillRect(4.8, 8.5, 1.6, 3.2);
+}
+
 function paintBanquetTable(ctx, col, row) {
   const cx = col * TILE;
   const cy = row * TILE;
-  const tableR = 30;
-  const chairOrbit = 44;
-  const count = 8;
-  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  const tableR = 28;
+  const chairOrbit = 46;
+  const count = 6;
+  ctx.fillStyle = 'rgba(0,0,0,0.32)';
   ctx.beginPath();
-  ctx.ellipse(cx + 2, cy + 4, chairOrbit + 6, chairOrbit * 0.78, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx + 2, cy + 5, tableR + 8, tableR * 0.72, 0, 0, Math.PI * 2);
   ctx.fill();
   for (let i = 0; i < count; i += 1) {
     const angle = -Math.PI / 2 + (i / count) * Math.PI * 2;
     const x = cx + Math.cos(angle) * chairOrbit;
-    const y = cy + Math.sin(angle) * chairOrbit * 0.94;
+    const y = cy + Math.sin(angle) * chairOrbit * 0.92;
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle + Math.PI / 2);
-    ctx.fillStyle = '#2a1812';
-    traceRound(ctx, -7, -8, 14, 5, 2);
-    ctx.fill();
-    ctx.fillStyle = '#4a3024';
-    traceRound(ctx, -6, -2, 12, 11, 2);
-    ctx.fill();
-    ctx.fillStyle = '#9a2840';
-    traceRound(ctx, -4.5, -0.5, 9, 7, 2);
-    ctx.fill();
+    paintBanquetChair(ctx);
     ctx.restore();
   }
-  const cloth = ctx.createRadialGradient(cx - 7, cy - 8, 3, cx, cy, tableR + 2);
-  cloth.addColorStop(0, '#ffffff');
-  cloth.addColorStop(0.62, '#f6f1e8');
-  cloth.addColorStop(1, '#ddd4c6');
+  ctx.fillStyle = '#b7a48c';
+  ctx.beginPath();
+  ctx.ellipse(cx + 1, cy + 3, tableR + 3, tableR * 0.96, 0, 0, Math.PI * 2);
+  ctx.fill();
+  const cloth = ctx.createRadialGradient(cx - 8, cy - 10, 3, cx, cy + 2, tableR);
+  cloth.addColorStop(0, '#fffdf8');
+  cloth.addColorStop(0.42, '#f4eee4');
+  cloth.addColorStop(0.75, '#e3d5c2');
+  cloth.addColorStop(1, '#cbbba4');
   ctx.fillStyle = cloth;
   ctx.beginPath();
-  ctx.arc(cx, cy, tableR, 0, Math.PI * 2);
+  ctx.arc(cx, cy, tableR - 1, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = 'rgba(90, 70, 50, 0.28)';
   ctx.lineWidth = 1;

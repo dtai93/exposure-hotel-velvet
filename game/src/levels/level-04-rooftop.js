@@ -6,7 +6,7 @@ export const level = {
   "defaultFloor": ":",
   "ambient": {
     "color": "#8eb4d8",
-    "level": 0.18
+    "level": 0.1
   },
   "props": {
     "A": {
@@ -36,7 +36,7 @@ export const level = {
       "col": 12,
       "row": 7,
       "color": "#3de2ff",
-      "radius": 7,
+      "radius": 4.2,
       "type": "underwater",
       "flicker": false
     },
@@ -44,7 +44,7 @@ export const level = {
       "col": 20,
       "row": 8,
       "color": "#3de2ff",
-      "radius": 7,
+      "radius": 4.2,
       "type": "underwater",
       "flicker": false
     },
@@ -52,7 +52,7 @@ export const level = {
       "col": 28,
       "row": 7,
       "color": "#3de2ff",
-      "radius": 7,
+      "radius": 4.2,
       "type": "underwater",
       "flicker": false
     },
@@ -60,7 +60,7 @@ export const level = {
       "col": 16,
       "row": 10,
       "color": "#3de2ff",
-      "radius": 7,
+      "radius": 4.2,
       "type": "underwater",
       "flicker": false
     },
@@ -68,7 +68,7 @@ export const level = {
       "col": 24,
       "row": 5,
       "color": "#3de2ff",
-      "radius": 7,
+      "radius": 4.2,
       "type": "underwater",
       "flicker": false
     },

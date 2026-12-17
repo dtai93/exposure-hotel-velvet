@@ -223,7 +223,7 @@ function castsOcclusion(cell) {
 }
 
 function paintOcclusion(ctx, world) {
-  const depth = 11;
+  const depth = 14;
   for (const line of world.tiles) {
     for (const cell of line) {
       if (cell.kind === 'wall') continue;
@@ -233,10 +233,26 @@ function paintOcclusion(ctx, world) {
       const s = at(world, cell.col, cell.row + 1);
       const w = at(world, cell.col - 1, cell.row);
       const e = at(world, cell.col + 1, cell.row);
-      if (castsOcclusion(n)) shadeEdge(ctx, x, y, TILE, depth, 'down', 0.5);
-      if (castsOcclusion(s)) shadeEdge(ctx, x, y + TILE - depth, TILE, depth, 'up', 0.5);
-      if (castsOcclusion(w)) shadeEdge(ctx, x, y, depth, TILE, 'right', 0.5);
-      if (castsOcclusion(e)) shadeEdge(ctx, x + TILE - depth, y, depth, TILE, 'left', 0.5);
+      if (castsOcclusion(n)) {
+        shadeEdge(ctx, x, y, TILE, depth, 'down', 0.62);
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.fillRect(x, y, TILE, 3);
+      }
+      if (castsOcclusion(s)) {
+        shadeEdge(ctx, x, y + TILE - depth, TILE, depth, 'up', 0.5);
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.fillRect(x, y + TILE - 3, TILE, 3);
+      }
+      if (castsOcclusion(w)) {
+        shadeEdge(ctx, x, y, depth, TILE, 'right', 0.55);
+        ctx.fillStyle = 'rgba(0,0,0,0.32)';
+        ctx.fillRect(x, y, 3, TILE);
+      }
+      if (castsOcclusion(e)) {
+        shadeEdge(ctx, x + TILE - depth, y, depth, TILE, 'left', 0.4);
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.fillRect(x + TILE - 3, y, 3, TILE);
+      }
       if (n?.kind === 'glass') shadeEdge(ctx, x, y, TILE, 6, 'down', 0.22);
       if (s?.kind === 'glass') shadeEdge(ctx, x, y + TILE - 6, TILE, 6, 'up', 0.22);
       if (w?.kind === 'glass') shadeEdge(ctx, x, y, 6, TILE, 'right', 0.22);
@@ -579,29 +595,152 @@ function paintGlassWalls(ctx, world) {
   }
 }
 
+function wallStyle(id) {
+  if (id === 1) return 'concrete';
+  if (id === 3) return 'plaster';
+  if (id === 4) return 'stone';
+  if (id === 5 || id === 6) return 'lacquer';
+  return 'walnut';
+}
+
+function fillCap(ctx, x, y, style, h) {
+  if (style === 'concrete') {
+    const tone = 92 + (h * 18) | 0;
+    ctx.fillStyle = `rgb(${tone},${tone + 1},${tone - 2})`;
+    ctx.fillRect(x, y, TILE, TILE);
+    ctx.fillStyle = `rgba(40,42,44,${0.18 + h * 0.15})`;
+    ctx.fillRect(x + 4, y + 6 + (h * 8), 14, 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    ctx.fillRect(x + 2, y + 3, TILE - 6, 1);
+    return;
+  }
+  if (style === 'plaster') {
+    const tone = 198 + (h * 16) | 0;
+    ctx.fillStyle = `rgb(${tone},${tone - 3},${tone - 8})`;
+    ctx.fillRect(x, y, TILE, TILE);
+    ctx.fillStyle = `rgba(120,110,100,${0.08 + h * 0.08})`;
+    ctx.fillRect(x + 3, y + 8, 18, 3);
+    return;
+  }
+  if (style === 'stone') {
+    ctx.fillStyle = `rgb(${132 + (h * 16) | 0},${124 + (h * 12) | 0},${110 + (h * 8) | 0})`;
+    ctx.fillRect(x, y, TILE, TILE);
+    ctx.fillStyle = 'rgba(70,60,50,0.45)';
+    ctx.fillRect(x, y + 15, TILE, 1);
+    ctx.fillRect(x + 15, y, 1, 15);
+    ctx.fillRect(x + 8, y + 16, 1, TILE - 16);
+    return;
+  }
+  if (style === 'lacquer') {
+    ctx.fillStyle = '#14110e';
+    ctx.fillRect(x, y, TILE, TILE);
+    const gloss = ctx.createLinearGradient(x, y, x + TILE, y + 8);
+    gloss.addColorStop(0, 'rgba(255,236,200,0.14)');
+    gloss.addColorStop(1, 'rgba(255,236,200,0)');
+    ctx.fillStyle = gloss;
+    ctx.fillRect(x, y, TILE, 8);
+    return;
+  }
+  const tone = 62 + (h * 18) | 0;
+  ctx.fillStyle = `rgb(${tone},${(tone * 0.62) | 0},${(tone * 0.38) | 0})`;
+  ctx.fillRect(x, y, TILE, TILE);
+  ctx.strokeStyle = 'rgba(40,22,10,0.35)';
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(x + 5, y + 11 + (h * 6));
+  ctx.lineTo(x + TILE - 4, y + 16);
+  ctx.stroke();
+}
+
+function paintHazardCorner(ctx, x, y, corner) {
+  ctx.save();
+  ctx.beginPath();
+  if (corner === 'nw') ctx.rect(x, y, 14, 14);
+  if (corner === 'ne') ctx.rect(x + TILE - 14, y, 14, 14);
+  if (corner === 'sw') ctx.rect(x, y + TILE - 14, 14, 14);
+  if (corner === 'se') ctx.rect(x + TILE - 14, y + TILE - 14, 14, 14);
+  ctx.clip();
+  ctx.fillStyle = '#f0c428';
+  ctx.fillRect(x, y, TILE, TILE);
+  ctx.strokeStyle = '#1a1a1a';
+  ctx.lineWidth = 3;
+  for (let i = -TILE; i < TILE * 2; i += 8) {
+    ctx.beginPath();
+    ctx.moveTo(x + i, y);
+    ctx.lineTo(x + i + TILE, y + TILE);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function exposedCorners(world, cell) {
+  if (cell.col <= 0 || cell.row <= 0 || cell.col >= 39 || cell.row >= 21) return [];
+  const open = (col, row) => {
+    const next = at(world, col, row);
+    return next && next.kind !== 'wall' && next.kind !== 'column';
+  };
+  const corners = [];
+  if (open(cell.col, cell.row - 1) && open(cell.col - 1, cell.row)) corners.push('nw');
+  if (open(cell.col, cell.row - 1) && open(cell.col + 1, cell.row)) corners.push('ne');
+  if (open(cell.col, cell.row + 1) && open(cell.col - 1, cell.row)) corners.push('sw');
+  if (open(cell.col, cell.row + 1) && open(cell.col + 1, cell.row)) corners.push('se');
+  return corners;
+}
+
+function roomSide(world, cell, dc, dr) {
+  const next = at(world, cell.col + dc, cell.row + dr);
+  return !next || (next.kind !== 'wall' && next.kind !== 'column');
+}
+
 function paintWallCaps(ctx, world) {
+  const style = wallStyle(world.id);
+  const trim = style === 'lacquer' ? '#e2c56e' : style === 'walnut' ? '#c6a15a' : null;
+  const hi = style === 'plaster' ? 'rgba(255,255,255,0.72)' : style === 'lacquer' ? 'rgba(255,228,180,0.32)' : 'rgba(255,248,236,0.38)';
   for (const line of world.tiles) {
     for (const cell of line) {
       if (cell.kind !== 'wall') continue;
       const x = cell.col * TILE;
       const y = cell.row * TILE;
-      const h = hash01(cell.col, cell.row, 77);
-      const g = ctx.createLinearGradient(x, y, x + 4, y + TILE);
-      g.addColorStop(0, '#5a534e');
-      g.addColorStop(0.42, `rgb(${54 + (h * 10) | 0},${50 + (h * 8) | 0},${46 + (h * 6) | 0})`);
-      g.addColorStop(1, '#161311');
-      ctx.fillStyle = g;
-      ctx.fillRect(x, y, TILE, TILE);
-      ctx.fillStyle = '#f6f1ea';
-      ctx.fillRect(x, y, TILE, 3);
-      ctx.fillStyle = '#0d0c0b';
-      ctx.fillRect(x, y + TILE - 4, TILE, 4);
-      ctx.fillStyle = 'rgba(255,255,255,0.16)';
-      ctx.fillRect(x, y + 3, 1, TILE - 7);
-      if (h > 0.86) {
-        ctx.fillStyle = 'rgba(255,255,255,0.07)';
-        ctx.fillRect(x + 8, y + 12, 10, 1);
+      fillCap(ctx, x, y, style, hash01(cell.col, cell.row, 77));
+      const n = roomSide(world, cell, 0, -1);
+      const s = roomSide(world, cell, 0, 1);
+      const w = roomSide(world, cell, -1, 0);
+      const e = roomSide(world, cell, 1, 0);
+      ctx.fillStyle = hi;
+      if (n) ctx.fillRect(x, y, TILE, 2);
+      if (w) ctx.fillRect(x, y, 2, TILE);
+      ctx.fillStyle = 'rgba(0,0,0,0.5)';
+      if (s) ctx.fillRect(x, y + TILE - 2, TILE, 2);
+      if (e) ctx.fillRect(x + TILE - 2, y, 2, TILE);
+      if (trim) {
+        ctx.fillStyle = trim;
+        if (n) ctx.fillRect(x + 2, y + 3, TILE - 4, 1);
+        if (s) ctx.fillRect(x + 2, y + TILE - 4, TILE - 4, 1);
+        if (w) ctx.fillRect(x + 3, y + 2, 1, TILE - 4);
+        if (e) ctx.fillRect(x + TILE - 4, y + 2, 1, TILE - 4);
       }
+      if (style === 'concrete') {
+        for (const corner of exposedCorners(world, cell)) paintHazardCorner(ctx, x, y, corner);
+      }
+    }
+  }
+}
+
+function paintDoorFrames(ctx, world) {
+  const style = wallStyle(world.id);
+  const trim = style === 'lacquer' ? '#e2c56e' : style === 'plaster' ? '#f7f3ec' : style === 'concrete' ? '#c5ced4' : style === 'stone' ? '#e4d8c6' : '#e0c27a';
+  const jamb = style === 'concrete' ? '#2c3236' : style === 'plaster' ? '#8a847c' : style === 'stone' ? '#5c5348' : '#24180f';
+  for (const line of world.tiles) {
+    for (const cell of line) {
+      if (cell.kind !== 'door' && cell.kind !== 'keydoor') continue;
+      const x = cell.col * TILE;
+      const y = cell.row * TILE;
+      ctx.strokeStyle = jamb;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(x + 2, y + 2, TILE - 4, TILE - 4);
+      ctx.strokeStyle = trim;
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(x + 4, y + 4, TILE - 8, TILE - 8);
     }
   }
 }
@@ -671,5 +810,6 @@ export function paintArchitecture(ctx, world) {
   paintPillars(ctx, world);
   paintGlassWalls(ctx, world);
   paintWallCaps(ctx, world);
+  paintDoorFrames(ctx, world);
   paintExits(ctx, world);
 }
