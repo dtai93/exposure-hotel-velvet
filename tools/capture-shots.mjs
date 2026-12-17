@@ -360,6 +360,24 @@ async function main() {
         writeFileSync(file, await session.png());
         console.log('wrote', file);
       }
+      const extras = [
+        ['/?level=2&review=1&pose=photo', 'ruby-aim.png'],
+        ['/?level=2&review=1&pose=bar', 'bar-group.png'],
+        ['/?level=3&review=1&pose=disguise', 'ruby-disguise.png'],
+      ];
+      for (const [path, name] of extras) {
+        await session.goto(path);
+        await sleep(200);
+        const list = session.pageErrors();
+        if (list.length) {
+          failPage(path, list);
+          failed = true;
+          continue;
+        }
+        const file = join(dir, name);
+        writeFileSync(file, await session.png());
+        console.log('wrote', file);
+      }
       const screens = JSON.parse(await session.evaluate('JSON.stringify((window.__EXPOSURE__ && window.__EXPOSURE__.screens) || [])'));
       for (const name of screens) {
         const path = `/?screen=${encodeURIComponent(name)}&review=1`;

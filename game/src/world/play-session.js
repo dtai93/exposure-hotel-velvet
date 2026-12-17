@@ -24,7 +24,7 @@ function applyWalkPose(session) {
     || session.cast.find((actor) => actor.role === 'guard');
   if (!guard) return;
   const ruby = session.ruby;
-  placeRuby(session, guard.x + 1.65, guard.y);
+  placeRuby(session, guard.x + 1.7, guard.y + 0.05);
   ruby.facing = 0;
   ruby.walkPhase = Math.PI * 0.5;
   ruby.moving = true;
@@ -32,10 +32,103 @@ function applyWalkPose(session) {
   ruby.aiming = false;
   guard.facing = 0;
   guard.baseFacing = 0;
+  guard.moving = true;
+  guard.walkPhase = 0.35;
   guard.icon = '?';
   guard.suspicion = 0.48;
   guard.iconPop = 1;
   guard.state = 'SUSPICIOUS';
+}
+
+function park(actor, x, y, facing, moving) {
+  if (!actor) return;
+  actor.x = x;
+  actor.y = y;
+  actor.prevX = x;
+  actor.prevY = y;
+  actor.facing = facing;
+  actor.baseFacing = facing;
+  actor.moving = !!moving;
+  actor.scan = 0;
+  actor.walkPhase = moving ? 1.1 + (x % 1) : actor.walkPhase || 0;
+  actor.icon = null;
+  actor.suspicion = 0;
+  actor.bark = '';
+  actor.barkLife = 0;
+}
+
+function openSpot(world, x, y) {
+  const cell = cellAt(world.tiles, Math.floor(x), Math.floor(y));
+  return !!(cell && !cell.blocksMove);
+}
+
+function applyPhotoPose(session, world) {
+  const target = session.cast.find((actor) => actor.id === 'countess')
+    || session.cast.find((actor) => actor.role === 'target');
+  if (!target) return;
+  const ruby = session.ruby;
+  if (world.id === 2) {
+    park(target, 33.15, 3.55, Math.PI / 2, false);
+    park(session.cast.find((actor) => actor.id === 'richard'), 31.65, 3.4, Math.PI / 2, false);
+    placeRuby(session, 32.45, 6.2);
+  } else {
+    const options = [[0, 3.1], [0, -3.1], [3.1, 0], [-3.1, 0]];
+    let spot = { x: target.x, y: target.y + 3.1 };
+    for (const [dx, dy] of options) {
+      if (openSpot(world, target.x + dx, target.y + dy)) {
+        spot = { x: target.x + dx, y: target.y + dy };
+        break;
+      }
+    }
+    placeRuby(session, spot.x, spot.y);
+    target.facing = Math.atan2(ruby.y - target.y, ruby.x - target.x);
+    target.baseFacing = target.facing;
+  }
+  ruby.facing = Math.atan2(target.y - ruby.y, target.x - ruby.x);
+  ruby.aiming = true;
+  ruby.stance = 'aim';
+  ruby.moving = false;
+  ruby.walkPhase = 0;
+  session.lens.t = 0.42;
+  session.lens.mm = Math.round(28 + session.lens.t * 172);
+}
+
+function applyBarPose(session) {
+  const byId = (id) => session.cast.find((actor) => actor.id === id);
+  park(byId('richard'), 31.55, 3.4, -Math.PI / 2, false);
+  park(byId('countess'), 33.25, 3.65, Math.PI, false);
+  park(byId('pierre'), 30.05, 4.55, -Math.PI / 2, true);
+  park(byId('mouse'), 35.15, 4.45, Math.PI, false);
+  const ruby = session.ruby;
+  placeRuby(session, 32.35, 5.55);
+  ruby.facing = -Math.PI / 2;
+  ruby.moving = true;
+  ruby.walkPhase = 1.35;
+  ruby.stance = 'walk';
+  ruby.aiming = false;
+}
+
+function applyDisguisePose(session) {
+  const ruby = session.ruby;
+  ruby.disguised = true;
+  ruby.look = 'ruby-uniform';
+  const maid = session.cast.find((actor) => actor.id === 'maid' || actor.look === 'maid');
+  const guard = session.cast.find((actor) => actor.look === 'security');
+  if (maid) {
+    placeRuby(session, maid.x + 1.35, maid.y + 0.1);
+    ruby.facing = maid.facing || 0;
+    maid.moving = true;
+    maid.walkPhase = 0.4;
+  }
+  ruby.moving = true;
+  ruby.walkPhase = Math.PI * 0.5;
+  ruby.stance = 'walk';
+  ruby.aiming = false;
+  if (guard && maid) {
+    guard.facing = Math.atan2(maid.y - guard.y, maid.x - guard.x);
+    guard.baseFacing = guard.facing;
+    guard.scan = 0;
+  }
 }
 
 function applyAimPose(session, world) {
@@ -141,9 +234,13 @@ export function fastForwardReview(session, input, world, save, seconds) {
   if (session.busted) restartPlaySession(session, world, save);
   if (session.pose === 'walk') applyWalkPose(session);
   if (session.pose === 'aim') applyAimPose(session, world);
+  if (session.pose === 'photo') applyPhotoPose(session, world);
+  if (session.pose === 'bar') applyBarPose(session);
+  if (session.pose === 'disguise') applyDisguisePose(session);
   if (session.pose) {
     refreshGuardVision(session, world);
     updateCameraCone(session.ruby, world.tiles, session.lens.t);
+    if (session.pose === 'walk') applyWalkPose(session);
     snapFollowCamera(session.camera, session);
   }
 }
