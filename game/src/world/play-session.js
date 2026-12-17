@@ -2,7 +2,7 @@ import { noteEvidencePhoto, restoreCheckpoint, syncAlertLevel, tickAlertJuice } 
 import { createCameras, updateCameras } from '../ai/cctv-camera.js';
 import { refreshGuardVision, updateGuardMinds } from '../ai/guard-brain.js';
 import { createHearing, updateHearing } from '../ai/hearing-and-noise.js';
-import { tickPatrol } from '../ai/patrol-routes.js';
+import { tickPatrol, findPath } from '../ai/patrol-routes.js';
 import { updateCameraCone } from '../ai/vision-cone.js';
 import { createPhotography, pinAim, updatePhotography } from '../player/camera-photography.js';
 import { refreshPreview } from '../player/photo-scoring.js';
@@ -13,7 +13,7 @@ import { createEarpiece, updateEarpiece } from '../story/earpiece-tofu.js';
 import { updateNpcGags } from '../story/npc-gags.js';
 import { CONFIG } from '../config.js';
 import { createFollowCamera, placeFollowCamera, snapFollowCamera, updateFollowCamera, worldToScreen } from '../render/follow-camera.js';
-import { holdFloorIntro } from '../ui/floor-intro-banner.js';
+import { holdFloorIntro, showFloorIntroBanner } from '../ui/floor-intro-banner.js';
 import { bootReadableUi, tickReadableUi } from '../ui/world-labels.js';
 import { createCast, updateRoutes } from './actor-roster.js';
 import { createStory, stageCameraShot, updateStory } from '../story/targets-and-moments.js';
@@ -309,6 +309,8 @@ function advancePatrols(session, world, x, y) {
 
 function poseLobby(session, tactical) {
   const ruby = session.ruby;
+  showFloorIntroBanner(session.levelId || 2, 999, 0, null);
+  holdFloorIntro(false);
   placeRuby(session, 8.4, 13.55);
   ruby.hidden = false;
   ruby.fade = 1;
@@ -355,9 +357,120 @@ function poseCover(session, world) {
   refreshPreview(session, world);
 }
 
+/** Review frame: Ruby sneaking in shadow behind cover, between guards, with the exit route shown. */
+function poseSneak(session, world) {
+  const ruby = session.ruby;
+  const byId = (id) => session.cast.find((actor) => actor.id === id);
+  const rx = 32.15;
+  const ry = 6.35;
+
+  placeRuby(session, rx, ry);
+  ruby.hidden = false;
+  ruby.hideSpot = null;
+  ruby.fade = 1;
+  ruby.stance = 'sneak';
+  ruby.moving = true;
+  ruby.walkPhase = 1.3;
+  ruby.aiming = false;
+  ruby.aimCone = null;
+  ruby.vx = 0;
+  ruby.vy = 0;
+  ruby.facing = 0;
+  ruby.inShadow = true;
+  ruby.shadowChip = 0;
+  session.lens.t = 0;
+  session.lens.mm = 28;
+  if (session.photo) {
+    session.photo.raise = 0;
+    session.photo.flashOn = false;
+  }
+  session.shotScene = false;
+  session.alertLevel = 0;
+  session.alertStrikes = 0;
+  session.busted = null;
+  session.vignette = 0;
+  session.shake = 0;
+
+  const sal = byId('g2');
+  const mouse = byId('mouse');
+  const marge = byId('marge');
+  park(sal, 29.35, 6.25, 0, false);
+  park(mouse, 33.95, 3.35, Math.PI / 2, false);
+  park(marge, 37.25, 4.35, Math.PI * 0.88, false);
+  const pianist = byId('pianist');
+  if (pianist) park(pianist, 4.5, 12.5, 0, false);
+  for (const actor of session.cast) {
+    actor.bark = '';
+    actor.barkLife = 0;
+  }
+  session.reviewHold = null;
+
+  const centerX = rx * CONFIG.tileSize;
+  const centerY = CONFIG.hudTop + ry * CONFIG.tileSize;
+  placeFollowCamera(session.camera, centerX, centerY, 2, 0);
+  refreshGuardVision(session, world);
+
+  const calm = (guard) => {
+    if (!guard) return;
+    guard.state = 'PATROL';
+    guard.suspicion = 0;
+    guard.icon = null;
+    guard.iconPop = 1;
+    guard.exposed = false;
+    guard.wasInCone = false;
+    guard.bark = '';
+    guard.barkLife = 0;
+    guard.stimulus = null;
+    guard.moving = false;
+  };
+  calm(sal);
+  calm(mouse);
+  calm(marge);
+  if (mouse) {
+    mouse.suspicion = 0.46;
+    mouse.icon = '?';
+    mouse.iconPop = 1;
+    mouse.gaugePulse = 0;
+  }
+  session.busted = null;
+  session.alertLevel = 0;
+  session.alertStrikes = 0;
+
+  const exit = world.exit;
+  if (exit) {
+    const points = findPath(world.tiles, rx, ry, exit.col + 0.5, exit.row + 0.5) || [];
+    session.sneakRoute = [{ x: rx, y: ry }, ...points];
+  }
+
+  const hearing = session.hearing;
+  if (hearing) {
+    hearing.rings = [{
+      id: 99999,
+      x: rx - 0.18,
+      y: ry + 0.28,
+      radius: 2.1,
+      color: '#ffffff',
+      loud: 1,
+      kind: 'step',
+      age: 0.16,
+      life: CONFIG.noise.ringLife,
+      heard: new Set(),
+    }];
+  }
+
+  if (!session.earpiece) session.earpiece = createEarpiece(world);
+  session.earpiece.current = { text: 'Stay low. Let the cones pass.', kind: 'story', life: 90, age: 1 };
+  session.earpiece.queue = [];
+  holdFloorIntro(false);
+  showFloorIntroBanner(world.id, 999, 0, world);
+  updateCameraCone(ruby, world.tiles, 0);
+  ruby.aimCone = null;
+}
+
 /** Review frames: lobby sneak, rooftop cover, or the Tab map. */
 export function applyReadableScene(session, world, scene) {
   if (scene === 'lobby') poseLobby(session, false);
   else if (scene === 'tactical') poseLobby(session, true);
   else if (scene === 'cover') poseCover(session, world);
+  else if (scene === 'sneak') poseSneak(session, world);
 }

@@ -234,7 +234,7 @@ async function openSession(port) {
   }
 
   async function jpegUnder(maxBytes) {
-    let quality = 92;
+    let quality = 88;
     let bytes = Buffer.alloc(0);
     while (quality >= 28) {
       const shot = await cdp.send('Page.captureScreenshot', {
@@ -245,7 +245,7 @@ async function openSession(port) {
       }, sessionId);
       bytes = Buffer.from(shot.data, 'base64');
       if (bytes.length <= maxBytes) return bytes;
-      quality -= 8;
+      quality -= 6;
     }
     throw new Error(`jpeg stayed ${bytes.length} bytes`);
   }
@@ -424,7 +424,7 @@ async function main() {
           continue;
         }
         const file = join(dir, shot.name);
-        writeFileSync(file, await session.jpegUnder(256 * 1024));
+        writeFileSync(file, await session.jpegUnder(1024 * 1024));
         console.log('wrote', file, statSync(file).size);
       }
     } else if (mode === '--scene') {
@@ -436,6 +436,7 @@ async function main() {
         ['/?level=4&review=1&scene=cover', 'level-04.png', 1],
         ['/?level=4&review=1&scene=cover', 'level-04-small.png', 0.6],
         ['/?level=2&review=1&scene=tactical', 'level-02-tactical.png', 1],
+        ['/?level=2&review=1&scene=sneak', 'level-02-sneak.png', 1],
       ];
       for (const [path, name, scale] of jobs) {
         await session.goto(path, path.includes('scene=cover') ? 20000 : 8000);

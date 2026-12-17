@@ -147,6 +147,7 @@ export function createDebugRenderer(ctx, canvas) {
         }
         people.sort((a, b) => a.py - b.py);
         drawHearingFloor(ctx, session);
+        drawSneakRoute(ctx, session);
         drawCameraCones(ctx, session);
         paintCones(ctx, session, time);
         for (const actor of people) paintFlashlightPool(ctx, actor, time);
@@ -390,6 +391,29 @@ function drawProps(ctx, world) {
     }
     ctx.restore();
   }
+}
+
+/** Faint dotted route from Ruby to the EXIT for review scenes. */
+function drawSneakRoute(ctx, session) {
+  const route = session?.sneakRoute;
+  if (!route || route.length < 2) return;
+  const zoom = Math.max(1, session.camera?.zoom || 1);
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(125, 255, 208, 0.5)';
+  ctx.lineWidth = 2.6 / zoom;
+  ctx.setLineDash([2 / zoom, 8 / zoom]);
+  ctx.beginPath();
+  route.forEach((point, index) => {
+    const x = point.x * S;
+    const y = TOP + point.y * S;
+    if (index === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
 }
 
 function drawRoutes(ctx, world) {
