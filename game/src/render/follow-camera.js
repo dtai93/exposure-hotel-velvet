@@ -1,0 +1,145 @@
+import { CONFIG } from '../config.js';
+
+const MAP_W = CONFIG.cols * CONFIG.tileSize;
+const MAP_H = CONFIG.rows * CONFIG.tileSize;
+const PLAY_X = CONFIG.logicalWidth / 2;
+const PLAY_Y = CONFIG.hudTop + MAP_H / 2;
+const ZOOM_IN = 2;
+const ZOOM_OUT = 1;
+
+/** Critically damped spring (Game Programming Gems / Unity SmoothDamp). */
+function smoothDamp(current, target, velocity, smoothTime, dt) {
+  const omega = 2 / Math.max(0.0001, smoothTime);
+  const x = omega * dt;
+  const exp = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+  let change = current - target;
+  const temp = (velocity + omega * change) * dt;
+  let nextVelocity = (velocity - omega * temp) * exp;
+  let output = target + (change + temp) * exp;
+  if ((target - current > 0) === (output > target)) {
+    output = target;
+    nextVelocity = 0;
+  }
+  return [output, nextVelocity];
+}
+
+function clampCenter(x, y, zoom) {
+  const halfW = CONFIG.logicalWidth / zoom / 2;
+  const halfH = MAP_H / zoom / 2;
+  const minX = halfW;
+  const maxX = MAP_W - halfW;
+  const minY = CONFIG.hudTop + halfH;
+  const maxY = CONFIG.hudTop + MAP_H - halfH;
+  return {
+    x: maxX <= minX ? (minX + maxX) / 2 : Math.min(maxX, Math.max(minX, x)),
+    y: maxY <= minY ? (minY + maxY) / 2 : Math.min(maxY, Math.max(minY, y)),
+  };
+}
+
+function rubyPixel(ruby) {
+  return {
+    x: ruby.x * CONFIG.tileSize,
+    y: CONFIG.hudTop + ruby.y * CONFIG.tileSize,
+  };
+}
+
+/** Screen pixel (logical 1280×800) to world pixel, using the camera's current frame. */
+export function screenToWorld(cam, sx, sy) {
+  return {
+    x: (sx - PLAY_X) / cam.zoom + cam.x,
+    y: (sy - PLAY_Y) / cam.zoom + cam.y,
+  };
+}
+
+function lookahead(cam, ruby, input) {
+  const maxPx = 4 * CONFIG.tileSize;
+  const origin = rubyPixel(ruby);
+  let dx = 0;
+  let dy = 0;
+  let reach = 0;
+  if (input?.mouse?.inside) {
+    const world = screenToWorld(cam, input.mouse.x, input.mouse.y);
+    dx = world.x - origin.x;
+    dy = world.y - origin.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 8) return { x: 0, y: 0 };
+    reach = Math.min(maxPx, len * 0.42);
+    return { x: (dx / len) * reach, y: (dy / len) * reach };
+  }
+  if (ruby.aiming || ruby.moving) {
+    dx = Math.cos(ruby.facing || 0);
+    dy = Math.sin(ruby.facing || 0);
+    reach = ruby.aiming ? maxPx * 0.85 : maxPx * 0.55;
+    return { x: dx * reach, y: dy * reach };
+  }
+  return { x: 0, y: 0 };
+}
+
+/** Follow Ruby at 2× (about 20×11 tiles). TAB eases out to the whole floor in 250 ms. */
+export function createFollowCamera(session, view) {
+  const locked = view === 'overview';
+  const cam = {
+    x: PLAY_X,
+    y: PLAY_Y,
+    zoom: locked ? ZOOM_OUT : ZOOM_IN,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    blend: locked ? 1 : 0,
+    lockedOverview: locked,
+  };
+  snapFollowCamera(cam, session);
+  return cam;
+}
+
+export function snapFollowCamera(cam, session) {
+  if (!cam) return;
+  if (cam.lockedOverview) {
+    cam.x = PLAY_X;
+    cam.y = PLAY_Y;
+    cam.zoom = ZOOM_OUT;
+    cam.blend = 1;
+    cam.vx = 0;
+    cam.vy = 0;
+    cam.vz = 0;
+    return;
+  }
+  const origin = rubyPixel(session.ruby);
+  const clamped = clampCenter(origin.x, origin.y, ZOOM_IN);
+  cam.x = clamped.x;
+  cam.y = clamped.y;
+  cam.zoom = ZOOM_IN;
+  cam.blend = 0;
+  cam.vx = 0;
+  cam.vy = 0;
+  cam.vz = 0;
+}
+
+export function updateFollowCamera(cam, session, input, dt) {
+  if (!cam || session.busted) return;
+  const overview = cam.lockedOverview || input.held('Tab');
+  const targetZoom = overview ? ZOOM_OUT : ZOOM_IN;
+  let nextZoom;
+  [nextZoom, cam.vz] = smoothDamp(cam.zoom, targetZoom, cam.vz, 0.25, dt);
+  cam.zoom = Math.min(ZOOM_IN, Math.max(ZOOM_OUT, nextZoom));
+  const origin = rubyPixel(session.ruby);
+  const lead = overview ? { x: 0, y: 0 } : lookahead(cam, session.ruby, input);
+  const focus = overview
+    ? { x: PLAY_X, y: PLAY_Y }
+    : clampCenter(origin.x + lead.x, origin.y + lead.y, cam.zoom);
+  let nextX;
+  let nextY;
+  [nextX, cam.vx] = smoothDamp(cam.x, focus.x, cam.vx, 0.22, dt);
+  [nextY, cam.vy] = smoothDamp(cam.y, focus.y, cam.vy, 0.22, dt);
+  const clamped = clampCenter(nextX, nextY, cam.zoom);
+  cam.x = clamped.x;
+  cam.y = clamped.y;
+  cam.blend = Math.max(0, Math.min(1, (ZOOM_IN - cam.zoom) / (ZOOM_IN - ZOOM_OUT)));
+}
+
+/** World pixels, centred on the playfield. HUD is drawn after this restore. */
+export function applyFollowCamera(ctx, cam) {
+  ctx.translate(PLAY_X, PLAY_Y);
+  ctx.scale(cam.zoom, cam.zoom);
+  ctx.translate(-cam.x, -cam.y);
+}

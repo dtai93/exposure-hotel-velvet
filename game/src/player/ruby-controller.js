@@ -1,4 +1,5 @@
 import { CONFIG } from '../config.js';
+import { screenToWorld } from '../render/follow-camera.js';
 import { cellAt } from '../world/tile-grid.js';
 
 const R = CONFIG.player.collisionRadius;
@@ -114,9 +115,10 @@ export function updateRuby(session, input, world, dt) {
   slide(ruby, world, 0, ruby.vy * dt);
 
   ruby.moving = Math.hypot(ruby.vx, ruby.vy) > 0.2;
-  if (aiming) {
-    const dx = input.mouse.x / CONFIG.tileSize - ruby.x;
-    const dy = (input.mouse.y - CONFIG.hudTop) / CONFIG.tileSize - ruby.y;
+  if (aiming && session.camera) {
+    const worldPoint = screenToWorld(session.camera, input.mouse.x, input.mouse.y);
+    const dx = worldPoint.x / CONFIG.tileSize - ruby.x;
+    const dy = (worldPoint.y - CONFIG.hudTop) / CONFIG.tileSize - ruby.y;
     if (dx * dx + dy * dy > 0.002) ruby.facing = Math.atan2(dy, dx);
   } else if (ruby.moving) {
     ruby.facing = Math.atan2(ruby.vy, ruby.vx);

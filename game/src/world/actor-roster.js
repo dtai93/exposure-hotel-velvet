@@ -87,7 +87,19 @@ function makeActor(person, role) {
     aiming: false,
     stance: 'walk',
     dress: person.kind === 'bachelorette' ? DRESSES[(dressIndex - 1) % DRESSES.length] : null,
+    coneDeg: person.cone || 0,
+    sightRange: person.range || 0,
+    lookEvery: person.lookEvery || 0,
+    lookFor: person.lookFor || 0,
+    reports: person.reports !== false,
   };
+}
+
+/** Used when an alert calls someone who was waiting offstage (Marge in the suite). */
+export function spawnCastMember(person, role, world) {
+  const actor = makeActor(person, role);
+  refreshLook(actor, world);
+  return actor;
 }
 
 function placeBeside(actor, host, world) {
@@ -190,6 +202,7 @@ function stepActor(actor, dt) {
 /** Simple waypoint following. Scripted routes are allowed to cross their own marks. */
 export function updateRoutes(actors, world, dt) {
   for (const actor of actors) {
+    if (actor.mind === 'guard' || actor.role === 'guard') continue;
     actor.prevX = actor.x;
     actor.prevY = actor.y;
     stepActor(actor, dt);

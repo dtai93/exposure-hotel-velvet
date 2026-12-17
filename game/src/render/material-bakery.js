@@ -9,7 +9,8 @@ export function createMaterialBakery() {
 
   return {
     canvasFor(world) {
-      const scale = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      // Gameplay camera is 2×. Bake at 2 so that zoom samples 1:1 instead of stretching a 1× layer.
+      const scale = 2;
       const key = `${world.id}@${scale}@${world.bakeRevision || 0}`;
       const hit = cache.get(key);
       if (hit) return hit;

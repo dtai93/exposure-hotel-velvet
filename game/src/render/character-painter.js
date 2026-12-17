@@ -493,9 +493,10 @@ export function paintOverheadIcon(ctx, actor) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(pop, pop);
+  const radius = 11 + (actor.gaugePulse || 0) * 1.6;
   ctx.beginPath();
-  ctx.arc(0, 0, 8, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(12, 8, 12, 0.78)';
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(12, 8, 12, 0.82)';
   ctx.fill();
   ctx.lineWidth = 2;
   ctx.strokeStyle = 'rgba(255,255,255,0.28)';
@@ -503,13 +504,13 @@ export function paintOverheadIcon(ctx, actor) {
   if (suspicion > 0) {
     ctx.beginPath();
     ctx.strokeStyle = suspicion >= 1 ? '#ff3048' : '#ffb020';
-    ctx.lineWidth = 2.5;
-    ctx.arc(0, 0, 8, -Math.PI / 2, -Math.PI / 2 + suspicion * Math.PI * 2);
+    ctx.lineWidth = 2.8;
+    ctx.arc(0, 0, radius, -Math.PI / 2, -Math.PI / 2 + suspicion * Math.PI * 2);
     ctx.stroke();
   }
   if (actor.icon) {
-    ctx.fillStyle = actor.icon === '!' ? '#ff4058' : actor.icon === '?' ? '#ffc14a' : '#f4f1ea';
-    ctx.font = '700 12px Segoe UI, sans-serif';
+    ctx.fillStyle = actor.icon === '!' || actor.icon === '?!' ? '#ff4058' : actor.icon === '?' ? '#ffc14a' : '#f4f1ea';
+    ctx.font = '700 13px Segoe UI, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(actor.icon === '...' ? '…' : actor.icon, 0, 0.5);

@@ -313,7 +313,7 @@ async function main() {
       for (let level = 1; level <= 6; level += 1) {
         const path = `/?level=${level}&review=1`;
         await session.goto(path);
-        await sleep(200);
+        await sleep(250);
         const list = session.pageErrors();
         if (list.length) {
           failPage(path, list);
@@ -321,6 +321,30 @@ async function main() {
           continue;
         }
         const file = join(dir, `level-0${level}.png`);
+        writeFileSync(file, await session.png());
+        console.log('wrote', file);
+        const overview = `/?level=${level}&review=1&view=overview`;
+        await session.goto(overview);
+        await sleep(250);
+        const overviewErrors = session.pageErrors();
+        if (overviewErrors.length) {
+          failPage(overview, overviewErrors);
+          failed = true;
+          continue;
+        }
+        const overviewFile = join(dir, `level-0${level}-overview.png`);
+        writeFileSync(overviewFile, await session.png());
+        console.log('wrote', overviewFile);
+      }
+      const aimPath = '/?level=4&review=1&pose=aim';
+      await session.goto(aimPath);
+      await sleep(250);
+      const aimErrors = session.pageErrors();
+      if (aimErrors.length) {
+        failPage(aimPath, aimErrors);
+        failed = true;
+      } else {
+        const file = join(dir, 'cones.png');
         writeFileSync(file, await session.png());
         console.log('wrote', file);
       }

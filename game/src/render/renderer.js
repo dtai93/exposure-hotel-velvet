@@ -2,7 +2,10 @@ import { CONFIG } from '../config.js';
 import { drawDoorOverlays } from '../world/doors-and-keycards.js';
 import { drawHidingJuice } from '../world/hiding-spots.js';
 import { drawUniforms } from '../player/disguise.js';
+import { drawAlertOverlay } from './alert-overlay.js';
 import { paintCharacter, paintFlashlightPool, paintOverheadIcon } from './character-painter.js';
+import { paintCones } from './cone-painter.js';
+import { applyFollowCamera } from './follow-camera.js';
 import { createLightingCompositor } from './lighting-compositor.js';
 import { createMaterialBakery } from './material-bakery.js';
 import { createPostEffects } from './post-effects.js';
@@ -68,14 +71,13 @@ function placeActor(actor, alpha) {
   return actor;
 }
 
-function zoomAround(ctx, zoom) {
-  if (!zoom) return;
-  ctx.translate(zoom.cx, zoom.cy);
-  ctx.scale(zoom.scale, zoom.scale);
-  ctx.translate(-zoom.x, -zoom.y);
+function shakeOffset(session, time) {
+  if (!session?.shake) return { x: 0, y: 0 };
+  const mag = 4 * Math.min(1, session.shake / 0.2);
+  return { x: Math.sin(time * 74) * mag, y: Math.cos(time * 57) * mag };
 }
 
-/** Baked materials, people, and routes when ?debug=1. */
+/** Baked materials, people, cones, and routes when ?debug=1 or Tab is held. */
 export function createDebugRenderer(ctx, canvas) {
   const bakery = createMaterialBakery();
   const water = createWaterSurface();
@@ -90,24 +92,29 @@ export function createDebugRenderer(ctx, canvas) {
       }
       const dpr = canvas.width / CONFIG.logicalWidth;
       const time = frame.simTime || 0;
-      const zoom = frame.session?.zoom || null;
+      const session = frame.session;
+      const camera = session?.camera;
+      const mapH = CONFIG.rows * S;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.clearRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
       ctx.fillStyle = '#100d12';
       ctx.fillRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
       const baked = bakery.canvasFor(world);
+      const shake = shakeOffset(session, time);
       ctx.save();
-      zoomAround(ctx, zoom);
-      ctx.drawImage(baked, 0, TOP, CONFIG.logicalWidth, CONFIG.rows * S);
+      ctx.beginPath();
+      ctx.rect(0, TOP, CONFIG.logicalWidth, mapH);
+      ctx.clip();
+      ctx.translate(shake.x, shake.y);
+      if (camera) applyFollowCamera(ctx, camera);
+      ctx.drawImage(baked, 0, TOP, CONFIG.logicalWidth, mapH);
       ctx.save();
       ctx.translate(0, TOP);
       water.draw(ctx, world, time);
       ctx.restore();
       lighting.composite(ctx, world, time);
-      ctx.restore();
-      post.apply(ctx, world, time);
-      const session = frame.session;
       if (session) {
         const people = [session.ruby, ...session.cast];
         for (const actor of people) {
@@ -115,31 +122,34 @@ export function createDebugRenderer(ctx, canvas) {
           actor.lightAngle = lightAngle(world, actor.px / S, (actor.py - TOP) / S);
         }
         people.sort((a, b) => a.py - b.py);
-        ctx.save();
-        zoomAround(ctx, zoom);
+        paintCones(ctx, session, time);
         for (const actor of people) paintFlashlightPool(ctx, actor, time);
         drawUniforms(ctx, session.disguise, TOP, time);
         drawDoorOverlays(ctx, session, world, TOP, time);
         for (const actor of people) paintCharacter(ctx, actor, time);
         for (const actor of people) paintOverheadIcon(ctx, actor);
         drawHidingJuice(ctx, session, TOP);
-        ctx.restore();
-      }
-      if (frame.debug) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(0, TOP, CONFIG.logicalWidth, CONFIG.rows * S);
-        ctx.clip();
-        drawRoutes(ctx, world);
-        drawProps(ctx, world);
-        drawMarkers(ctx, world);
-        ctx.restore();
-        if (frame.input?.mouse.inside) {
-          const { x, y } = frame.input.mouse;
-          ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(x - 4, y - 4, 8, 8);
+        const blend = camera?.blend || 0;
+        if (blend > 0.04) {
+          ctx.fillStyle = `rgba(6, 4, 12, ${0.58 * blend})`;
+          ctx.fillRect(0, TOP, CONFIG.logicalWidth, mapH);
         }
+        if (frame.debug || blend > 0.45) {
+          drawRoutes(ctx, world);
+          if (frame.debug) {
+            drawProps(ctx, world);
+            drawMarkers(ctx, world);
+          }
+        }
+      }
+      ctx.restore();
+      post.apply(ctx, world, time);
+      drawAlertOverlay(ctx, session, time);
+      if (frame.debug && frame.input?.mouse.inside) {
+        const { x, y } = frame.input.mouse;
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x - 4, y - 4, 8, 8);
       }
       drawHud(ctx, world, frame);
     },
@@ -484,23 +494,51 @@ function drawHud(ctx, world, frame) {
   ctx.font = '700 16px Segoe UI, sans-serif';
   ctx.fillStyle = '#e4c27a';
   ctx.fillText(`PAR ${minutes}:${seconds}`, CONFIG.logicalWidth - 18, 24);
+  drawAlertPill(ctx, frame.session);
   ctx.textAlign = 'left';
   ctx.font = '600 14px Segoe UI, sans-serif';
   ctx.fillStyle = '#d9d0c4';
   const ruby = frame.session?.ruby;
+  const lens = frame.session?.lens?.mm;
   const state = [
     ruby?.stance === 'sneak' ? 'SNEAK' : '',
     ruby?.stance === 'sprint' ? 'SPRINT' : '',
+    ruby?.aiming ? 'AIM' : '',
     ruby?.inShadow ? 'IN SHADOW' : '',
     ruby?.hidden ? 'HIDDEN' : '',
     ruby?.disguised ? 'DISGUISE' : '',
     ruby?.hasKeycard ? 'KEYCARD' : '',
+    lens ? `${lens}mm` : '',
     frame.session?.prompt || '',
   ].filter(Boolean).join('   ');
-  ctx.fillText(`WASD   Shift sneak   Space sprint   E use${state ? `    ${state}` : ''}`, 18, CONFIG.logicalHeight - 24);
+  ctx.fillText(`WASD   Shift sneak   Space sprint   Tab map   E use${state ? `    ${state}` : ''}`, 18, CONFIG.logicalHeight - 24);
   ctx.textAlign = 'right';
   ctx.fillStyle = frame.review ? '#e4c27a' : '#8d8478';
   ctx.fillText(frame.review ? 'REVIEW' : `SEED ${frame.seed}`, CONFIG.logicalWidth - 18, CONFIG.logicalHeight - 24);
+}
+
+function drawAlertPill(ctx, session) {
+  const level = session?.alertLevel || 0;
+  const names = ['UNSEEN', 'SUSPICIOUS', 'ALERT', 'LOCKDOWN'];
+  const colors = ['#3dd68c', '#ffb020', '#ff3048', '#ff2040'];
+  const text = names[Math.min(3, level)];
+  ctx.save();
+  ctx.font = '700 12px Segoe UI, sans-serif';
+  const width = ctx.measureText(text).width + 28;
+  const x = 124;
+  const y = 15;
+  ctx.fillStyle = 'rgba(8, 6, 10, 0.72)';
+  ctx.beginPath();
+  ctx.roundRect(x, y, width, 18, 9);
+  ctx.fill();
+  ctx.fillStyle = colors[Math.min(3, level)];
+  ctx.beginPath();
+  ctx.arc(x + 12, y + 9, 4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x + 20, y + 9);
+  ctx.restore();
 }
 
 function hexAlpha(hex, alpha) {

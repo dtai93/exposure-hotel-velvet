@@ -7,7 +7,7 @@ import { loadProgress } from './core/save-progress.js';
 import { getLevel } from './levels/level-index.js';
 import { createDebugRenderer } from './render/renderer.js';
 import { loadLevel } from './world/level-loader.js';
-import { createPlaySession, updatePlaySession } from './world/play-session.js';
+import { createPlaySession, fastForwardReview, updatePlaySession } from './world/play-session.js';
 
 const canvas = document.querySelector('#game');
 const ctx = canvas.getContext('2d');
@@ -33,6 +33,7 @@ const levelId = Number.isInteger(levelRaw) && levelRaw >= 1 && levelRaw <= 6 ? l
 const review = params.get('review') === '1';
 const debug = params.get('debug') === '1';
 const pose = params.get('pose') || '';
+const view = params.get('view') || '';
 const seed = Number(params.get('seed') ?? '1') || 1;
 
 window.__EXPOSURE__ = { ready: false, screens: [], level: levelId, review };
@@ -43,7 +44,7 @@ const world = loadLevel(getLevel(levelId));
 const input = createInputControls(canvas, CONFIG.logicalWidth, CONFIG.logicalHeight);
 const scenes = createSceneManager();
 const renderer = createDebugRenderer(ctx, canvas);
-const session = createPlaySession(world, save, pose);
+const session = createPlaySession(world, save, pose, view);
 const frameState = { simTime: 0, review, debug, seed, pose, rng, save, input, session };
 
 const paint = (alpha) => {
@@ -65,6 +66,13 @@ scenes.register('level', {
 
 scenes.go('level');
 paint(1);
+if (review) {
+  const reviewAt = [0, 6.5, 3.05, 2.4, 5.2, 6.2, 6.4];
+  const seconds = reviewAt[levelId] || 5;
+  fastForwardReview(session, input, world, save, seconds);
+  frameState.simTime += seconds;
+  paint(1);
+}
 window.__EXPOSURE__.ready = true;
 
 startGameLoop({
