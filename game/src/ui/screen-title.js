@@ -206,20 +206,17 @@ function paintChrome(ctx, time, index, mode, sheet) {
   }
   const y = 768;
   let x = 56;
-  x += drawKeycap(ctx, 'WASD', x, y) + 8;
-  setFont(ctx, 600, 13, FONT);
-  ctx.fillStyle = '#d9d0c4';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('move', x, y + 9);
-  x += 52;
-  x += drawKeycap(ctx, 'SHIFT', x, y) + 8;
-  ctx.fillText('sneak', x, y + 9);
-  x += 58;
-  x += drawKeycap(ctx, 'RMB', x, y) + 8;
-  ctx.fillText('aim', x, y + 9);
-  x += 40;
-  x += drawKeycap(ctx, 'LMB', x, y) + 8;
-  ctx.fillText('shoot', x, y + 9);
+  const hints = [['WASD', 'move'], ['SHIFT', 'sneak'], ['RMB', 'aim'], ['LMB', 'shoot']];
+  for (const [key, label] of hints) {
+    const cap = drawKeycap(ctx, key, x, y);
+    const labelX = x + cap + 8;
+    setFont(ctx, 600, 13, FONT);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#d9d0c4';
+    ctx.fillText(label, labelX, y + 9);
+    x = labelX + ctx.measureText(label).width + 16;
+  }
 }
 
 export function createTitleScreen({ ctx, renderer, input, audio, save, onStart, onContinue, onLevels }) {

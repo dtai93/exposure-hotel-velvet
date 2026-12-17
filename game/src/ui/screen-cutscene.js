@@ -12,6 +12,13 @@ const NAME = {
   BRENDA: '#fff4ea',
 };
 
+const RIM = {
+  office: '#9ecfff', doorway: '#ffd7a8', desk: '#ffc56a', van: '#5ef0d0',
+  parking: '#d5e6ff', lobby: '#ffe0b0', fern: '#ffe0b0', kitchen: '#e4eef2',
+  laundry: '#ffd0a0', rooftop: '#ff7ab8', karaoke: '#7ef6ff', vip: '#ff9ab8',
+  suite: '#7ee7ff',
+};
+
 let dots = null;
 
 function halftoneTile() {
@@ -143,7 +150,7 @@ function paintPanel(ctx, panel, box, index, steps, step, chars, time, active) {
   ctx.globalAlpha = 1;
   const portraitH = Math.min(h - 16, 300);
   const portraitW = portraitH * 0.72;
-  paintPortrait(ctx, panel.who, 6, h - portraitH - 4, portraitW, portraitH);
+  paintPortrait(ctx, panel.who, 6, h - portraitH - 4, portraitW, portraitH, RIM[panel.place] || '#ffd7a8');
   let top = 28;
   const textX = portraitW + 8;
   const textW = w - textX - 12;

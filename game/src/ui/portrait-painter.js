@@ -1,4 +1,4 @@
-/** Procedural head-and-shoulder portraits. Flat-shaded, realistic, no photo assets. */
+/** Graphic-novel busts. Shaded planes, small lidded eyes, clothes you can name. */
 
 const CAST = {
   ruby: {
@@ -98,64 +98,107 @@ function shoulders(ctx, kind, tone) {
   ellipse(ctx, 140, 318, 138, 78);
   ctx.fill();
   if (kind === 'trench') {
-    ctx.fillStyle = '#c4964e';
-    ellipse(ctx, 140, 300, 130, 82);
-    ctx.fill();
-    ctx.fillStyle = '#e2b56a';
-    ellipse(ctx, 108, 286, 46, 58);
-    ctx.fill();
-    ellipse(ctx, 176, 286, 46, 58);
-    ctx.fill();
-    ctx.fillStyle = '#8a5e30';
+    ctx.fillStyle = '#b8893e';
     ctx.beginPath();
-    ctx.moveTo(118, 236);
-    ctx.lineTo(140, 300);
-    ctx.lineTo(162, 236);
+    ctx.moveTo(32, 268);
+    ctx.quadraticCurveTo(48, 232, 92, 244);
+    ctx.lineTo(140, 286);
+    ctx.lineTo(188, 244);
+    ctx.quadraticCurveTo(232, 232, 248, 268);
+    ctx.quadraticCurveTo(226, 360, 140, 372);
+    ctx.quadraticCurveTo(54, 360, 32, 268);
+    ctx.fill();
+    ctx.fillStyle = '#8a6230';
+    ctx.beginPath();
+    ctx.moveTo(140, 260);
+    ctx.lineTo(196, 250);
+    ctx.quadraticCurveTo(230, 300, 200, 348);
+    ctx.quadraticCurveTo(170, 320, 140, 260);
+    ctx.fill();
+    ctx.fillStyle = '#e6c27a';
+    ctx.beginPath();
+    ctx.moveTo(96, 228);
+    ctx.lineTo(132, 292);
+    ctx.lineTo(112, 240);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(184, 228);
+    ctx.lineTo(148, 292);
+    ctx.lineTo(168, 240);
+    ctx.fill();
+    ctx.fillStyle = '#5c4024';
+    ctx.fillRect(86, 312, 108, 9);
+    ctx.fillStyle = '#e4c27a';
+    ctx.fillRect(126, 309, 18, 15);
+  } else if (kind === 'hoodie') {
+    ctx.fillStyle = '#1c2838';
+    ctx.beginPath();
+    ctx.moveTo(78, 236);
+    ctx.quadraticCurveTo(64, 150, 140, 138);
+    ctx.quadraticCurveTo(216, 150, 202, 236);
+    ctx.quadraticCurveTo(140, 258, 78, 236);
+    ctx.fill();
+    ctx.fillStyle = '#2a3c54';
+    ctx.beginPath();
+    ctx.moveTo(34, 272);
+    ctx.quadraticCurveTo(52, 236, 96, 250);
+    ctx.lineTo(140, 276);
+    ctx.lineTo(184, 250);
+    ctx.quadraticCurveTo(228, 236, 246, 272);
+    ctx.quadraticCurveTo(220, 358, 140, 370);
+    ctx.quadraticCurveTo(60, 358, 34, 272);
+    ctx.fill();
+    ctx.fillStyle = '#3d5470';
+    ellipse(ctx, 96, 278, 34, 20);
+    ctx.fill();
+    ctx.fillStyle = '#162030';
+    ctx.beginPath();
+    ctx.roundRect(102, 304, 76, 26, 8);
+    ctx.fill();
+    ctx.strokeStyle = '#d8d2c8';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(126, 250);
+    ctx.lineTo(120, 292);
+    ctx.moveTo(154, 250);
+    ctx.lineTo(160, 292);
+    ctx.stroke();
+    ctx.fillStyle = skin;
+    ellipse(ctx, 140, 248, 16, 8);
+    ctx.fill();
+  } else if (kind === 'fur') {
+    ctx.fillStyle = '#1c2838';
+    ellipse(ctx, 140, 318, 116, 76);
+    ctx.fill();
+    ctx.fillStyle = '#121c2a';
+    ctx.beginPath();
+    ctx.moveTo(118, 240);
+    ctx.lineTo(140, 292);
+    ctx.lineTo(162, 240);
+    ctx.fill();
+    ctx.fillStyle = '#f0e6d6';
+    ctx.beginPath();
+    ctx.moveTo(86, 232);
+    ctx.quadraticCurveTo(140, 210, 194, 232);
+    ctx.lineTo(176, 248);
+    ctx.lineTo(184, 312);
+    ctx.quadraticCurveTo(168, 322, 160, 300);
+    ctx.quadraticCurveTo(152, 256, 140, 250);
+    ctx.quadraticCurveTo(128, 256, 120, 300);
+    ctx.quadraticCurveTo(112, 322, 96, 312);
+    ctx.lineTo(104, 248);
+    ctx.lineTo(86, 232);
     ctx.closePath();
     ctx.fill();
-    ctx.fillStyle = '#ff2344';
-    ctx.beginPath();
-    ctx.moveTo(104, 232);
-    ctx.quadraticCurveTo(140, 258, 178, 230);
-    ctx.quadraticCurveTo(150, 248, 104, 232);
+    ctx.strokeStyle = 'rgba(140, 112, 84, 0.65)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255, 250, 242, 0.55)';
+    ellipse(ctx, 116, 226, 18, 5);
     ctx.fill();
-    ctx.fillStyle = '#ff5a6e';
-    ellipse(ctx, 126, 236, 10, 6);
+    ctx.fillStyle = '#c4a46a';
+    ellipse(ctx, 140, 246, 4, 4);
     ctx.fill();
-  } else if (kind === 'hoodie') {
-    ctx.fillStyle = '#2c3848';
-    ellipse(ctx, 140, 300, 124, 80);
-    ctx.fill();
-    ctx.fillStyle = '#3d4e68';
-    ellipse(ctx, 140, 286, 108, 62);
-    ctx.fill();
-    ctx.fillStyle = '#1a2330';
-    ellipse(ctx, 140, 268, 54, 28);
-    ctx.fill();
-    ctx.fillStyle = skin;
-    ellipse(ctx, 140, 262, 22, 12);
-    ctx.fill();
-    ctx.fillStyle = '#39e07a';
-    ctx.fillRect(198, 248, 26, 36);
-    ctx.fillStyle = '#102818';
-    ctx.fillRect(198, 248, 26, 7);
-  } else if (kind === 'fur') {
-    ctx.fillStyle = '#d5dae6';
-    ellipse(ctx, 140, 308, 118, 72);
-    ctx.fill();
-    ctx.fillStyle = '#b7c0cc';
-    ellipse(ctx, 140, 318, 70, 36);
-    ctx.fill();
-    ctx.fillStyle = '#f7f4ee';
-    for (let i = 0; i < 11; i += 1) {
-      ellipse(ctx, 62 + i * 16, 250 + (i % 3) * 6, 14, 10);
-      ctx.fill();
-    }
-    ctx.fillStyle = '#fff';
-    for (let i = 0; i < 8; i += 1) {
-      ellipse(ctx, 78 + i * 16, 246 + (i % 2) * 5, 8, 6);
-      ctx.fill();
-    }
   } else if (kind === 'white-suit') {
     ctx.fillStyle = '#f7f4ee';
     ellipse(ctx, 140, 300, 126, 76);
@@ -266,14 +309,25 @@ function skull(ctx, p) {
   const [rx, ry] = p.face;
   const [hi, mid, lo] = p.tone;
   ctx.fillStyle = lo;
-  ellipse(ctx, 140, 132, rx + 2, ry + 2);
+  ellipse(ctx, 142, 134, rx + 3, ry + 3);
   ctx.fill();
-  ctx.fillStyle = radial(ctx, 118, 108, 8, rx * 1.3, [[0, hi], [0.55, mid], [1, lo]]);
+  ctx.fillStyle = mid;
   ellipse(ctx, 140, 130, rx, ry);
   ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.28)';
-  ellipse(ctx, 116, 104, rx * 0.28, ry * 0.16);
+  ctx.save();
+  ctx.beginPath();
+  ellipse(ctx, 140, 130, rx * 0.98, ry * 0.96);
+  ctx.clip();
+  ctx.fillStyle = hi;
+  ellipse(ctx, 122, 100, rx * 0.42, ry * 0.24);
   ctx.fill();
+  ctx.fillStyle = 'rgba(92, 48, 32, 0.18)';
+  ellipse(ctx, 140 + rx * 0.42, 136, rx * 0.24, ry * 0.2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(64, 32, 22, 0.16)';
+  ellipse(ctx, 140 + rx * 0.5, 156, rx * 0.16, ry * 0.2);
+  ctx.fill();
+  ctx.restore();
 }
 
 function ear(ctx, x, y, tone) {
@@ -287,51 +341,76 @@ function ear(ctx, x, y, tone) {
 
 function eyes(ctx, p) {
   const [rx] = p.face;
-  const y = 124;
-  const gap = Math.max(18, rx * 0.34);
-  const s = p.eyeScale || 1;
+  const y = 128;
+  const gap = Math.max(16, rx * 0.32);
+  const s = Math.min(1.05, (p.eyeScale || 1) * 0.78);
+  const lift = p.brow || 0;
   for (const side of [-1, 1]) {
     const x = 140 + side * gap;
-    ctx.fillStyle = '#f7f4ee';
-    ellipse(ctx, x, y, 13 * s, 8.5 * s);
+    ctx.fillStyle = 'rgba(70, 36, 28, 0.28)';
+    ellipse(ctx, x, y + 1, 10 * s, 6 * s);
+    ctx.fill();
+    ctx.fillStyle = '#f3ece4';
+    ellipse(ctx, x, y + 1, 7.6 * s, 4.6 * s);
     ctx.fill();
     ctx.fillStyle = p.eye;
-    ellipse(ctx, x + side * 0.5, y + 0.4, 6.2 * s, 6.2 * s);
+    ellipse(ctx, x + side * 0.7, y + 1.3, 3.1 * s, 3.2 * s);
     ctx.fill();
     ctx.fillStyle = '#140e0c';
-    ellipse(ctx, x + side * 0.6, y + 0.6, 2.7 * s, 2.7 * s);
+    ellipse(ctx, x + side * 0.8, y + 1.5, 1.45 * s, 1.5 * s);
     ctx.fill();
     ctx.fillStyle = '#fff';
-    ellipse(ctx, x - 2, y - 2, 1.6, 1.6);
+    ellipse(ctx, x - side * 1.1, y + 0.2, 1, 1);
     ctx.fill();
-    ctx.strokeStyle = p.tone[2];
-    ctx.lineWidth = 1.4;
+    ctx.fillStyle = p.tone[2];
     ctx.beginPath();
-    ctx.moveTo(x - 12 * s, y);
-    ctx.quadraticCurveTo(x, y - 9 * s, x + 12 * s, y - 0.5);
+    ctx.moveTo(x - 8.2 * s, y + 0.4);
+    ctx.quadraticCurveTo(x, y - 6.4 * s, x + 8.2 * s, y + 0.2);
+    ctx.quadraticCurveTo(x, y - 1.6 * s, x - 8.2 * s, y + 0.4);
+    ctx.fill();
+    ctx.strokeStyle = '#1a120e';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x - 8 * s, y);
+    ctx.quadraticCurveTo(x, y - 6.2 * s, x + 8 * s, y);
     ctx.stroke();
-    const lift = p.brow || 0;
+    const outer = y - 15 - lift * 4;
+    const inner = y - 15 - lift * 14;
+    const leftY = side < 0 ? outer : inner;
+    const rightY = side < 0 ? inner : outer;
     ctx.strokeStyle = p.hair;
-    ctx.lineWidth = 2.4;
+    ctx.lineWidth = 3.6;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(x - 12, y - 16);
-    ctx.quadraticCurveTo(x, y - 20 + lift * side * 18, x + 13, y - 15 - lift * 8);
+    ctx.moveTo(x - 11, leftY);
+    const bow = lift < 0 ? 3 : -2;
+    ctx.quadraticCurveTo(x, (leftY + rightY) / 2 + bow, x + 11, rightY);
+    ctx.stroke();
+  }
+  if (lift < -0.22) {
+    ctx.strokeStyle = 'rgba(70, 36, 24, 0.45)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(132, 112);
+    ctx.lineTo(140, 116);
+    ctx.lineTo(148, 112);
     ctx.stroke();
   }
 }
 
 function nose(ctx, p) {
-  ctx.strokeStyle = 'rgba(90, 40, 30, 0.35)';
-  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = 'rgba(80, 40, 30, 0.28)';
+  ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.moveTo(140, 118);
-  ctx.quadraticCurveTo(150, 140, 142, 150);
+  ctx.moveTo(140, 122);
+  ctx.quadraticCurveTo(148, 138, 141, 148);
   ctx.stroke();
-  ctx.fillStyle = 'rgba(90, 40, 30, 0.28)';
-  ellipse(ctx, 132, 152, 5, 3);
+  ctx.fillStyle = 'rgba(120, 70, 54, 0.22)';
+  ellipse(ctx, 134, 150, 3.2, 2);
   ctx.fill();
-  ellipse(ctx, 148, 152, 5, 3);
+  ellipse(ctx, 146, 150, 3.2, 2);
   ctx.fill();
+  void p;
 }
 
 function mouth(ctx, p) {
@@ -350,12 +429,12 @@ function mouth(ctx, p) {
     }
   } else if (p.mouth === 'smirk') {
     ctx.beginPath();
-    ctx.moveTo(-14, 0);
-    ctx.quadraticCurveTo(0, 8, 16, -2);
-    ctx.quadraticCurveTo(2, 4, -14, 0);
+    ctx.moveTo(-12, 1);
+    ctx.quadraticCurveTo(0, 7, 13, -1);
+    ctx.quadraticCurveTo(2, 3, -12, 1);
     ctx.fill();
   } else if (p.mouth === 'stern') {
-    ctx.fillRect(-14, -2, 28, 4);
+    ctx.fillRect(-12, -1.5, 24, 3);
   } else if (p.mouth === 'sleepy') {
     ctx.fillRect(-12, 0, 24, 3);
   } else if (p.mouth === 'furious') {
@@ -468,14 +547,42 @@ function hairShape(ctx, style) {
   }
 }
 
-function hairBehind(ctx, p) {
+function hairFill(ctx, p) {
   ctx.fillStyle = p.hair;
   hairShape(ctx, p.hairStyle);
   ctx.fill();
+  ctx.save();
+  hairShape(ctx, p.hairStyle);
+  ctx.clip();
+  const g = ctx.createLinearGradient(70, 30, 210, 200);
+  g.addColorStop(0, 'rgba(255, 244, 220, 0.42)');
+  g.addColorStop(0.4, 'rgba(255,255,255,0)');
+  g.addColorStop(1, 'rgba(0,0,0,0.48)');
+  ctx.fillStyle = g;
+  ctx.fillRect(40, 10, 220, 230);
+  ctx.fillStyle = 'rgba(255, 250, 240, 0.5)';
+  ellipse(ctx, 112, 74, 24, 8);
+  ctx.fill();
+  ctx.restore();
+}
+
+function hairBehind(ctx, p) {
+  hairFill(ctx, p);
   if (p.hairStyle === 'updo' || p.hairStyle === 'veil') {
     ctx.fillStyle = p.hair;
-    ellipse(ctx, 140, 46, 28, 18);
+    ellipse(ctx, 140, 46, 28, 20);
     ctx.fill();
+    ctx.save();
+    ctx.beginPath();
+    ellipse(ctx, 140, 46, 28, 20);
+    ctx.clip();
+    ctx.fillStyle = 'rgba(255,244,220,0.45)';
+    ellipse(ctx, 126, 38, 12, 6);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ellipse(ctx, 156, 54, 14, 8);
+    ctx.fill();
+    ctx.restore();
   }
 }
 
@@ -494,9 +601,7 @@ function hairFront(ctx, p) {
   ctx.beginPath();
   ctx.rect(60, 40, 160, 78);
   ctx.clip();
-  ctx.fillStyle = p.hair;
-  hairShape(ctx, p.hairStyle);
-  ctx.fill();
+  hairFill(ctx, p);
   ctx.restore();
 }
 
@@ -550,18 +655,29 @@ function prop(ctx, p) {
     ctx.textAlign = 'center';
     ctx.fillText('ZZZ', 210, 238);
   } else if (p.prop === 'headset') {
-    ctx.strokeStyle = '#14181c';
-    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#12161c';
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(140, 118, 74, Math.PI * 1.05, Math.PI * 1.95);
+    ctx.arc(140, 124, 78, Math.PI * 1.08, Math.PI * 1.92);
     ctx.stroke();
-    ctx.fillStyle = '#14181c';
-    ellipse(ctx, 70, 132, 10, 16);
+    ctx.fillStyle = '#1a1e26';
+    ellipse(ctx, 66, 138, 14, 20);
     ctx.fill();
-    ellipse(ctx, 210, 132, 10, 16);
+    ellipse(ctx, 214, 138, 14, 20);
     ctx.fill();
-    ctx.fillRect(200, 140, 4, 28);
-    ctx.fillRect(196, 166, 16, 8);
+    ctx.fillStyle = '#3a4454';
+    ellipse(ctx, 66, 136, 7, 10);
+    ctx.fill();
+    ellipse(ctx, 214, 136, 7, 10);
+    ctx.fill();
+    ctx.fillStyle = '#12161c';
+    ctx.fillRect(206, 150, 5, 26);
+    ctx.beginPath();
+    ctx.roundRect(198, 172, 22, 10, 3);
+    ctx.fill();
+    ctx.fillStyle = '#39e07a';
+    ctx.fillRect(202, 175, 8, 4);
   } else if (p.prop === 'shades') {
     ctx.fillStyle = '#120e0c';
     ctx.fillRect(96, 114, 36, 18);
@@ -607,7 +723,58 @@ function prop(ctx, p) {
   }
 }
 
-function drawPerson(ctx, id) {
+function scarfAndPearls(ctx, p) {
+  if (p.cloth === 'trench') {
+    ctx.fillStyle = '#c41632';
+    ctx.beginPath();
+    ctx.moveTo(92, 222);
+    ctx.quadraticCurveTo(140, 252, 190, 220);
+    ctx.quadraticCurveTo(168, 240, 140, 262);
+    ctx.quadraticCurveTo(108, 242, 92, 222);
+    ctx.fill();
+    ctx.fillStyle = '#e23b4e';
+    ctx.beginPath();
+    ctx.moveTo(104, 246);
+    ctx.quadraticCurveTo(78, 286, 92, 332);
+    ctx.lineTo(116, 326);
+    ctx.quadraticCurveTo(104, 284, 122, 250);
+    ctx.fill();
+    ctx.fillStyle = '#8e1024';
+    ctx.beginPath();
+    ctx.moveTo(112, 250);
+    ctx.quadraticCurveTo(100, 276, 108, 304);
+    ctx.lineTo(122, 298);
+    ctx.quadraticCurveTo(116, 274, 126, 252);
+    ctx.fill();
+  } else if (p.cloth === 'fur') {
+    for (let i = 0; i < 7; i += 1) {
+      const t = i / 6;
+      const x = 114 + t * 52;
+      const y = 208 + Math.sin(t * Math.PI) * 14;
+      ctx.fillStyle = '#f6f3ee';
+      ellipse(ctx, x, y, 3.6, 3.6);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ellipse(ctx, x - 1, y - 1, 1.2, 1.2);
+      ctx.fill();
+    }
+  }
+}
+
+function rimLight(ctx, color) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-atop';
+  const g = ctx.createLinearGradient(24, 16, 240, 300);
+  g.addColorStop(0, color);
+  g.addColorStop(0.34, 'rgba(255,255,255,0)');
+  g.addColorStop(1, 'rgba(0,0,0,0.2)');
+  ctx.globalAlpha = 0.72;
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 280, 340);
+  ctx.restore();
+}
+
+function drawPerson(ctx, id, rim) {
   const p = CAST[id] || CAST.ruby;
   ctx.clearRect(0, 0, 280, 340);
   glow(ctx, p.glow);
@@ -625,18 +792,15 @@ function drawPerson(ctx, id) {
   extras(ctx, p);
   hairFront(ctx, p);
   hat(ctx, p);
+  scarfAndPearls(ctx, p);
   prop(ctx, p);
-  if (p.cloth === 'hoodie') {
-    ctx.strokeStyle = '#1a2330';
-    ctx.lineWidth = 8;
-    ctx.beginPath();
-    ctx.arc(140, 150, 78, Math.PI * 0.15, Math.PI * 0.85, true);
-    ctx.stroke();
-  }
+  rimLight(ctx, rim || '#ffd7a8');
 }
 
-function sheetFor(id) {
-  const key = CAST[id] ? id : 'ruby';
+function sheetFor(id, rim) {
+  const who = CAST[id] ? id : 'ruby';
+  const light = rim || '#ffd7a8';
+  const key = `${who}|${light}`;
   let sheet = cache.get(key);
   if (sheet) return sheet;
   sheet = document.createElement('canvas');
@@ -644,7 +808,7 @@ function sheetFor(id) {
   sheet.height = 680;
   const g = sheet.getContext('2d');
   g.scale(2, 2);
-  drawPerson(g, key);
+  drawPerson(g, who, light);
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.globalCompositeOperation = 'destination-in';
   const fade = g.createRadialGradient(280, 300, 120, 280, 340, 390);
@@ -658,8 +822,8 @@ function sheetFor(id) {
 }
 
 /** Draw a bust into the rectangle. Unknown ids fall back to Ruby. */
-export function paintPortrait(ctx, id, x, y, w, h) {
-  const sheet = sheetFor(id);
+export function paintPortrait(ctx, id, x, y, w, h, rim) {
+  const sheet = sheetFor(id, rim);
   ctx.drawImage(sheet, x, y, w, h);
 }
 
