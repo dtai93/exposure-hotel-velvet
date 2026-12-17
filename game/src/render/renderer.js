@@ -1,5 +1,7 @@
 import { CONFIG } from '../config.js';
+import { createLightingCompositor } from './lighting-compositor.js';
 import { createMaterialBakery } from './material-bakery.js';
+import { createPostEffects } from './post-effects.js';
 import { createWaterSurface } from './water-surface.js';
 
 const S = CONFIG.tileSize;
@@ -43,6 +45,8 @@ function label(ctx, text, x, y, size, color) {
 export function createDebugRenderer(ctx, canvas) {
   const bakery = createMaterialBakery();
   const water = createWaterSurface();
+  const lighting = createLightingCompositor();
+  const post = createPostEffects();
   return {
     draw(world, frame) {
       const dpr = canvas.width / CONFIG.logicalWidth;
@@ -57,6 +61,8 @@ export function createDebugRenderer(ctx, canvas) {
       ctx.translate(0, TOP);
       water.draw(ctx, world, frame.simTime || 0);
       ctx.restore();
+      lighting.composite(ctx, world, frame.simTime || 0);
+      post.apply(ctx, world, frame.simTime || 0);
       if (frame.debug) {
         ctx.save();
         ctx.beginPath();
