@@ -68,6 +68,8 @@ function photoId(photo) {
 export function recordPhoto(save, photo) {
   if (!Array.isArray(save.album)) save.album = [];
   const next = { ...photo, id: photoId(photo), stars: photo.stars || 0 };
+  delete next.image;
+  delete next.thumb;
   const prev = save.album.findIndex((item) => item.id === next.id);
   if (prev >= 0) {
     if ((save.album[prev].stars || 0) > next.stars) return save.album[prev];

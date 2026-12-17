@@ -56,28 +56,37 @@ function finish(report) {
   return next;
 }
 
+function takenEvidence(session, world) {
+  const story = session?.story?.evidence;
+  if (story?.length) return story;
+  const ids = new Set(session?.evidenceIds || []);
+  return (world?.evidence || []).map((item) => ({
+    ...item,
+    got: ids.has(item.id),
+    stars: ids.has(item.id) ? 3 : 0,
+  }));
+}
+
 export function reportFromSession(session, world) {
-  const evidence = world?.evidence || [];
+  const evidence = takenEvidence(session, world);
   const required = evidence.filter((item) => item.required);
-  const ids = session?.evidenceIds || [];
-  const got = required.filter((item) => ids.includes(item.id));
-  const starred = (session?.photos || []).filter((photo) => !photo.gag && ids.includes(photo.evidenceId));
-  const avg = starred.length
-    ? starred.reduce((sum, photo) => sum + (photo.stars || 0), 0) / starred.length
-    : (got.length ? 3 : 0);
+  const got = required.filter((item) => item.got);
+  const avg = got.length
+    ? got.reduce((sum, item) => sum + (item.stars || 0), 0) / got.length
+    : 0;
   const stats = session?.stats || {};
   return finish({
     levelId: world?.id || 1,
     name: world?.name || 'Hotel Velvet',
     parSeconds: world?.parSeconds || 180,
     timeSeconds: session?.time || 0,
-    spotted: stats.spotted || 0,
+    spotted: stats.spotted || stats.alerts || 0,
     nearMisses: stats.nearMisses || 0,
     alerts: stats.alerts || session?.alertStrikes || 0,
     alarms: stats.alarms || (session?.alarmPulled ? 1 : 0),
-    photos: stats.photos || (session?.photos || []).length || ids.length,
+    photos: stats.photos || (session?.photo?.shots || []).length || got.length,
     flashes: stats.flashes || 0,
-    gagShots: stats.gagShots || (session?.photos || []).filter((photo) => photo.gag).length,
+    gagShots: stats.gagShots || 0,
     gagNeed: (world?.gags || []).length || 0,
     evidenceCount: got.length,
     evidenceNeed: required.length,
@@ -151,14 +160,15 @@ const KIND = {
 export function photosFromSession(session, world) {
   const list = session?.photos || [];
   if (list.length) return list.map((photo) => ({ ...photo, levelId: photo.levelId || world.id }));
-  const ids = new Set(session?.evidenceIds || []);
-  return (world?.evidence || []).filter((item) => ids.has(item.id)).map((item) => ({
+  const taken = takenEvidence(session, world).filter((item) => item.got);
+  return taken.map((item) => ({
     levelId: world.id,
     evidenceId: item.id,
     label: item.label,
     caption: item.label,
-    stars: 4,
+    stars: item.stars || 3,
     kind: KIND[world.id]?.[item.id] || 'sign',
+    image: item.thumb || null,
   }));
 }
 
