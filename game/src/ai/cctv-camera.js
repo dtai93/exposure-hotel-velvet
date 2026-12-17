@@ -171,15 +171,19 @@ export function updateCameras(session, world, dt) {
       cam.loopLeft = Math.max(0, cam.loopLeft - dt);
       cam.frozen = true;
       cam.suspicion = Math.max(0, cam.suspicion - dt * 0.4);
-      cam.cone = castCone(world.tiles, cam.x, cam.y, cam.facing, angle, cam.range);
-      cam.cone.kind = 'cctv';
+      if (!session.headless) {
+        cam.cone = castCone(world.tiles, cam.x, cam.y, cam.facing, angle, cam.range);
+        cam.cone.kind = 'cctv';
+      }
       continue;
     }
     cam.frozen = false;
     const sweep = Math.sin(((time + cam.phase) * Math.PI * 2) / cam.period) * 0.5 + 0.5;
     cam.facing = cam.base + cam.winLo + sweep * (cam.winHi - cam.winLo);
-    cam.cone = castCone(world.tiles, cam.x, cam.y, cam.facing, angle, cam.range);
-    cam.cone.kind = 'cctv';
+    if (!session.headless) {
+      cam.cone = castCone(world.tiles, cam.x, cam.y, cam.facing, angle, cam.range);
+      cam.cone.kind = 'cctv';
+    }
     const seen = sightOnRuby(world.tiles, eyeOf(cam), ruby, angle, cam.range);
     const tuned = { ...profile, range: cam.range, cone: cam.coneDeg };
     if (seen.hit) {

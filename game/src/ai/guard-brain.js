@@ -135,8 +135,8 @@ function coneRange(guard, profile) {
   return profile.range * (guard.raised > 0 ? 1.1 : 1);
 }
 
-function refreshCone(guard, world, profile) {
-  if (!guard.looking) {
+function refreshCone(guard, world, profile, draw) {
+  if (!draw || !guard.looking) {
     guard.cone = null;
     return;
   }
@@ -605,7 +605,7 @@ export function updateGuardMinds(session, world, dt) {
     else stepMobile(guard, guards, session, world, profile, dt, seen);
     guard.iconPop = iconScale(guard, dt);
     footCell(guard, world);
-    refreshCone(guard, world, profile);
+    refreshCone(guard, world, profile, !session.headless);
     skipIfStuck(guard);
     if (session.smoke && guard.blocked > 2.5 && !guard.blockedLogged) {
       guard.blockedLogged = true;

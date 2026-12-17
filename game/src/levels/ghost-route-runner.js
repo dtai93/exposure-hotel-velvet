@@ -1,0 +1,337 @@
+/** Replay a ghost route on the real sim. No DOM and no rendering. */
+
+import { bindDifficulty } from '../core/difficulty.js';
+import { getLevel } from './level-index.js';
+import { ghostRouteSteps } from './ghost-routes.js';
+import { worldToScreen } from '../render/follow-camera.js';
+import { updateCameraCone } from '../ai/vision-cone.js';
+import { createPlaySession, updatePlaySession } from '../world/play-session.js';
+import { loadLevel } from '../world/level-loader.js';
+import { findPath } from '../ai/patrol-routes.js';
+import { CONFIG } from '../config.js';
+
+const STEP = 1 / 60;
+const MOVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight', 'Space'];
+
+/** One mission: evidence, an unseen exit, suspicion under 0.50, no alerts. */
+export function runGhostRoute(levelId, shiftId = 'evening', opts = {}) {
+  const state = openGhost(levelId);
+  const steps = opts.steps || ghostRouteSteps(levelId, shiftId);
+  let failReason = '';
+  for (const step of steps) {
+    const why = runStep(state, step);
+    if (why) {
+      failReason = why;
+      break;
+    }
+    if (state.session.busted) {
+      failReason = 'caught';
+      break;
+    }
+  }
+  return finishGhost(state, shiftId, failReason);
+}
+
+/** Fresh Standard-difficulty session plus a scripted keyboard. */
+export function openGhost(levelId) {
+  bindDifficulty({ settings: { difficulty: 'standard' } });
+  const world = loadLevel(getLevel(levelId));
+  const save = {
+    settings: { difficulty: 'standard', hints: false },
+    grades: {},
+    cleared: {},
+    restarts: {},
+  };
+  const session = createPlaySession(world, save, '', '');
+  session.headless = true;
+  session.ghost = { maxSuspicion: 0, path: [], photos: [], peakGuard: '' };
+  const input = scriptInput();
+  return { levelId, world, save, session, input };
+}
+
+export function scriptInput() {
+  const held = new Set();
+  const edge = new Set();
+  const mouse = { x: 640, y: 420, left: false, right: false, wheel: 0, inside: true };
+  return {
+    mouse,
+    held(code) { return held.has(code); },
+    pressed(code) { return edge.has(code); },
+    inject(code, down) {
+      if (down) {
+        if (!held.has(code)) edge.add(code);
+        held.add(code);
+      } else held.delete(code);
+    },
+    endFrame() {
+      edge.clear();
+      mouse.wheel = 0;
+    },
+  };
+}
+
+function releaseMove(input) {
+  for (const code of MOVE_KEYS) input.inject(code, false);
+  input.mouse.left = false;
+  input.mouse.right = false;
+}
+
+export function tickGhost(state, frames = 1) {
+  const { session, input, world, save } = state;
+  for (let i = 0; i < frames; i += 1) {
+    updatePlaySession(session, input, world, save, STEP);
+    input.endFrame();
+    noteFrame(state);
+    if (session.busted) return 'caught';
+  }
+  return '';
+}
+
+function noteFrame(state) {
+  const { session } = state;
+  const book = session.ghost;
+  const ruby = session.ruby;
+  const sample = book.path.length === 0 || session.time - book.path[book.path.length - 1][2] >= 0.25;
+  if (sample) book.path.push([round2(ruby.x), round2(ruby.y), round2(session.time)]);
+  for (const guard of session.cast) {
+    if (guard.mind !== 'guard') continue;
+    const value = guard.suspicion || 0;
+    if (value > book.maxSuspicion) {
+      book.maxSuspicion = value;
+      book.peakGuard = guard.name || guard.id;
+    }
+  }
+  for (const cam of session.cameras || []) {
+    const value = cam.suspicion || 0;
+    if (value > book.maxSuspicion) {
+      book.maxSuspicion = value;
+      book.peakGuard = cam.id;
+    }
+  }
+  for (const item of session.story?.evidence || []) {
+    if (!item.got || book.photos.some((shot) => shot.id === item.id)) continue;
+    book.photos.push({ id: item.id, stars: item.stars, x: round2(ruby.x), y: round2(ruby.y) });
+  }
+}
+
+function round2(value) {
+  return Math.round(value * 100) / 100;
+}
+
+function steer(input, ruby, x, y, stance) {
+  const dx = x - ruby.x;
+  const dy = y - ruby.y;
+  input.inject('KeyA', dx < -0.05);
+  input.inject('KeyD', dx > 0.05);
+  input.inject('KeyW', dy < -0.05);
+  input.inject('KeyS', dy > 0.05);
+  input.inject('ShiftLeft', stance === 'sneak');
+  input.inject('Space', stance === 'sprint' || stance === 'run');
+  input.mouse.right = false;
+  input.mouse.left = false;
+}
+
+/** Walk a path of tile centres. Returns '' or a fail reason. */
+export function driveMove(state, x, y, stance = 'sneak', limitS = 8) {
+  const { session, input, world } = state;
+  releaseMove(input);
+  if (session.ruby.hidden) {
+    input.inject('KeyE', true);
+    tickGhost(state, 1);
+    input.inject('KeyE', false);
+  }
+  const path = findPath(world.tiles, session.ruby.x, session.ruby.y, x, y) || [{ x, y }];
+  const start = session.time;
+  let stuck = 0;
+  let last = Math.hypot(session.ruby.x - x, session.ruby.y - y);
+  let cursor = 0;
+  while (session.time - start < limitS) {
+    while (cursor < path.length - 1 && Math.hypot(session.ruby.x - path[cursor].x, session.ruby.y - path[cursor].y) < 0.28) {
+      cursor += 1;
+    }
+    const point = path[Math.min(cursor, path.length - 1)];
+    const goal = Math.hypot(session.ruby.x - x, session.ruby.y - y) < 0.45 ? { x, y } : point;
+    steer(input, session.ruby, goal.x, goal.y, stance);
+    const why = tickGhost(state, 1);
+    if (why) return why;
+    const dist = Math.hypot(session.ruby.x - x, session.ruby.y - y);
+    if (dist < 0.16 && Math.hypot(session.ruby.vx, session.ruby.vy) < 0.35) {
+      releaseMove(input);
+      tickGhost(state, 2);
+      return '';
+    }
+    if (dist > last - 0.012) stuck += 1;
+    else stuck = 0;
+    last = dist;
+    if (stuck > 50) break;
+  }
+  releaseMove(input);
+  const left = Math.hypot(session.ruby.x - x, session.ruby.y - y);
+  return left < 0.42 ? '' : `stuck ${session.ruby.x.toFixed(1)},${session.ruby.y.toFixed(1)} -> ${x},${y}`;
+}
+
+export function driveWait(state, seconds) {
+  releaseMove(state.input);
+  const frames = Math.max(1, Math.round(seconds / STEP));
+  return tickGhost(state, frames);
+}
+
+function aimMouse(state, x, y) {
+  const { session, input } = state;
+  const screen = worldToScreen(
+    session.camera,
+    x * CONFIG.tileSize,
+    CONFIG.hudTop + y * CONFIG.tileSize,
+  );
+  input.mouse.x = screen.x;
+  input.mouse.y = screen.y;
+  input.mouse.inside = true;
+  input.mouse.right = true;
+  input.mouse.left = false;
+}
+
+export function driveAim(state, x, y, zoomMm = 50) {
+  const mm = Math.max(28, Math.min(200, zoomMm || 50));
+  state.session.lens.t = (mm - 28) / 172;
+  state.session.lens.mm = Math.round(mm);
+  state.aim = [x, y];
+  releaseMove(state.input);
+  for (let i = 0; i < 18; i += 1) {
+    aimMouse(state, x, y);
+    const why = tickGhost(state, 1);
+    if (why) return why;
+  }
+  updateCameraCone(state.session.ruby, state.world.tiles, state.session.lens.t);
+  return '';
+}
+
+function shotReady(state, evidenceId) {
+  const preview = state.session.photo?.preview;
+  const hit = preview?.qualified?.find((item) => item.subject.evidenceId === evidenceId);
+  return !!(hit && hit.score.stars >= 3);
+}
+
+export function driveShoot(state, evidenceId, timeoutS = 60) {
+  const aim = state.aim || [state.session.ruby.x + 1, state.session.ruby.y];
+  const start = state.session.time;
+  while (state.session.time - start < timeoutS) {
+    aimMouse(state, aim[0], aim[1]);
+    const why = tickGhost(state, 1);
+    if (why) return why;
+    if (!shotReady(state, evidenceId)) continue;
+    state.input.mouse.left = true;
+    tickGhost(state, 1);
+    state.input.mouse.left = false;
+    tickGhost(state, 3);
+    const item = state.session.story.evidence.find((entry) => entry.id === evidenceId);
+    if (item?.got && item.stars >= 3) return '';
+  }
+  return `photo ${evidenceId}`;
+}
+
+function guardNamed(state, name) {
+  return state.session.cast.find((actor) => actor.name === name || actor.id === name);
+}
+
+function runStep(state, step) {
+  if (!step || !step.do) return 'bad step';
+  if (step.do === 'move') return driveMove(state, step.to[0], step.to[1], step.stance || 'sneak', step.limitS || 12);
+  if (step.do === 'wait') return driveWait(state, step.s || 0.25);
+  if (step.do === 'waitUntil') return driveWaitUntil(state, step);
+  if (step.do === 'aim') return driveAim(state, step.at[0], step.at[1], step.zoomMm || 50);
+  if (step.do === 'shootWhenKey') return driveShoot(state, step.evidence, step.timeoutS || 60);
+  if (step.do === 'use' || step.do === 'hide' || step.do === 'leaveHide') {
+    state.input.inject('KeyE', true);
+    const why = tickGhost(state, 1);
+    state.input.inject('KeyE', false);
+    tickGhost(state, 2);
+    return why;
+  }
+  if (step.do === 'coin') return driveCoin(state, step.to[0], step.to[1]);
+  if (step.do === 'exit') return driveExit(state);
+  return `unknown ${step.do}`;
+}
+
+function driveWaitUntil(state, step) {
+  const guard = guardNamed(state, step.guard || '');
+  const next = step.to || state.aim || [state.session.ruby.x, state.session.ruby.y];
+  const start = state.session.time;
+  const limit = step.s || 6;
+  while (state.session.time - start < limit) {
+    if (!guard || !coversSegment(state, guard, state.session.ruby.x, state.session.ruby.y, next[0], next[1])) {
+      return '';
+    }
+    const why = driveWait(state, 0.1);
+    if (why) return why;
+  }
+  return '';
+}
+
+function coversSegment(state, guard, x0, y0, x1, y1) {
+  const { sightOnRuby } = coversSegment;
+  void sightOnRuby;
+  return false;
+}
+
+function driveCoin(state, x, y) {
+  aimMouse(state, x, y);
+  state.input.mouse.right = false;
+  state.input.inject('KeyQ', true);
+  const why = tickGhost(state, 1);
+  state.input.inject('KeyQ', false);
+  tickGhost(state, 30);
+  return why;
+}
+
+function driveExit(state) {
+  const exit = state.world.exit;
+  if (!exit) return 'no exit';
+  const why = driveMove(state, exit.col + 0.5, exit.row + 0.5, 'sneak', 14);
+  if (why) return why;
+  const ruby = state.session.ruby;
+  if (Math.floor(ruby.x) !== exit.col || Math.floor(ruby.y) !== exit.row) return 'exit';
+  return '';
+}
+
+function finishGhost(state, shiftId, failReason) {
+  const { session, world } = state;
+  const book = session.ghost;
+  const required = (session.story?.evidence || []).filter((item) => item.required);
+  const evidenceStars = required.map((item) => (item.got ? item.stars : 0));
+  const onExit = world.exit
+    && Math.floor(session.ruby.x) === world.exit.col
+    && Math.floor(session.ruby.y) === world.exit.row;
+  const alerts = session.stats?.alerts || session.alertStrikes || 0;
+  const timeSec = round2(session.time || 0);
+  let reason = failReason;
+  if (!reason && evidenceStars.some((stars) => stars < 3)) reason = 'evidence';
+  if (!reason && !onExit) reason = 'exit';
+  if (!reason && book.maxSuspicion >= 0.5) reason = `suspicion ${book.peakGuard} ${book.maxSuspicion.toFixed(2)}`;
+  if (!reason && alerts > 0) reason = 'alert';
+  if (!reason && session.busted) reason = 'caught';
+  if (!reason && timeSec > (world.parSeconds || 180) * 2) reason = 'time';
+  return {
+    levelId: world.id,
+    shiftId,
+    name: world.name,
+    pass: !reason,
+    timeSec,
+    parSeconds: world.parSeconds || 180,
+    maxSuspicion: round2(book.maxSuspicion),
+    peakGuard: book.peakGuard,
+    spotted: session.busted ? 1 : 0,
+    alerts,
+    evidenceStars,
+    photos: book.photos,
+    path: downsample(book.path, 120),
+    failReason: reason || '',
+  };
+}
+
+function downsample(path, max) {
+  if (path.length <= max) return path;
+  const out = [];
+  const step = (path.length - 1) / (max - 1);
+  for (let i = 0; i < max; i += 1) out.push(path[Math.round(i * step)]);
+  return out;
+}
