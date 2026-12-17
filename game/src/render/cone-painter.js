@@ -6,136 +6,235 @@ const TOP = CONFIG.hudTop;
 function worldX(x) { return x * S; }
 function worldY(y) { return TOP + y * S; }
 
-const STYLES = {
-  patrol: {
-    near: 'rgba(255, 72, 64, 0.42)',
-    mid: 'rgba(255, 48, 48, 0.18)',
-    far: 'rgba(255, 36, 36, 0.02)',
-    certain: 'rgba(255, 210, 200, 0.16)',
-    edge: 'rgba(255, 150, 140, 0.72)',
-    scan: 'rgba(255, 230, 220, 0.28)',
-  },
-  suspicious: {
-    near: 'rgba(255, 186, 64, 0.40)',
-    mid: 'rgba(255, 150, 30, 0.18)',
-    far: 'rgba(255, 140, 20, 0.02)',
-    certain: 'rgba(255, 230, 170, 0.18)',
-    edge: 'rgba(255, 214, 120, 0.8)',
-    scan: 'rgba(255, 244, 210, 0.3)',
-  },
-  alert: {
-    near: 'rgba(255, 24, 36, 0.55)',
-    mid: 'rgba(180, 0, 24, 0.26)',
-    far: 'rgba(120, 0, 16, 0.04)',
-    certain: 'rgba(255, 180, 180, 0.22)',
-    edge: 'rgba(255, 80, 90, 0.9)',
-    scan: 'rgba(255, 220, 220, 0.4)',
-  },
-  camera: {
-    near: 'rgba(236, 248, 255, 0.28)',
-    mid: 'rgba(190, 220, 255, 0.12)',
-    far: 'rgba(180, 210, 255, 0.02)',
-    certain: 'rgba(255, 255, 255, 0.08)',
-    edge: 'rgba(255, 255, 255, 0.88)',
-    scan: 'rgba(255, 255, 255, 0.35)',
-  },
+const RGB = {
+  calm: [255, 90, 110],
+  suspicious: [255, 179, 64],
+  alert: [255, 42, 58],
+  camera: [248, 252, 255],
+  cctv: [120, 220, 255],
+  staff: [196, 140, 150],
+  frozen: [180, 188, 196],
 };
 
-function styleFor(actor, cone) {
-  if (cone?.kind === 'camera') return STYLES.camera;
-  if (actor.state === 'ALERT') return STYLES.alert;
-  if (actor.state === 'SUSPICIOUS' || actor.state === 'INVESTIGATE' || actor.state === 'SHOUT') {
-    return STYLES.suspicious;
-  }
-  return STYLES.patrol;
+function rgba(rgb, alpha) {
+  return `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${alpha.toFixed(3)})`;
 }
 
-function fan(ctx, ox, oy, points, scale) {
+function lookOf(actor, cone) {
+  if (cone?.kind === 'camera') return { rgb: RGB.camera, staff: false, camera: true, cctv: false };
+  if (cone?.kind === 'cctv' || actor.type === 'cctv') {
+    const frozen = actor.state === 'FROZEN';
+    const hot = actor.state === 'SUSPICIOUS' || actor.state === 'ALERT';
+    return { rgb: frozen ? RGB.frozen : hot ? RGB.suspicious : RGB.cctv, staff: false, camera: false, cctv: true };
+  }
+  const staff = actor.type === 'staff';
+  let rgb = RGB.calm;
+  if (actor.state === 'ALERT') rgb = RGB.alert;
+  else if (actor.state === 'SUSPICIOUS' || actor.state === 'INVESTIGATE' || actor.state === 'SHOUT') rgb = RGB.suspicious;
+  else if (staff) rgb = RGB.staff;
+  return { rgb, staff, camera: false, cctv: false };
+}
+
+function trace(ctx, ox, oy, spots) {
   ctx.beginPath();
   ctx.moveTo(ox, oy);
-  for (const point of points) {
-    const x = worldX(point.x);
-    const y = worldY(point.y);
-    ctx.lineTo(ox + (x - ox) * scale, oy + (y - oy) * scale);
-  }
+  for (const spot of spots) ctx.lineTo(worldX(spot.x), worldY(spot.y));
   ctx.closePath();
 }
 
-function paintFan(ctx, actor, cone, time) {
-  const points = cone?.points;
-  if (!points?.length) return;
-  const ox = actor.px;
-  const oy = actor.py;
-  const style = styleFor(actor, cone);
-  const pulse = actor.state === 'ALERT' ? 0.82 + Math.sin(time * 7) * 0.18 : 1;
-  const flash = actor.coneFlash > 0 ? 1 : 0;
+function brightSpots(actor, points) {
+  return points.map((point) => {
+    if (point.softDist == null) return point;
+    return {
+      x: actor.x + Math.cos(point.angle) * point.softDist,
+      y: actor.y + Math.sin(point.angle) * point.softDist,
+    };
+  });
+}
+
+function sideSpot(actor, point) {
+  const dist = point.softDist != null ? Math.min(point.dist, point.softDist) : point.dist;
+  return {
+    x: actor.x + Math.cos(point.angle) * dist,
+    y: actor.y + Math.sin(point.angle) * dist,
+  };
+}
+
+/** Open floor gets the full curve. Past a low prop the second pass is skipped, so that band stays about half as bright. */
+const FILL_CURVE = [[0, 0.24], [0.28, 0.17], [0.62, 0.125], [1, 0.085]];
+
+function fillScale(look) {
+  if (look.staff) return 0.5;
+  if (look.camera) return 1.2;
+  if (look.cctv) return 0.7;
+  return 1;
+}
+
+/** Staff cones are drawn shorter than their detection range so guards stay the read. */
+function shownPoints(actor, cone, look) {
+  const points = cone.points;
+  if (!look.staff) return { points, range: cone.range };
+  const range = cone.range * 0.72;
+  const next = points.map((point) => {
+    if (point.dist <= range + 0.001) return point;
+    return {
+      ...point,
+      dist: range,
+      x: actor.x + Math.cos(point.angle) * range,
+      y: actor.y + Math.sin(point.angle) * range,
+      blocked: false,
+      softDist: point.softDist != null && point.softDist < range ? point.softDist : null,
+    };
+  });
+  return { points: next, range };
+}
+
+/** Floor light. Painted after the night veil so the wash stays visible on dark tile. */
+export function paintConeFills(ctx, session, time) {
+  const cast = session?.cast || [];
+  for (const actor of cast) {
+    if (actor.cone) paintFill(ctx, actor, actor.cone, time);
+  }
+  for (const cam of session?.cameras || []) {
+    if (!cam.cone) continue;
+    paintFill(ctx, cameraActor(cam), cam.cone, time);
+  }
+  if (session?.ruby?.aimCone) paintFill(ctx, session.ruby, session.ruby.aimCone, time);
+}
+
+function cameraActor(cam) {
+  const hot = cam.suspicion >= 0.35 || cam.calling > 0;
+  return {
+    x: cam.x,
+    y: cam.y,
+    px: cam.x * S,
+    py: TOP + cam.y * S,
+    type: 'cctv',
+    state: cam.frozen ? 'FROZEN' : hot ? 'SUSPICIOUS' : 'PATROL',
+    coneFlash: 0,
+  };
+}
+
+function paintFill(ctx, actor, cone, time) {
+  if (!cone?.points?.length || actor.px == null) return;
+  const look = lookOf(actor, cone);
+  const shown = shownPoints(actor, cone, look);
+  const pulse = actor.state === 'ALERT' ? 0.86 + Math.sin((time || 0) * 7) * 0.14 : 1;
+  const scale = fillScale(look) * pulse;
+  const reach = shown.range * S;
+  const gradient = ctx.createRadialGradient(actor.px, actor.py, reach * 0.05, actor.px, actor.py, Math.max(8, reach));
+  for (const [t, alpha] of FILL_CURVE) gradient.addColorStop(t, rgba(look.rgb, alpha * scale));
   ctx.save();
-  ctx.globalAlpha = pulse;
-  const reach = cone.range * S;
-  const gradient = ctx.createRadialGradient(ox, oy, reach * 0.04, ox, oy, reach);
-  gradient.addColorStop(0, style.near);
-  gradient.addColorStop(0.38, style.mid);
-  gradient.addColorStop(1, style.far);
-  fan(ctx, ox, oy, points, 1);
+  ctx.globalCompositeOperation = 'source-over';
+  trace(ctx, actor.px, actor.py, shown.points);
   ctx.fillStyle = gradient;
   ctx.fill();
-  ctx.save();
-  fan(ctx, ox, oy, points, 1);
-  ctx.clip();
-  fan(ctx, ox, oy, points, 0.4);
-  ctx.fillStyle = style.certain;
+  trace(ctx, actor.px, actor.py, brightSpots(actor, shown.points));
   ctx.fill();
-  ctx.restore();
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-  const scan = Math.floor(((time * 0.7 + actor.x) % 1) * (points.length - 1));
-  ctx.beginPath();
-  ctx.moveTo(ox, oy);
-  ctx.lineTo(worldX(points[scan].x), worldY(points[scan].y));
-  ctx.strokeStyle = style.scan;
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  const camera = cone.kind === 'camera';
-  if (!camera) {
-    ctx.beginPath();
-    ctx.moveTo(worldX(points[0].x), worldY(points[0].y));
-    for (let i = 1; i < points.length; i += 1) ctx.lineTo(worldX(points[i].x), worldY(points[i].y));
-    ctx.strokeStyle = style.edge;
-    ctx.globalAlpha = pulse * (flash ? 1 : 0.7);
-    ctx.lineWidth = flash ? 2.2 : 1.15;
-    ctx.stroke();
-  }
-  ctx.globalAlpha = camera ? 0.9 : pulse * 0.55;
-  ctx.strokeStyle = style.edge;
-  ctx.lineWidth = camera ? 1.35 : 1;
-  ctx.beginPath();
-  ctx.moveTo(ox, oy);
-  ctx.lineTo(worldX(points[0].x), worldY(points[0].y));
-  ctx.moveTo(ox, oy);
-  ctx.lineTo(worldX(points[points.length - 1].x), worldY(points[points.length - 1].y));
-  ctx.stroke();
-  if (camera) {
-    const focus = 0.45 + cone.lensT * 0.25;
-    ctx.beginPath();
-    ctx.globalAlpha = 0.85;
-    ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-    ctx.lineWidth = 1.2;
-    const a0 = cone.facing - cone.angle / 2;
-    const a1 = cone.facing + cone.angle / 2;
-    ctx.arc(ox, oy, reach * focus, a0, a1);
-    ctx.stroke();
-  }
   ctx.restore();
 }
 
-/** Red guard fans, amber suspicion, deep-red alert, and Ruby's white lens. */
+function strokeRay(ctx, actor, spot, rgb, nearAlpha, farAlpha, width) {
+  const x1 = worldX(spot.x);
+  const y1 = worldY(spot.y);
+  const fade = ctx.createLinearGradient(actor.px, actor.py, x1, y1);
+  fade.addColorStop(0, rgba(rgb, nearAlpha));
+  fade.addColorStop(1, rgba(rgb, farAlpha));
+  ctx.strokeStyle = fade;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  ctx.moveTo(actor.px, actor.py);
+  ctx.lineTo(x1, y1);
+  ctx.stroke();
+}
+
+/** Crisp sides and the far arc. Occluder notches get a 1 px rim, never a thick outline. */
+export function paintConeEdges(ctx, actor, cone, zoom) {
+  if (!cone?.points?.length || actor.px == null) return;
+  const look = lookOf(actor, cone);
+  const shown = shownPoints(actor, cone, look);
+  const points = shown.points;
+  const z = Math.max(1, zoom || 1);
+  const width = (look.staff ? 1.25 : 2) / z;
+  const nearAlpha = look.camera ? 0.9 : look.staff ? 0.5 : 0.85;
+  const farAlpha = look.camera ? 0.3 : look.staff ? 0.16 : 0.24;
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  strokeRay(ctx, actor, sideSpot(actor, points[0]), look.rgb, nearAlpha, farAlpha, width);
+  strokeRay(ctx, actor, sideSpot(actor, points[points.length - 1]), look.rgb, nearAlpha, farAlpha, width);
+  ctx.beginPath();
+  let drawing = false;
+  for (const point of points) {
+    const far = !point.blocked && point.dist > shown.range - 0.14;
+    if (!far) {
+      drawing = false;
+      continue;
+    }
+    const x = worldX(point.x);
+    const y = worldY(point.y);
+    if (!drawing) {
+      ctx.moveTo(x, y);
+      drawing = true;
+    } else ctx.lineTo(x, y);
+  }
+  ctx.strokeStyle = rgba(look.rgb, farAlpha);
+  ctx.lineWidth = width;
+  ctx.stroke();
+  ctx.beginPath();
+  drawing = false;
+  for (const point of points) {
+    if (!point.blocked) {
+      drawing = false;
+      continue;
+    }
+    const x = worldX(point.x);
+    const y = worldY(point.y);
+    if (!drawing) {
+      ctx.moveTo(x, y);
+      drawing = true;
+    } else ctx.lineTo(x, y);
+  }
+  ctx.strokeStyle = rgba(look.rgb, 1);
+  ctx.globalAlpha = 0.25;
+  ctx.lineWidth = 1 / z;
+  ctx.stroke();
+  ctx.restore();
+  paintInnerBand(ctx, actor, cone, look, z, shown);
+}
+
+function paintInnerBand(ctx, actor, cone, look, zoom, shown) {
+  const points = shown.points;
+  if (!points?.length) return;
+  ctx.save();
+  trace(ctx, actor.px, actor.py, points);
+  ctx.clip();
+  const a0 = cone.facing - cone.angle / 2;
+  const a1 = cone.facing + cone.angle / 2;
+  ctx.beginPath();
+  if (look.camera) {
+    const focus = 0.45 + (cone.lensT || 0) * 0.25;
+    ctx.arc(actor.px, actor.py, shown.range * focus * S, a0, a1);
+    ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+    ctx.lineWidth = 1.25 / zoom;
+  } else {
+    ctx.arc(actor.px, actor.py, shown.range * 0.4 * S, a0, a1);
+    ctx.strokeStyle = rgba(look.rgb, look.staff ? 0.2 : 0.34);
+    ctx.lineWidth = (look.staff ? 3 : 5.5) / zoom;
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Edges, barks and the sudoku ring. Fills are painted with the lights, before these strokes. */
 export function paintCones(ctx, session, time) {
   const ruby = session?.ruby;
   const cast = session?.cast || [];
+  const zoom = session?.camera?.zoom || 1;
   for (const actor of cast) {
-    if (actor.cone) paintFan(ctx, actor, actor.cone, time);
+    if (actor.cone) paintConeEdges(ctx, actor, actor.cone, zoom);
   }
-  if (ruby?.aimCone) paintFan(ctx, ruby, ruby.aimCone, time);
+  if (ruby?.aimCone) paintConeEdges(ctx, ruby, ruby.aimCone, zoom);
   for (const actor of cast) paintSudokuRing(ctx, actor, time);
   for (const actor of cast) paintBark(ctx, actor);
   for (const actor of cast) paintRadio(ctx, actor);

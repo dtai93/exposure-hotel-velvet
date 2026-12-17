@@ -37,6 +37,7 @@ export function describeCell(char, level) {
       kind: 'prop',
       floor: null,
       height: prop.height,
+      short: prop.short || '',
       blocksMove: true,
       blocksSight: tall,
     };

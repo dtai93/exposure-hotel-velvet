@@ -62,6 +62,7 @@ export function loadLevel(def) {
     if (line.length !== CONFIG.cols) throw new Error(`${def.name} row ${row} is ${line.length} wide`);
     return [...line].map((char, col) => ({ ...describeCell(char, def), col, row }));
   });
+  tiles.levelId = def.id;
   const props = floodProps(def.rows).map((rect) => {
     const legend = def.props[rect.char] ?? { name: rect.char, short: rect.char, height: 'tall' };
     const note = (def.propNotes ?? []).find((item) => item.char === rect.char && item.col === rect.col && item.row === rect.row);

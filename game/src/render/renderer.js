@@ -7,7 +7,7 @@ import { drawHidingJuice } from '../world/hiding-spots.js';
 import { drawUniforms } from '../player/disguise.js';
 import { drawAlertOverlay } from './alert-overlay.js';
 import { paintCharacter, paintFlashlightPool, paintOverheadIcon } from './character-painter.js';
-import { paintCones } from './cone-painter.js';
+import { paintConeFills, paintCones } from './cone-painter.js';
 import { applyFollowCamera } from './follow-camera.js';
 import { createLightingCompositor } from './lighting-compositor.js';
 import { createMaterialBakery } from './material-bakery.js';
@@ -117,11 +117,14 @@ export function createDebugRenderer(ctx, canvas) {
       ctx.translate(0, TOP);
       water.draw(ctx, world, time);
       ctx.restore();
+      if (session) {
+        for (const actor of [session.ruby, ...session.cast]) placeActor(actor, alpha);
+      }
       lighting.composite(ctx, world, time);
       if (session) {
+        paintConeFills(ctx, session, time);
         const people = [session.ruby, ...session.cast];
         for (const actor of people) {
-          placeActor(actor, alpha);
           actor.lightAngle = lightAngle(world, actor.px / S, (actor.py - TOP) / S);
         }
         people.sort((a, b) => a.py - b.py);

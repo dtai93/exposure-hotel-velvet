@@ -2,6 +2,7 @@
 import { CONFIG } from '../config.js';
 import { profileFor, suspicionFill } from './guard-types.js';
 import { castCone, sightOnRuby } from './vision-cone.js';
+import { paintConeEdges } from '../render/cone-painter.js';
 import { getLightLevelAt } from '../render/lighting-compositor.js';
 import { cellAt } from '../world/tile-grid.js';
 
@@ -120,35 +121,28 @@ function callNearest(session, cam, ruby) {
   });
 }
 
-function paintCone(ctx, cam) {
+function paintCone(ctx, cam, zoom) {
   const points = cam.cone?.points;
   if (!points?.length) return;
-  const ox = cam.x * S;
-  const oy = TOP + cam.y * S;
   const hot = cam.suspicion >= 0.35 || cam.calling > 0;
-  const near = cam.frozen ? 'rgba(180, 190, 200, 0.2)' : hot ? 'rgba(255, 170, 70, 0.42)' : 'rgba(110, 230, 255, 0.4)';
-  const far = cam.frozen ? 'rgba(140, 150, 160, 0.03)' : hot ? 'rgba(255, 120, 40, 0.04)' : 'rgba(80, 200, 255, 0.05)';
-  const edge = cam.frozen ? 'rgba(230, 234, 240, 0.7)' : hot ? 'rgba(255, 210, 140, 0.95)' : 'rgba(210, 250, 255, 0.95)';
-  ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(ox, oy);
-  for (const point of points) ctx.lineTo(point.x * S, TOP + point.y * S);
-  ctx.closePath();
-  const reach = cam.range * S;
-  const gradient = ctx.createRadialGradient(ox, oy, 4, ox, oy, reach);
-  gradient.addColorStop(0, near);
-  gradient.addColorStop(1, far);
-  ctx.fillStyle = gradient;
-  ctx.fill();
-  ctx.strokeStyle = edge;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(ox, oy);
-  ctx.lineTo(points[0].x * S, TOP + points[0].y * S);
-  ctx.moveTo(ox, oy);
-  ctx.lineTo(points[points.length - 1].x * S, TOP + points[points.length - 1].y * S);
-  ctx.stroke();
+  const actor = {
+    x: cam.x,
+    y: cam.y,
+    px: cam.x * S,
+    py: TOP + cam.y * S,
+    type: 'cctv',
+    state: cam.frozen ? 'FROZEN' : hot ? 'SUSPICIOUS' : 'PATROL',
+    coneFlash: 0,
+  };
+  paintConeEdges(ctx, actor, cam.cone, zoom);
   if (cam.frozen) {
+    const ox = actor.px;
+    const oy = actor.py;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(ox, oy);
+    for (const point of points) ctx.lineTo(point.x * S, TOP + point.y * S);
+    ctx.closePath();
     ctx.clip();
     ctx.strokeStyle = 'rgba(255,255,255,0.28)';
     ctx.lineWidth = 1;
@@ -158,8 +152,8 @@ function paintCone(ctx, cam) {
       ctx.lineTo(ox + 80, oy + i * 8 + 18);
       ctx.stroke();
     }
+    ctx.restore();
   }
-  ctx.restore();
 }
 
 /** Sweep, fill suspicion, and call a guard. A looped camera shows static and stays blind. */
@@ -216,10 +210,11 @@ export function loopCamera(session, cameraId) {
   return cam;
 }
 
-/** Cyan fans under the cast. Amber once the camera is unsure. */
+/** Cyan edges over the floor light. Amber once the camera is unsure. */
 export function drawCameraCones(ctx, session) {
   if (!session?.cameras) return;
-  for (const cam of session.cameras) paintCone(ctx, cam);
+  const zoom = session.camera?.zoom || 1;
+  for (const cam of session.cameras) paintCone(ctx, cam, zoom);
 }
 
 /** Dome, CCTV label and the LOOP countdown, drawn over the floor so they read small. */

@@ -2,7 +2,7 @@
 //   node tools/capture-shots.mjs --smoke
 //   node tools/capture-shots.mjs --review <dir>
 //   node tools/capture-shots.mjs --shots
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
@@ -296,6 +296,13 @@ async function main() {
   let failed = false;
   try {
     if (mode === '--smoke') {
+      const wall = spawnSync(process.execPath, [join(repo, 'tools', 'wall-sight-test.mjs')], { encoding: 'utf8' });
+      if (wall.stdout) process.stdout.write(wall.stdout);
+      if (wall.stderr) process.stderr.write(wall.stderr);
+      if (wall.status !== 0) {
+        failed = true;
+        console.error('wall sight test failed');
+      }
       for (let level = 1; level <= 6; level += 1) {
         const path = `/?level=${level}&smoke=1`;
         await session.goto(path);
