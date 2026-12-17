@@ -296,6 +296,13 @@ async function main() {
   let failed = false;
   try {
     if (mode === '--smoke') {
+      const photo = spawnSync(process.execPath, [join(repo, 'tools', 'photo-spot-test.mjs')], { encoding: 'utf8' });
+      if (photo.stdout) process.stdout.write(photo.stdout);
+      if (photo.stderr) process.stderr.write(photo.stderr);
+      if (photo.status !== 0) {
+        failed = true;
+        console.error('photo spot test failed');
+      }
       const wall = spawnSync(process.execPath, [join(repo, 'tools', 'wall-sight-test.mjs')], { encoding: 'utf8' });
       if (wall.stdout) process.stdout.write(wall.stdout);
       if (wall.stderr) process.stderr.write(wall.stderr);
@@ -371,6 +378,7 @@ async function main() {
         ['/?level=2&review=1&pose=photo', 'ruby-aim.png'],
         ['/?level=2&review=1&pose=bar', 'bar-group.png'],
         ['/?level=3&review=1&pose=disguise', 'ruby-disguise.png'],
+        ['/?level=4&review=1&pose=shot', 'camera-preview.png'],
       ];
       for (const [path, name] of extras) {
         await session.goto(path);
