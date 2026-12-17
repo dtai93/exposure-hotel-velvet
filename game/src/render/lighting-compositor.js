@@ -474,6 +474,8 @@ function fillLight(ctx, light, gain, time, mode) {
   const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, reach);
   const wide = light.raw.type === 'chandelier' || light.raw.type === 'fluorescent'
     || light.raw.type === 'underwater' || light.raw.type === 'aquarium' || light.raw.type === 'neon';
+  const mid = light.raw.type === 'sconce' || light.raw.type === 'lamp' || light.raw.type === 'pendant'
+    || light.raw.type === 'moon' || light.raw.type === 'street' || light.raw.type === 'bulb';
   if (mode === 'punch') {
     const alpha = Math.min(1, gain);
     if (wide) {
@@ -482,6 +484,13 @@ function fillLight(ctx, light, gain, time, mode) {
       gradient.addColorStop(0.28, `rgba(255,255,255,${0.28 * alpha})`);
       gradient.addColorStop(0.5, `rgba(255,255,255,${0.1 * alpha})`);
       gradient.addColorStop(0.72, `rgba(255,255,255,${0.02 * alpha})`);
+      gradient.addColorStop(1, 'rgba(255,255,255,0)');
+    } else if (mid) {
+      gradient.addColorStop(0, `rgba(255,246,230,${0.9 * alpha})`);
+      gradient.addColorStop(0.14, `rgba(255,255,255,${0.5 * alpha})`);
+      gradient.addColorStop(0.36, `rgba(255,255,255,${0.18 * alpha})`);
+      gradient.addColorStop(0.58, `rgba(255,255,255,${0.04 * alpha})`);
+      gradient.addColorStop(0.78, 'rgba(255,255,255,0)');
       gradient.addColorStop(1, 'rgba(255,255,255,0)');
     } else {
       gradient.addColorStop(0, `rgba(255,246,230,${0.92 * alpha})`);

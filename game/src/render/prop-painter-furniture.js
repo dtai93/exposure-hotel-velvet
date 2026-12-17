@@ -585,6 +585,7 @@ function paintBanquetTable(ctx, col, row) {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle + Math.PI / 2);
+    ctx.scale(1.22, 1.22);
     paintBanquetChair(ctx);
     ctx.restore();
   }
