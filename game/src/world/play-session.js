@@ -1,5 +1,7 @@
-import { CONFIG } from '../config.js';
+import { noteEvidencePhoto, restoreCheckpoint, syncAlertLevel, tickAlertJuice } from '../ai/alert-network.js';
+import { createCameras, updateCameras } from '../ai/cctv-camera.js';
 import { refreshGuardVision, updateGuardMinds } from '../ai/guard-brain.js';
+import { createHearing, updateHearing } from '../ai/hearing-and-noise.js';
 import { updateCameraCone } from '../ai/vision-cone.js';
 import { createDisguise, updateDisguise } from '../player/disguise.js';
 import { createRuby, updateRuby } from '../player/ruby-controller.js';
@@ -188,7 +190,15 @@ export function createPlaySession(world, save, pose, view) {
     nearMiss: 0,
     busted: null,
     clickLatch: false,
+    levelId: world.id,
+    time: 0,
+    hearing: createHearing(world),
+    cameras: createCameras(world),
+    radioLines: [],
+    stats: { nearMisses: 0, alerts: 0 },
+    masked: 0,
   };
+  session.noteEvidence = (id) => noteEvidencePhoto(session, id);
   session.camera = createFollowCamera(session, view);
   return session;
 }
@@ -196,22 +206,31 @@ export function createPlaySession(world, save, pose, view) {
 export function restartPlaySession(session, world, save) {
   const pose = session.pose;
   const view = session.camera?.lockedOverview ? 'overview' : '';
+  const smoke = session.smoke;
   const fresh = createPlaySession(world, save, pose, view);
   for (const key of Object.keys(session)) delete session[key];
   Object.assign(session, fresh);
+  session.smoke = smoke;
 }
 
 export function updatePlaySession(session, input, world, save, dt) {
   const real = dt;
   if (session.busted) {
     decayJuice(session, real);
+    tickAlertJuice(session, real);
     const click = input.mouse.left && !session.clickLatch;
     session.clickLatch = input.mouse.left;
-    if (input.pressed('KeyR') || input.pressed('Space') || click) restartPlaySession(session, world, save);
+    const retry = input.pressed('KeyR') || input.pressed('Space') || click;
+    if (retry) {
+      const full = input.held('ShiftLeft') || input.held('ShiftRight');
+      if (!full && session.checkpoint) restoreCheckpoint(session);
+      else restartPlaySession(session, world, save);
+    }
     return;
   }
   session.clickLatch = input.mouse.left;
   if (session.slow > 0) dt = real * 0.6;
+  session.time = (session.time || 0) + dt;
   session.interact.used = false;
   zoomLens(session, input);
   updateRuby(session, input, world, dt);
@@ -219,10 +238,14 @@ export function updatePlaySession(session, input, world, save, dt) {
   updateDoors(session, input, world, dt);
   updateDisguise(session, input, world, save);
   updateRoutes(session.cast, world, dt);
+  updateCameras(session, world, dt);
   updateGuardMinds(session, world, dt);
+  updateHearing(session, world, dt);
+  syncAlertLevel(session, session.cast.filter((actor) => actor.mind === 'guard'));
   updateCameraCone(session.ruby, world.tiles, session.lens.t);
   updateFollowCamera(session.camera, session, input, real);
   decayJuice(session, real);
+  tickAlertJuice(session, real);
   session.prompt = session.hiding.hint || session.disguise.hint || session.doors.hint || '';
 }
 

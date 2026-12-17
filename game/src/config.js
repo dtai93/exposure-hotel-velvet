@@ -67,6 +67,9 @@ export const CONFIG = {
     coin: 6,
     maskerRadius: 7,
     maskerFactor: 0.2,
+    ringLife: 0.6,
+    guardStepScale: 0.55,
+    stepSeconds: { walk: 0.34, sneak: 0.48, sprint: 0.22, aim: 0.46, guard: 0.42, chase: 0.26 },
   },
 
   light: {

@@ -39,7 +39,7 @@ export function stanceFactor(ruby) {
  * they time her out instead (see guard-brain).
  */
 export function disguiseFactor(guard, ruby) {
-  if (!ruby.disguised || guard.type === 'bodyguard') return 1;
+  if (!ruby.disguised || guard.type === 'bodyguard' || guard.type === 'cctv') return 1;
   if (guard.disguiseBlown) return 1;
   if (ruby.aiming || ruby.stance === 'sprint' || ruby.stance === 'sneak') return 1;
   return 0.15;

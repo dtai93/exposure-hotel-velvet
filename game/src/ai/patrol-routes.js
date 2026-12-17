@@ -128,14 +128,18 @@ export function stepToward(actor, world, dt, speed) {
     actor.x = nx;
     actor.y = ny;
     actor.stuck = 0;
+    actor.blocked = 0;
   } else if (!circleHitsSolid(world, nx, actor.y)) {
     actor.x = nx;
     actor.stuck = 0;
+    actor.blocked = 0;
   } else if (!circleHitsSolid(world, actor.x, ny)) {
     actor.y = ny;
     actor.stuck = 0;
+    actor.blocked = 0;
   } else {
     actor.stuck = (actor.stuck || 0) + dt;
+    actor.blocked = (actor.blocked || 0) + dt;
     actor.moving = false;
     if (actor.stuck > 0.45) {
       nav.dirty = true;

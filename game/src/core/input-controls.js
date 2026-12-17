@@ -66,6 +66,12 @@ export function createInputControls(canvas, logicalWidth, logicalHeight) {
     mouse,
     held(code) { return held.has(code); },
     pressed(code) { return edge.has(code); },
+    inject(code, down) {
+      if (down) {
+        if (!held.has(code)) edge.add(code);
+        held.add(code);
+      } else held.delete(code);
+    },
     endFrame() {
       edge.clear();
       mouse.wheel = 0;

@@ -2,6 +2,7 @@ import { CONFIG } from '../config.js';
 import { getLightLevelAt } from '../render/lighting-compositor.js';
 import { spawnCastMember } from '../world/actor-roster.js';
 import { cellAt } from '../world/tile-grid.js';
+import { announceRadio, linkRadio, pulseAlert, registerNearMiss, reinforcementsDue, syncAlertLevel } from './alert-network.js';
 import { profileFor, suspicionFill } from './guard-types.js';
 import { ensureDestination, nearestWaypoint, stepToward, tickPatrol } from './patrol-routes.js';
 import { castCone, sightOnRuby } from './vision-cone.js';
@@ -101,6 +102,29 @@ export function attachGuardMinds(cast) {
   }
 }
 
+function pullToOpen(guard, world) {
+  if (!world) return;
+  const cell = cellAt(world.tiles, Math.floor(guard.x), Math.floor(guard.y));
+  if (cell && !cell.blocksMove) return;
+  const col = Math.floor(guard.x);
+  const row = Math.floor(guard.y);
+  for (let radius = 1; radius <= 5; radius += 1) {
+    for (let dy = -radius; dy <= radius; dy += 1) {
+      for (let dx = -radius; dx <= radius; dx += 1) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== radius) continue;
+        const next = cellAt(world.tiles, col + dx, row + dy);
+        if (!next || next.blocksMove) continue;
+        guard.x = col + dx + 0.5;
+        guard.y = row + dy + 0.5;
+        guard.prevX = guard.x;
+        guard.prevY = guard.y;
+        guard.nav = null;
+        return;
+      }
+    }
+  }
+}
+
 function coneRange(guard, profile) {
   return profile.range * (guard.raised > 0 ? 1.1 : 1);
 }
@@ -124,24 +148,7 @@ function lightAtRuby(world, ruby) {
   return light;
 }
 
-function triggerNearMiss(session) {
-  if (session.nearMiss > 0 || session.busted) return;
-  session.nearMiss = 1.15;
-  session.slow = 0.35;
-  session.shake = 0.12;
-}
 
-function syncAlert(session, guards) {
-  let level = 0;
-  if (guards.some((guard) => guard.suspicion >= 0.35 || guard.state === 'SUSPICIOUS' || guard.state === 'INVESTIGATE')) {
-    level = 1;
-  }
-  if ((session.alertStrikes || 0) >= 1 || guards.some((guard) => guard.state === 'ALERT' || guard.state === 'SEARCH' || guard.state === 'SHOUT')) {
-    level = Math.max(level, 2);
-  }
-  if ((session.alertStrikes || 0) >= 3) level = 3;
-  session.alertLevel = level;
-}
 
 function remember(guard, ruby) {
   guard.stimulus = { x: ruby.x, y: ruby.y };
@@ -149,11 +156,7 @@ function remember(guard, ruby) {
   guard.lastY = ruby.y;
 }
 
-function strike(session) {
-  session.alertStrikes = Math.min(3, (session.alertStrikes || 0) + 1);
-  session.shake = 0.2;
-  session.vignette = 0.46;
-}
+
 
 function responders(guards, origin) {
   return guards.filter((other) => {
@@ -164,8 +167,9 @@ function responders(guards, origin) {
   });
 }
 
-function enterSearch(guard, x, y, seconds) {
+function enterSearch(guard, x, y, seconds, quiet = false) {
   guard.state = 'SEARCH';
+  guard.quietSearch = !!quiet;
   guard.stateTime = 0;
   guard.searchLeft = seconds;
   guard.lostSight = 0;
@@ -193,10 +197,9 @@ function enterAlert(guard, guards, session, ruby) {
   guard.suspicion = 1;
   setIcon(guard, '!', session);
   say(guard, BARK.alert);
-  guard.radio = 0.8;
-  strike(session);
   remember(guard, ruby);
   const called = responders(guards, guard);
+  announceRadio(session, guard, called);
   for (const other of called) enterSearch(other, ruby.x, ruby.y, profileFor(other).searchSeconds);
 }
 
@@ -220,6 +223,12 @@ function bust(session, guard) {
 }
 
 function updateSudoku(guard, profile, dt) {
+  if (guard.forceLook > 0) {
+    guard.forceLook -= dt;
+    guard.looking = true;
+    guard.sudokuT = 1;
+    return;
+  }
   const period = profile.lookEvery + profile.lookFor;
   guard.lookClock = (guard.lookClock + dt) % period;
   guard.looking = guard.lookClock >= profile.lookEvery;
@@ -259,7 +268,7 @@ function sense(guard, guards, session, world, profile, dt) {
     }
   }
   if (!seen.hit && guard.exposed && guard.suspicion >= CONFIG.alert.nearMissSuspicion && guard.suspicion < 1 && guard.state !== 'ALERT') {
-    triggerNearMiss(session);
+    registerNearMiss(session);
   }
   guard.wasInCone = seen.hit;
   guard.exposed = seen.hit;
@@ -318,8 +327,20 @@ function stepPatrol(guard, session, world, profile, dt, seen) {
   return 'patrol';
 }
 
+function takeSummon(guard, session, profile) {
+  if (!guard.summon || guard.state === 'ALERT') return false;
+  const spot = guard.summon;
+  guard.summon = null;
+  guard.radio = 0.75;
+  guard.bark = 'Copy, eyes open.';
+  guard.barkLife = 1.8;
+  enterSearch(guard, spot.x, spot.y, profile.searchSeconds, true);
+  return true;
+}
+
 function stepMobile(guard, guards, session, world, profile, dt, seen) {
   const ruby = session.ruby;
+  if (takeSummon(guard, session, profile)) return;
   if (guard.distractUntil > 0) {
     guard.distractUntil -= dt;
     guard.state = 'DISTRACTED';
@@ -450,10 +471,13 @@ function stepStaff(guard, guards, session, world, profile, dt, seen) {
     guard.stateTime = 0;
     setIcon(guard, '!', session);
     say(guard, BARK.shout);
-    strike(session);
+    pulseAlert(session, guard);
     const nearest = responders(guards, { ...guard, type: 'security' })
       .sort((a, b) => Math.hypot(a.x - guard.x, a.y - guard.y) - Math.hypot(b.x - guard.x, b.y - guard.y))[0];
-    if (nearest) enterSearch(nearest, ruby.x, ruby.y, profileFor(nearest).searchSeconds);
+    if (nearest) {
+      linkRadio(session, guard, nearest);
+      enterSearch(nearest, ruby.x, ruby.y, profileFor(nearest).searchSeconds);
+    }
     return;
   }
   if (guard.suspicion >= CONFIG.suspicion.investigateAt) {
@@ -507,15 +531,32 @@ function stepSeated(guard, guards, session, world, profile, dt, seen) {
 }
 
 function reinforce(session, world) {
-  if ((session.alertStrikes || 0) < 1) return;
-  for (const def of world.guards || []) {
-    if (def.activeWhen !== 'alert>=1') continue;
-    if (session.cast.some((actor) => actor.id === def.id)) continue;
+  const due = reinforcementsDue(session, world);
+  for (const def of due) {
     const actor = spawnCastMember(def, 'guard', world);
     session.cast.push(actor);
     attachGuardMinds(session.cast);
+    actor.radio = 1;
+    actor.bark = session.levelId === 6
+      ? 'Pruitt to all units: lock the floor. Nobody leaves this suite with a camera.'
+      : 'Copy, eyes open.';
+    actor.barkLife = 2.6;
+    const partner = session.cast.find((other) => other.mind === 'guard' && other !== actor && other.type !== 'staff');
+    linkRadio(session, actor, partner);
     enterSearch(actor, session.ruby.x, session.ruby.y, profileFor(actor).searchSeconds);
   }
+}
+
+function skipIfStuck(guard) {
+  if ((guard.blocked || 0) < 1.25) return;
+  if (guard.state === 'SEARCH' && guard.searchPoints?.length) {
+    guard.searchIndex = (guard.searchIndex + 1) % guard.searchPoints.length;
+  } else if (guard.route?.length) {
+    guard.routeIndex = ((guard.routeIndex || 0) + 1) % guard.route.length;
+  }
+  guard.nav = null;
+  guard.blocked = 0;
+  guard.stuck = 0;
 }
 
 function footCell(actor, world) {
@@ -529,6 +570,7 @@ export function updateGuardMinds(session, world, dt) {
   attachGuardMinds(session.cast);
   const guards = session.cast.filter((actor) => actor.mind === 'guard');
   for (const guard of guards) {
+    pullToOpen(guard, world);
     guard.prevX = guard.x;
     guard.prevY = guard.y;
     guard.age = (guard.age || 0) + dt;
@@ -545,6 +587,11 @@ export function updateGuardMinds(session, world, dt) {
     guard.iconPop = iconScale(guard, dt);
     footCell(guard, world);
     refreshCone(guard, world, profile);
+    skipIfStuck(guard);
+    if (session.smoke && guard.blocked > 2.5 && !guard.blockedLogged) {
+      guard.blockedLogged = true;
+      console.error(`guard ${guard.id} stuck in ${guard.state} at ${guard.x.toFixed(1)},${guard.y.toFixed(1)}`);
+    }
   }
   if (!session.busted) {
     for (const guard of guards) {
@@ -556,7 +603,7 @@ export function updateGuardMinds(session, world, dt) {
     }
   }
   reinforce(session, world);
-  syncAlert(session, guards);
+  syncAlertLevel(session, guards);
 }
 
 /** Recompute cones after a review pose teleports someone. Does not move them. */

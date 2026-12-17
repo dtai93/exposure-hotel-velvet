@@ -7,6 +7,7 @@ import { loadProgress } from './core/save-progress.js';
 import { getLevel } from './levels/level-index.js';
 import { createDebugRenderer } from './render/renderer.js';
 import { loadLevel } from './world/level-loader.js';
+import { runSmokeDrill } from './core/smoke-drill.js';
 import { createPlaySession, fastForwardReview, updatePlaySession } from './world/play-session.js';
 import { createHotelAudio } from './audio/sound-effects.js';
 
@@ -35,6 +36,7 @@ const review = params.get('review') === '1';
 const debug = params.get('debug') === '1';
 const pose = params.get('pose') || '';
 const view = params.get('view') || '';
+const smoke = params.get('smoke') === '1';
 const seed = Number(params.get('seed') ?? '1') || 1;
 const screen = params.get('screen') || '';
 
@@ -79,6 +81,7 @@ if (review) {
   frameState.simTime += seconds;
   paint(1);
 }
+if (smoke && !review) runSmokeDrill(session, input, world, save, updatePlaySession);
 window.__EXPOSURE__.ready = true;
 
 startGameLoop({

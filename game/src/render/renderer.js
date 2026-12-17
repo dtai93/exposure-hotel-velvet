@@ -1,4 +1,7 @@
 import { CONFIG } from '../config.js';
+import { drawAlertNet } from '../ai/alert-network.js';
+import { drawCameraBodies, drawCameraCones } from '../ai/cctv-camera.js';
+import { drawHearingChrome, drawHearingFloor } from '../ai/hearing-and-noise.js';
 import { drawDoorOverlays } from '../world/doors-and-keycards.js';
 import { drawHidingJuice } from '../world/hiding-spots.js';
 import { drawUniforms } from '../player/disguise.js';
@@ -122,12 +125,17 @@ export function createDebugRenderer(ctx, canvas) {
           actor.lightAngle = lightAngle(world, actor.px / S, (actor.py - TOP) / S);
         }
         people.sort((a, b) => a.py - b.py);
+        drawHearingFloor(ctx, session);
+        drawCameraCones(ctx, session);
         paintCones(ctx, session, time);
         for (const actor of people) paintFlashlightPool(ctx, actor, time);
         drawUniforms(ctx, session.disguise, TOP, time);
         drawDoorOverlays(ctx, session, world, TOP, time);
         for (const actor of people) paintCharacter(ctx, actor, time);
         for (const actor of people) paintOverheadIcon(ctx, actor);
+        drawCameraBodies(ctx, session);
+        drawHearingChrome(ctx, session);
+        drawAlertNet(ctx, session);
         drawHidingJuice(ctx, session, TOP);
         const blend = camera?.blend || 0;
         if (blend > 0.04) {
@@ -494,7 +502,7 @@ function drawHud(ctx, world, frame) {
   ctx.font = '700 16px Segoe UI, sans-serif';
   ctx.fillStyle = '#e4c27a';
   ctx.fillText(`PAR ${minutes}:${seconds}`, CONFIG.logicalWidth - 18, 24);
-  drawAlertPill(ctx, frame.session);
+  drawAlertPill(ctx, frame.session, frame.simTime || 0);
   ctx.textAlign = 'left';
   ctx.font = '600 14px Segoe UI, sans-serif';
   ctx.fillStyle = '#d9d0c4';
@@ -507,6 +515,7 @@ function drawHud(ctx, world, frame) {
     ruby?.inShadow ? 'IN SHADOW' : '',
     ruby?.hidden ? 'HIDDEN' : '',
     ruby?.disguised ? 'DISGUISE' : '',
+    (frame.session?.masked || 0) > 0.55 ? 'MASKED' : '',
     ruby?.hasKeycard ? 'KEYCARD' : '',
     lens ? `${lens}mm` : '',
     frame.session?.prompt || '',
@@ -517,27 +526,26 @@ function drawHud(ctx, world, frame) {
   ctx.fillText(frame.review ? 'REVIEW' : `SEED ${frame.seed}`, CONFIG.logicalWidth - 18, CONFIG.logicalHeight - 24);
 }
 
-function drawAlertPill(ctx, session) {
-  const level = session?.alertLevel || 0;
+function drawAlertPill(ctx, session, time) {
+  const level = Math.min(3, session?.alertLevel || 0);
   const names = ['UNSEEN', 'SUSPICIOUS', 'ALERT', 'LOCKDOWN'];
+  const marks = ['●', '?', '!', '●'];
   const colors = ['#3dd68c', '#ffb020', '#ff3048', '#ff2040'];
-  const text = names[Math.min(3, level)];
+  const text = `${marks[level]} ${names[level]}`;
   ctx.save();
   ctx.font = '700 12px Segoe UI, sans-serif';
-  const width = ctx.measureText(text).width + 28;
-  const x = 124;
+  const width = ctx.measureText(text).width + 18;
+  const x = 108;
   const y = 15;
-  ctx.fillStyle = 'rgba(8, 6, 10, 0.72)';
+  if (level >= 2) ctx.globalAlpha = 0.72 + Math.sin(time * 8) * 0.28;
+  ctx.fillStyle = 'rgba(8, 6, 10, 0.78)';
   ctx.beginPath();
   ctx.roundRect(x, y, width, 18, 9);
   ctx.fill();
-  ctx.fillStyle = colors[Math.min(3, level)];
-  ctx.beginPath();
-  ctx.arc(x + 12, y + 9, 4, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.textAlign = 'left';
+  ctx.fillStyle = colors[level];
+  ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, x + 20, y + 9);
+  ctx.fillText(text, x + width / 2, y + 9);
   ctx.restore();
 }
 

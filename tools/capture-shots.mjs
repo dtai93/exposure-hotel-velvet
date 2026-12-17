@@ -297,7 +297,7 @@ async function main() {
   try {
     if (mode === '--smoke') {
       for (let level = 1; level <= 6; level += 1) {
-        const path = `/?level=${level}`;
+        const path = `/?level=${level}&smoke=1`;
         await session.goto(path);
         await sleep(8000);
         const list = session.pageErrors();

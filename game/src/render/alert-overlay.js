@@ -6,28 +6,44 @@ const LINES = ['Smile for MY camera.', 'Gotcha, shutterbug.'];
 export function drawAlertOverlay(ctx, session, time) {
   if (!session) return;
   if (session.vignette > 0) {
-    const alpha = Math.max(0, Math.min(0.55, session.vignette));
+    const throb = session.vignettePulse > 0 ? 0.55 + Math.sin((time || 0) * 22) * 0.45 : 1;
+    const alpha = Math.max(0, Math.min(0.55, session.vignette * throb));
     const gradient = ctx.createRadialGradient(640, 400, 180, 640, 400, 760);
     gradient.addColorStop(0, 'rgba(120, 0, 16, 0)');
     gradient.addColorStop(1, `rgba(120, 0, 16, ${alpha})`);
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
   }
-  if (session.nearMiss > 0) drawNearMiss(ctx, session.nearMiss);
-  if (session.busted) drawBusted(ctx, session.busted, time);
+  if (session.flash > 0) {
+    ctx.fillStyle = `rgba(255, 252, 246, ${0.35 * (session.flash / 0.25)})`;
+    ctx.fillRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
+  }
+  if (session.nearMiss > 0) drawNearMiss(ctx, session);
+  if (session.checkpointPulse > 0) drawCheckpoint(ctx, session.checkpointPulse);
+  if (session.radioBannerLife > 0) drawRadioBanner(ctx, session);
+  if (session.busted) drawBusted(ctx, session, time);
 }
 
-function drawNearMiss(ctx, life) {
+function drawNearMiss(ctx, session) {
+  const life = session.nearMiss;
   const t = Math.max(0, Math.min(1, life / 1.15));
   const intro = Math.min(1, (1.15 - life) / 0.18);
   ctx.save();
   ctx.globalAlpha = Math.min(1, t * 1.4);
   ctx.translate(CONFIG.logicalWidth / 2, 168);
+  if (session.heartbeat > 0) {
+    const beat = 1 - session.heartbeat / 0.36;
+    ctx.strokeStyle = `rgba(255, 80, 96, ${0.55 * (1 - beat)})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(0, 0, 36 + beat * 28, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   ctx.scale(0.92 + intro * 0.08, 0.92 + intro * 0.08);
   ctx.font = '800 42px Segoe UI, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.letterSpacing = `${(1 - intro) * 16}px`;
+  ctx.letterSpacing = `${(1 - intro) * 18}px`;
   ctx.lineWidth = 8;
   ctx.strokeStyle = 'rgba(8, 4, 8, 0.8)';
   ctx.strokeText('NEAR MISS', 0, 0);
@@ -36,7 +52,44 @@ function drawNearMiss(ctx, life) {
   ctx.restore();
 }
 
-function drawBusted(ctx, busted, time) {
+function drawCheckpoint(ctx, life) {
+  const intro = Math.min(1, (1.35 - life) / 0.2);
+  ctx.save();
+  ctx.globalAlpha = Math.min(1, life * 2);
+  ctx.translate(CONFIG.logicalWidth / 2, 214);
+  ctx.font = '800 16px Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ffd56a';
+  ctx.fillText('CHECKPOINT', 0, 0);
+  ctx.globalAlpha *= intro;
+  ctx.restore();
+}
+
+function drawRadioBanner(ctx, session) {
+  const text = session.radioBanner || '';
+  const alpha = Math.min(1, session.radioBannerLife);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.font = '700 14px Segoe UI, sans-serif';
+  const width = Math.min(760, ctx.measureText(text).width + 28);
+  const x = (CONFIG.logicalWidth - width) / 2;
+  const y = 58;
+  ctx.fillStyle = 'rgba(8, 16, 28, 0.88)';
+  ctx.beginPath();
+  ctx.roundRect(x, y, width, 24, 8);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(120, 220, 255, 0.85)';
+  ctx.stroke();
+  ctx.fillStyle = '#d8f6ff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, CONFIG.logicalWidth / 2, y + 12);
+  ctx.restore();
+}
+
+function drawBusted(ctx, session, time) {
+  const busted = session.busted;
   ctx.save();
   ctx.fillStyle = 'rgba(18, 4, 8, 0.45)';
   ctx.fillRect(0, CONFIG.hudTop, CONFIG.logicalWidth, CONFIG.rows * CONFIG.tileSize);
@@ -63,7 +116,8 @@ function drawBusted(ctx, busted, time) {
   ctx.font = '700 16px Segoe UI, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f6f1e8';
-  ctx.fillText('R   or click   to retry', CONFIG.logicalWidth / 2, 520);
+  const hint = session.checkpoint ? 'click   checkpoint     Shift+R   full restart' : 'R   or click   to retry';
+  ctx.fillText(hint, CONFIG.logicalWidth / 2, 520);
   ctx.restore();
 }
 
