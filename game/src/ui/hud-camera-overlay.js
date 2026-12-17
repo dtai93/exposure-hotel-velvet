@@ -97,7 +97,10 @@ function hintList(session, input) {
     const action = prompt.replace(/^E\s+/i, '').toUpperCase();
     hints.unshift({ cap: 'E', text: action, codes: ['KeyE'] });
   }
-  if ((session?.gadgets?.loops || 0) > 0 && session?.cameras?.length) {
+  const nearCam = ruby && (session?.cameras || []).some((cam) => {
+    return Math.hypot((cam.col + 0.5) - ruby.x, (cam.row + 0.5) - ruby.y) < 4.2;
+  });
+  if (nearCam && (session?.gadgets?.loops || 0) > 0) {
     hints.push({ cap: 'CLICK', text: 'CCTV', codes: ['LMB'] });
   }
   return hints;

@@ -286,7 +286,8 @@ function toScreen(cam, wx, wy) {
 }
 
 function boxesOverlap(a, b) {
-  return a.x < b.x + b.w + 6 && a.x + a.w + 6 > b.x && a.y < b.y + b.h + 6 && a.y + a.h + 6 > b.y;
+  const pad = 10;
+  return a.x < b.x + b.w + pad && a.x + a.w + pad > b.x && a.y < b.y + b.h + pad && a.y + a.h + pad > b.y;
 }
 
 function bubbleRank(actor, session) {
@@ -309,7 +310,7 @@ function chipRects(session) {
     });
   };
   const ruby = session.ruby;
-  if (ruby?.px != null && (session.hearing?.masked || 0) > 0.04) add(ruby.px, ruby.py - 36, 96, 22);
+  if (ruby?.px != null && (session.hearing?.masked || 0) > 0.04) add(ruby.px, ruby.py - 46, 128, 36);
   if (ruby?.px != null && (ruby.shadowChip || 0) > 0.2) add(ruby.px, ruby.py - 30, 96, 22);
   for (const spot of session.hiding?.spots || []) {
     if (!spot.occupied || (session.hiding.chip || 0) < 0.2) continue;
@@ -324,28 +325,31 @@ function chipRects(session) {
 }
 
 function clampBubble(box) {
-  const minX = 8;
-  const maxX = CONFIG.logicalWidth - 8 - box.w;
-  const minY = CONFIG.hudTop + 6;
-  const maxY = CONFIG.logicalHeight - CONFIG.hudBottom - 8 - box.h;
+  const minX = 16;
+  const maxX = CONFIG.logicalWidth - 28 - box.w;
+  const minY = CONFIG.hudTop + 8;
+  const maxY = CONFIG.logicalHeight - CONFIG.hudBottom - 12 - box.h;
+  if (maxX < minX || maxY < minY) return false;
   box.x = Math.max(minX, Math.min(maxX, box.x));
   box.y = Math.max(minY, Math.min(maxY, box.y));
-  return box.w < maxX + 8 && box.h < maxY;
+  return true;
 }
 
 function placeBubble(head, w, h, blockers) {
   const anchors = [
-    [-w / 2, -h - 20],
-    [-w / 2, 22],
-    [-w - 16, -h / 2],
-    [16, -h / 2],
-    [-w / 2 - 36, -h - 20],
-    [-w / 2 + 36, -h - 20],
-    [-w - 16, -h - 6],
-    [16, -h - 6],
-    [-w / 2, -h - 20 - h],
-    [-w / 2, 22 + h],
+    [-w / 2, -h - 22],
+    [-w - 20, -h / 2],
+    [20, -h / 2],
+    [-w / 2, 26],
+    [-w - 20, -h - 10],
+    [20, -h - 10],
+    [-w / 2 - 50, -h - 22],
+    [-w / 2 + 50, -h - 22],
+    [-w - 20, 8],
+    [20, 8],
   ];
+  if (head.x > CONFIG.logicalWidth * 0.62) anchors.sort((a, b) => a[0] - b[0]);
+  else if (head.x < CONFIG.logicalWidth * 0.38) anchors.sort((a, b) => b[0] - a[0]);
   for (const [dx, dy] of anchors) {
     const box = { x: head.x + dx, y: head.y + dy, w, h };
     if (!clampBubble(box)) continue;
@@ -395,7 +399,8 @@ export function drawSpeechBubbles(ctx, session) {
   let shown = 0;
   for (const actor of talkers) {
     if (shown >= 3) break;
-    const lines = wrapTwo(ctx, actor.bark, 236);
+    if (actor.barkLife < 0.8 && session.reviewHold?.id !== actor.id) continue;
+    const lines = wrapTwo(ctx, actor.bark, 220);
     const widest = Math.max(...lines.map((line) => ctx.measureText(line).width));
     const w = Math.min(260, Math.max(72, widest + 20));
     const h = lines.length > 1 ? 40 : 26;
@@ -424,12 +429,17 @@ export function drawSpeechBubbles(ctx, session) {
     ctx.beginPath();
     ctx.roundRect(box.x, box.y, w, h, 8);
     ctx.stroke();
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(box.x + 6, box.y + 3, w - 12, h - 6, 6);
+    ctx.clip();
     ctx.fillStyle = '#24160f';
     ctx.textAlign = 'center';
     lines.forEach((line, index) => {
       const cy = box.y + (lines.length === 1 ? h / 2 : 13 + index * 15);
       ctx.fillText(line, box.x + w / 2, cy);
     });
+    ctx.restore();
   }
   ctx.restore();
 }

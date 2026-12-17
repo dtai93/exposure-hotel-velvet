@@ -49,6 +49,27 @@ function waypointEta(guard) {
   return out;
 }
 
+function toScreen(session, wx, wy) {
+  const cam = session?.camera;
+  const zoom = cam?.zoom || 1;
+  const playX = CONFIG.logicalWidth / 2;
+  const playY = TOP + (CONFIG.rows * TILE) / 2;
+  return {
+    x: playX + (wx - (cam?.x ?? playX)) * zoom,
+    y: playY + (wy - (cam?.y ?? playY)) * zoom,
+  };
+}
+
+/** Tags under the glass bars, the subtitle, or the polaroids are skipped. */
+function hudCovers(session, wx, wy) {
+  const p = toScreen(session, wx, wy);
+  if (p.x < 18 || p.x > CONFIG.logicalWidth - 18) return true;
+  if (p.y < TOP + 10 || p.y > CONFIG.logicalHeight - CONFIG.hudBottom - 14) return true;
+  if (p.x > CONFIG.logicalWidth - 188 && p.y < TOP + 128) return true;
+  if (p.x < 590 && p.y > CONFIG.logicalHeight - CONFIG.hudBottom - 96) return true;
+  return false;
+}
+
 function screenTag(ctx, x, y, text, fill, zoom) {
   ctx.save();
   ctx.translate(x, y);
@@ -69,7 +90,7 @@ function screenTag(ctx, x, y, text, fill, zoom) {
   ctx.restore();
 }
 
-function drawGuardRoute(ctx, guard, color, zoom) {
+function drawGuardRoute(ctx, session, guard, color, zoom) {
   const route = guard.route || [];
   if (route.length < 2) return;
   ctx.save();
@@ -90,10 +111,18 @@ function drawGuardRoute(ctx, guard, color, zoom) {
   ctx.setLineDash([]);
   ctx.restore();
 
-  const timed = new Map(waypointEta(guard).map((item) => [item.index, item.eta]));
+  const timed = waypointEta(guard);
+  let nextIndex = -1;
+  let nextEta = Infinity;
+  for (const item of timed) {
+    if (item.eta == null || item.eta >= nextEta) continue;
+    nextEta = item.eta;
+    nextIndex = item.index;
+  }
   route.forEach((point, index) => {
     const x = point.col * TILE + TILE / 2;
     const y = TOP + point.row * TILE + TILE / 2;
+    if (hudCovers(session, x, y)) return;
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(1 / zoom, 1 / zoom);
@@ -107,12 +136,13 @@ function drawGuardRoute(ctx, guard, color, zoom) {
     ctx.textBaseline = 'middle';
     ctx.fillText(String(index + 1), 0, 0.5);
     ctx.restore();
-    const eta = timed.get(index);
-    if (eta != null) screenTag(ctx, x, y - 10, `${eta.toFixed(1)}s`, '#f6f1e8', zoom);
+    if (index === nextIndex && !hudCovers(session, x, y - 16)) {
+      screenTag(ctx, x, y - 12, `${nextEta.toFixed(1)}s`, '#f6f1e8', zoom);
+    }
   });
-  if (guard.px != null) {
+  if (guard.px != null && !hudCovers(session, guard.px, guard.py - 30)) {
     const name = String(guard.name || 'GUARD').toUpperCase();
-    screenTag(ctx, guard.px, guard.py - 28, name, color, zoom);
+    screenTag(ctx, guard.px, guard.py - 30, name, color, zoom);
   }
 }
 
@@ -132,9 +162,10 @@ function scheduleLabel(moment) {
   return label.split(' ')[0].toUpperCase().slice(0, 10);
 }
 
-function drawSchedule(ctx, moment, zoom) {
+function drawSchedule(ctx, session, moment, zoom) {
   const x = moment.col * TILE + TILE / 2;
   const y = TOP + moment.row * TILE + TILE / 2;
+  if (hudCovers(session, x, y)) return;
   const name = scheduleLabel(moment);
   let text = name;
   if (!moment.static) {
@@ -156,7 +187,9 @@ function drawSchedule(ctx, moment, zoom) {
   ctx.arc(0, 0, 16, -Math.PI / 2, -Math.PI / 2 + Math.max(0.05, done) * Math.PI * 2);
   ctx.stroke();
   ctx.restore();
-  screenTag(ctx, x, y + 22, text, moment.active ? '#ffd0d4' : '#f6e7c4', zoom);
+  if (!hudCovers(session, x, y + 24)) {
+    screenTag(ctx, x, y + 22, text, moment.active ? '#ffd0d4' : '#f6e7c4', zoom);
+  }
 }
 
 /** Routes, numbered waits and the target clock. Only once the map is mostly open. */
@@ -169,11 +202,11 @@ export function drawTacticalOverlay(ctx, session) {
   ctx.globalAlpha = fade;
   const guards = (session.cast || []).filter((actor) => actor.mind === 'guard' && actor.route?.length);
   guards.forEach((guard, index) => {
-    drawGuardRoute(ctx, guard, ROUTE_COLOR[index % ROUTE_COLOR.length], zoom);
+    drawGuardRoute(ctx, session, guard, ROUTE_COLOR[index % ROUTE_COLOR.length], zoom);
   });
   for (const moment of session.story?.moments || []) {
     if (moment.evidence === 'AUDIO' || moment.col == null) continue;
-    drawSchedule(ctx, moment, zoom);
+    drawSchedule(ctx, session, moment, zoom);
   }
   ctx.restore();
 }
