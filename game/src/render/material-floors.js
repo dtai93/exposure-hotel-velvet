@@ -22,7 +22,9 @@ function explicitFloor(cell) {
   if (!cell) return null;
   if (cell.kind === 'wall' || cell.kind === 'glass' || cell.kind === 'column') return null;
   if (cell.kind === 'water') return '~';
-  if (cell.kind === 'floor' || cell.kind === 'shadow') return cell.floor;
+  // Deep shadow and unknown cells take the floor around them. Darkness is a later lighting pass.
+  if (cell.kind === 'shadow' || cell.kind === 'unknown') return null;
+  if (cell.kind === 'floor') return cell.floor;
   return null;
 }
 
@@ -85,85 +87,232 @@ function cellsWith(world, key) {
 }
 
 const MARBLE = {
-  2: { base: '#f4ecdf', wash: 'rgba(214, 186, 150, 0.28)', vein: 'rgba(110, 104, 98, 0.62)', gold: 'rgba(168, 128, 62, 0.7)' },
-  4: { base: '#e7e6e1', wash: 'rgba(150, 156, 160, 0.22)', vein: 'rgba(96, 102, 108, 0.55)', gold: 'rgba(120, 118, 110, 0.28)' },
-  6: { base: '#f7f1e6', wash: 'rgba(206, 184, 150, 0.26)', vein: 'rgba(118, 108, 98, 0.58)', gold: 'rgba(176, 138, 68, 0.62)' },
+  2: {
+    base: '#f1ece3',
+    warm: 'rgba(206, 176, 142, 0.2)',
+    cool: 'rgba(168, 182, 192, 0.12)',
+    vein: 'rgba(118, 112, 104, 0.28)',
+    halo: 'rgba(140, 134, 126, 0.22)',
+    gold: 'rgba(168, 130, 66, 0.72)',
+  },
+  6: {
+    base: '#f6f1e7',
+    warm: 'rgba(214, 186, 150, 0.18)',
+    cool: 'rgba(176, 188, 198, 0.11)',
+    vein: 'rgba(116, 108, 98, 0.26)',
+    halo: 'rgba(142, 134, 122, 0.2)',
+    gold: 'rgba(176, 140, 72, 0.7)',
+  },
 };
 
-function paintVeins(ctx, seed, color, count, width, bend) {
-  ctx.save();
+function veinJoints(x, y, angle, length, seed, salt) {
+  const joints = [{ x, y, ang: angle }];
+  let px = x;
+  let py = y;
+  const steps = 8;
+  const step = length / steps;
+  const waves = 0.9 + hash01(salt, seed, 1) * 0.7;
+  const amp = 0.22 + hash01(salt, seed, 2) * 0.2;
+  for (let s = 0; s < steps; s += 1) {
+    const jitter = (hash01(salt + s * 3, seed, 5) - 0.5) * 0.1;
+    const ang = angle + Math.sin((s / steps) * Math.PI * waves) * amp + jitter;
+    const nx = px + Math.cos(ang) * step;
+    const ny = py + Math.sin(ang) * step;
+    joints.push({
+      x: nx,
+      y: ny,
+      cx: (px + nx) / 2 + (hash01(s, salt, seed + 2) - 0.5) * 3,
+      cy: (py + ny) / 2 + (hash01(salt, s, seed + 4) - 0.5) * 3,
+      ang,
+    });
+    px = nx;
+    py = ny;
+  }
+  return joints;
+}
+
+function strokeJoints(ctx, joints, color, width) {
   ctx.strokeStyle = color;
-  ctx.lineWidth = width;
-  const base = 0.55 + hash01(seed, 3, 11) * 0.4;
-  for (let i = 0; i < count; i += 1) {
-    const ang = base + (hash01(i, seed, 21) - 0.5) * bend;
-    let x = hash01(i, seed, 22) * MAP_W;
-    let y = hash01(i, seed, 23) * MAP_H;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (let i = 1; i < joints.length; i += 1) {
+    const t = i / joints.length;
+    ctx.lineWidth = width * (0.5 + Math.sin(t * Math.PI) * 0.75);
     ctx.beginPath();
-    ctx.moveTo(x, y);
-    const steps = 3;
-    const stepLen = 90 + hash01(i, seed, 25) * 70;
-    for (let s = 0; s < steps; s += 1) {
-      const a = ang + (hash01(i + s * 17, seed, 26) - 0.5) * 0.28;
-      const cx = x + Math.cos(a) * stepLen * 0.55;
-      const cy = y + Math.sin(a) * stepLen * 0.45;
-      x += Math.cos(a) * stepLen;
-      y += Math.sin(a) * stepLen;
-      ctx.quadraticCurveTo(cx, cy, x, y);
-    }
+    ctx.moveTo(joints[i - 1].x, joints[i - 1].y);
+    ctx.quadraticCurveTo(joints[i].cx, joints[i].cy, joints[i].x, joints[i].y);
     ctx.stroke();
   }
+}
+
+function paintOneVein(ctx, x, y, angle, length, width, color, halo, gold, seed, salt, depth) {
+  const joints = veinJoints(x, y, angle, length, seed, salt);
+  strokeJoints(ctx, joints, halo, width + 8);
+  strokeJoints(ctx, joints, color, width);
+  if (gold) strokeJoints(ctx, joints, gold, 0.9);
+  if (depth >= 1 || hash01(salt, seed, 11) < 0.84) return;
+  const joint = joints[4] ?? joints[joints.length - 2];
+  const sign = hash01(salt, seed, 6) > 0.5 ? 1 : -1;
+  paintOneVein(
+    ctx, joint.x, joint.y, joint.ang + sign * 0.14, length * 0.55,
+    width * 0.62, color, halo, null, seed, salt + 90, depth + 1,
+  );
+}
+
+/** Each 2×2-tile slab picks a vein direction. Strokes are soft, wavy, and blurred. */
+function paintMarbleVeins(ctx, seed, look) {
+  const layer = document.createElement('canvas');
+  layer.width = MAP_W;
+  layer.height = MAP_H;
+  const pen = layer.getContext('2d');
+  const slab = 64;
+  for (let sy = 0; sy < MAP_H; sy += slab) {
+    for (let sx = 0; sx < MAP_W; sx += slab) {
+      if (hash01(sx, sy, seed + 20) < 0.52) continue;
+      const region = hash01((sx / 192) | 0, (sy / 192) | 0, seed) * Math.PI;
+      const dir = region + (hash01(sx, sy, seed + 3) - 0.5) * 0.55;
+      const count = 1;
+      for (let i = 0; i < count; i += 1) {
+        const x = sx + hash01(i, sx, seed + 2) * slab;
+        const y = sy + hash01(sy, i, seed + 3) * slab;
+        const ang = dir + (hash01(i + sx, sy, seed + 4) - 0.5) * 0.2;
+        const len = 78 + hash01(i, sx + sy, seed + 8) * 40;
+        const width = 2.1 + hash01(i, sy, seed + 7) * 1.6;
+        const gold = hash01(i, sx + 3, seed + 6) > 0.78 ? look.gold : null;
+        paintOneVein(
+          pen, x, y, ang, len, width, look.vein, look.halo, gold,
+          seed + i * 17, (sx + sy + i * 13) | 0, 0,
+        );
+      }
+    }
+  }
+  ctx.save();
+  ctx.filter = 'blur(1.7px)';
+  ctx.drawImage(layer, 0, 0);
   ctx.restore();
 }
 
+function paintAggregate(ctx, cells, seed, cool) {
+  for (const cell of cells) {
+    for (let k = 0; k < 8; k += 1) {
+      const x = cell.col * TILE + hash01(cell.col * 5 + k, cell.row, seed + 8) * TILE;
+      const y = cell.row * TILE + hash01(cell.col, cell.row * 5 + k, seed + 9) * TILE;
+      const roll = hash01(k, cell.col * 3 + cell.row, seed + 12);
+      const size = roll > 0.86 ? 2 : 1;
+      if (roll > 0.62) ctx.fillStyle = cool ? 'rgba(214, 222, 228, 0.42)' : 'rgba(236, 230, 220, 0.35)';
+      else if (roll > 0.28) ctx.fillStyle = 'rgba(16, 18, 22, 0.38)';
+      else ctx.fillStyle = cool ? 'rgba(96, 108, 118, 0.28)' : 'rgba(120, 108, 96, 0.25)';
+      ctx.fillRect(x | 0, y | 0, size, size);
+    }
+  }
+}
+
+function paintTyreMarks(ctx, seed) {
+  const rows = [1, 4, 5, 8, 9, 14, 15, 18, 19];
+  for (const row of rows) {
+    for (const offset of [9, 22]) {
+      const y = row * TILE + offset;
+      let x = (hash01(row, offset, seed) * 36) | 0;
+      while (x < MAP_W) {
+        const len = 36 + ((hash01(x, row, seed + offset) * 90) | 0);
+        const gap = 14 + ((hash01(x, offset, seed + row) * 28) | 0);
+        if (hash01(x, y, seed + 4) > 0.22) {
+          ctx.strokeStyle = 'rgba(14, 16, 20, 0.16)';
+          ctx.lineWidth = 7;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + len, y);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(18, 20, 24, 0.4)';
+          ctx.lineWidth = 2.25;
+          ctx.beginPath();
+          const wobble = (hash01(x, row, seed + 9) - 0.5) * 1.6;
+          ctx.moveTo(x, y + wobble);
+          ctx.lineTo(x + len, y - wobble);
+          ctx.stroke();
+        }
+        x += len + gap;
+      }
+    }
+  }
+}
+
+function paintOilStains(ctx, world, cells, seed) {
+  const spots = [];
+  for (const prop of world.props ?? []) {
+    if (prop.char !== 'A' || world.id !== 1) continue;
+    if (prop.note?.role !== 'limo' && hash01(prop.col, prop.row, seed + 15) < 0.4) continue;
+    let south = 0;
+    let north = 0;
+    for (let i = 0; i < prop.w; i += 1) {
+      const below = world.tiles[prop.row + prop.h]?.[prop.col + i];
+      const above = world.tiles[prop.row - 1]?.[prop.col + i];
+      if (below && below.kind !== 'wall') south += 1;
+      if (above && above.kind !== 'wall') north += 1;
+    }
+    const row = south >= north ? prop.row + prop.h + 0.2 : prop.row - 0.25;
+    spots.push({
+      x: (prop.col + prop.w * 0.5) * TILE,
+      y: row * TILE,
+      r: 16 + hash01(prop.col, prop.row, seed) * 14,
+    });
+  }
+  const extra = world.id === 1 ? 3 : 2;
+  for (let i = 0; i < extra; i += 1) {
+    const cell = cells[(hash01(i, seed, 70) * cells.length) | 0];
+    spots.push({
+      x: (cell.col + 0.5) * TILE,
+      y: (cell.row + 0.5) * TILE,
+      r: 8 + hash01(i, seed, 71) * 9,
+    });
+  }
+  for (const spot of spots) {
+    const g = ctx.createRadialGradient(spot.x, spot.y, 0, spot.x, spot.y, spot.r);
+    g.addColorStop(0, 'rgba(10, 12, 14, 0.55)');
+    g.addColorStop(0.4, 'rgba(36, 34, 28, 0.28)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(spot.x, spot.y, spot.r, spot.r * 0.62, hash01(spot.x | 0, spot.y | 0, seed) * 0.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 function paintConcrete(ctx, world, cells, seed) {
-  ctx.fillStyle = world.id === 3 ? '#b7aea4' : '#a7adb4';
+  const cool = world.id !== 3;
+  ctx.fillStyle = cool ? '#656e76' : '#8a827a';
   ctx.fillRect(0, 0, MAP_W, MAP_H);
-  for (let i = 0; i < 7; i += 1) {
+  for (let i = 0; i < 16; i += 1) {
     const cell = cells[(hash01(i, seed, 1) * cells.length) | 0];
     const x = (cell.col + 0.5) * TILE;
     const y = (cell.row + 0.5) * TILE;
-    const r = 36 + hash01(i, seed, 2) * 50;
+    const r = 34 + hash01(i, seed, 2) * 70;
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, i % 2 ? 'rgba(255,252,248,0.14)' : 'rgba(60, 56, 50, 0.12)');
+    const light = hash01(i, seed, 3) > 0.5;
+    g.addColorStop(0, light
+      ? (cool ? 'rgba(186, 198, 208, 0.16)' : 'rgba(236, 228, 216, 0.14)')
+      : (cool ? 'rgba(28, 32, 36, 0.2)' : 'rgba(48, 40, 32, 0.16)'));
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
   }
-  for (let i = 0; i < 5; i += 1) {
-    const cell = cells[(hash01(i, seed, 5) * cells.length) | 0];
-    const x = (cell.col + 0.5) * TILE;
-    const y = (cell.row + 0.5) * TILE;
-    const r = 7 + hash01(i, seed, 6) * 8;
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, 'rgba(22, 24, 28, 0.55)');
-    g.addColorStop(0.6, 'rgba(70, 64, 48, 0.18)');
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  for (const cell of cells) {
-    for (let k = 0; k < 3; k += 1) {
-      const x = cell.col * TILE + hash01(cell.col * 5 + k, cell.row, seed + 8) * TILE;
-      const y = cell.row * TILE + hash01(cell.col, cell.row * 5 + k, seed + 9) * TILE;
-      ctx.fillStyle = hash01(k, cell.col + cell.row * 3, seed) > 0.55 ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.12)';
-      ctx.fillRect(x | 0, y | 0, 1, 1);
-    }
-  }
+  paintAggregate(ctx, cells, seed, cool);
+  if (world.id === 1) paintTyreMarks(ctx, seed);
+  paintOilStains(ctx, world, cells, seed);
+  const joint = cool ? 'rgba(28, 32, 36, 0.55)' : 'rgba(48, 42, 36, 0.4)';
+  const jointHi = cool ? 'rgba(210, 218, 224, 0.16)' : 'rgba(255,255,255,0.12)';
   for (let x = TILE * 8; x < MAP_W; x += TILE * 8) {
-    ctx.fillStyle = 'rgba(48, 46, 44, 0.55)';
+    ctx.fillStyle = joint;
     ctx.fillRect(x, 0, 2, MAP_H);
-    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillStyle = jointHi;
     ctx.fillRect(x + 2, 0, 1, MAP_H);
   }
   for (let y = TILE * 6; y < MAP_H; y += TILE * 8) {
-    ctx.fillStyle = 'rgba(48, 46, 44, 0.5)';
+    ctx.fillStyle = joint;
     ctx.fillRect(0, y, MAP_W, 2);
-    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.fillStyle = jointHi;
     ctx.fillRect(0, y + 2, MAP_W, 1);
   }
 }
@@ -172,205 +321,324 @@ function paintMarble(ctx, world, _cells, seed) {
   const look = MARBLE[world.id] ?? MARBLE[2];
   ctx.fillStyle = look.base;
   ctx.fillRect(0, 0, MAP_W, MAP_H);
-  for (let i = 0; i < 14; i += 1) {
+  for (let i = 0; i < 11; i += 1) {
     const x = hash01(i, seed, 1) * MAP_W;
     const y = hash01(i, seed, 2) * MAP_H;
-    const r = 40 + hash01(i, seed, 3) * 110;
+    const r = 70 + hash01(i, seed, 3) * 130;
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, i % 3 === 0 ? look.wash : 'rgba(255,255,255,0.22)');
+    g.addColorStop(0, i % 3 === 0 ? look.warm : i % 3 === 1 ? look.cool : 'rgba(255,252,246,0.14)');
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
   }
-  for (let y = 0; y < MAP_H; y += 64) {
-    for (let x = 0; x < MAP_W; x += 64) {
-      const h = hash01(x, y, seed + 4);
-      ctx.fillStyle = h > 0.55 ? 'rgba(255,255,255,0.07)' : 'rgba(90, 70, 50, 0.05)';
-      ctx.fillRect(x, y, 64, 64);
-    }
-  }
-  paintVeins(ctx, seed, 'rgba(140, 134, 126, 0.2)', 4, 2.2, 0.3);
-  paintVeins(ctx, seed + 3, look.vein, 5, 1.35, 0.3);
-  paintVeins(ctx, seed + 9, look.gold, 2, 0.75, 0.22);
-  const sheen = ctx.createLinearGradient(0, 0, MAP_W * 0.8, MAP_H);
+  paintMarbleVeins(ctx, seed, look);
+  const sheen = ctx.createLinearGradient(0, 0, MAP_W * 0.85, MAP_H);
   sheen.addColorStop(0, 'rgba(255,255,255,0)');
-  sheen.addColorStop(0.46, 'rgba(255,255,255,0.04)');
-  sheen.addColorStop(0.5, 'rgba(255,255,255,0.11)');
-  sheen.addColorStop(0.54, 'rgba(255,255,255,0.04)');
+  sheen.addColorStop(0.42, 'rgba(255,255,255,0.03)');
+  sheen.addColorStop(0.5, 'rgba(255,255,255,0.1)');
+  sheen.addColorStop(0.58, 'rgba(255,255,255,0.03)');
   sheen.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = sheen;
   ctx.fillRect(0, 0, MAP_W, MAP_H);
-  for (let x = 0; x <= MAP_W; x += 64) {
-    ctx.fillStyle = 'rgba(90, 78, 64, 0.28)';
+  const slab = 64;
+  for (let x = 0; x <= MAP_W; x += slab) {
+    ctx.fillStyle = 'rgba(92, 82, 70, 0.16)';
     ctx.fillRect(x, 0, 1, MAP_H);
-    ctx.fillStyle = 'rgba(255, 250, 240, 0.32)';
+    ctx.fillStyle = 'rgba(255, 250, 242, 0.2)';
     ctx.fillRect(x + 1, 0, 1, MAP_H);
   }
-  for (let y = 0; y <= MAP_H; y += 64) {
-    ctx.fillStyle = 'rgba(90, 78, 64, 0.26)';
+  for (let y = 0; y <= MAP_H; y += slab) {
+    ctx.fillStyle = 'rgba(92, 82, 70, 0.14)';
     ctx.fillRect(0, y, MAP_W, 1);
-    ctx.fillStyle = 'rgba(255, 250, 240, 0.28)';
+    ctx.fillStyle = 'rgba(255, 250, 242, 0.16)';
     ctx.fillRect(0, y + 1, MAP_W, 1);
   }
 }
 
+/** Rooftop deck: warm limestone pavers, not veined marble. */
+function paintTravertine(ctx, seed) {
+  ctx.fillStyle = '#b7a690';
+  ctx.fillRect(0, 0, MAP_W, MAP_H);
+  const pw = 104;
+  const ph = 52;
+  for (let row = 0, y = 0; y < MAP_H; row += 1, y += ph) {
+    const shift = (row % 2) * (pw / 2);
+    for (let x = -pw; x < MAP_W + pw; x += pw) {
+      const sx = x + shift;
+      const tone = hash01((sx / pw) | 0, row, seed + 4);
+      const r = 206 + tone * 32;
+      const g = 184 + tone * 28;
+      const b = 156 + tone * 22;
+      ctx.fillStyle = `rgb(${r | 0},${g | 0},${b | 0})`;
+      ctx.fillRect(sx + 1, y + 1, pw - 2, ph - 2);
+      const blot = ctx.createRadialGradient(sx + pw * 0.42, y + ph * 0.4, 2, sx + pw * 0.5, y + ph * 0.5, 26);
+      blot.addColorStop(0, tone > 0.5 ? 'rgba(255, 246, 230, 0.16)' : 'rgba(140, 112, 82, 0.12)');
+      blot.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = blot;
+      ctx.fillRect(sx + 1, y + 1, pw - 2, ph - 2);
+      for (let p = 0; p < 7; p += 1) {
+        const px = sx + 6 + hash01(p, (sx | 0) + row, seed) * (pw - 14);
+        const py = y + 5 + hash01((sx | 0), p + row, seed + 2) * (ph - 12);
+        const pr = 1.2 + hash01(p, row + (sx | 0), seed + 3) * 2.4;
+        ctx.fillStyle = hash01(p, row, seed + 8) > 0.4 ? 'rgba(112, 88, 62, 0.28)' : 'rgba(255, 250, 240, 0.2)';
+        ctx.beginPath();
+        ctx.ellipse(px, py, pr, pr * 0.65, hash01(p, sx | 0, seed) * 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+}
+
+function paintStoneFloor(ctx, world, cells, seed) {
+  if (world.id === 4) paintTravertine(ctx, seed);
+  else paintMarble(ctx, world, cells, seed);
+}
+
 const CARPET = {
-  2: { base: [16, 118, 86], deep: [7, 72, 54], gold: '#f0d078', gold2: '#fff0c4' },
-  3: { base: [132, 48, 68], deep: [86, 24, 42], gold: '#f3d7a6', gold2: '#fff4d8' },
-  4: { base: [58, 42, 102], deep: [32, 20, 64], gold: '#e8c56e', gold2: '#f8e2b0' },
-  5: { base: [142, 36, 60], deep: [92, 16, 38], gold: '#f6d7a2', gold2: '#fff3d4' },
-  6: { base: [36, 58, 112], deep: [18, 32, 70], gold: '#e6c47a', gold2: '#f8e4b4' },
+  2: { base: [16, 72, 56], deep: [8, 46, 36], gold: '#d4b06a' },
+  3: { base: [92, 34, 46], deep: [60, 18, 30], gold: '#e2c48a' },
+  4: { base: [44, 34, 62], deep: [28, 20, 44], gold: '#d4b56e' },
+  5: { base: [98, 30, 44], deep: [64, 16, 28], gold: '#e4c490' },
+  6: { base: [26, 38, 74], deep: [14, 22, 48], gold: '#d4bc7a' },
 };
 
+function clampByte(value) {
+  if (value < 0) return 0;
+  if (value > 255) return 255;
+  return value;
+}
+
+/** 20px art-deco repeat, stamped into a larger tile so the fibre noise does not grid. */
 function carpetTile(levelId) {
   const look = CARPET[levelId] ?? CARPET[5];
+  const motif = document.createElement('canvas');
+  motif.width = 20;
+  motif.height = 20;
+  const pen = motif.getContext('2d');
+  pen.fillStyle = `rgb(${look.base[0]},${look.base[1]},${look.base[2]})`;
+  pen.fillRect(0, 0, 20, 20);
+  pen.globalAlpha = 0.3;
+  pen.fillStyle = `rgb(${look.deep[0]},${look.deep[1]},${look.deep[2]})`;
+  pen.beginPath();
+  pen.moveTo(10, 4.5);
+  pen.lineTo(15.5, 10);
+  pen.lineTo(10, 15.5);
+  pen.lineTo(4.5, 10);
+  pen.closePath();
+  pen.fill();
+  pen.globalAlpha = 0.42;
+  pen.strokeStyle = look.gold;
+  pen.lineWidth = 1;
+  const fans = [[0, 0, 0], [20, 0, Math.PI / 2], [20, 20, Math.PI], [0, 20, -Math.PI / 2]];
+  for (const [cx, cy, angle] of fans) {
+    pen.beginPath();
+    pen.arc(cx, cy, 7, angle, angle + Math.PI / 2);
+    pen.stroke();
+    pen.beginPath();
+    pen.arc(cx, cy, 3.5, angle, angle + Math.PI / 2);
+    pen.stroke();
+  }
+  pen.beginPath();
+  pen.moveTo(10, 4.5);
+  pen.lineTo(15.5, 10);
+  pen.lineTo(10, 15.5);
+  pen.lineTo(4.5, 10);
+  pen.closePath();
+  pen.stroke();
+  pen.beginPath();
+  pen.moveTo(10, 7.5);
+  pen.lineTo(12.5, 10);
+  pen.lineTo(10, 12.5);
+  pen.lineTo(7.5, 10);
+  pen.closePath();
+  pen.stroke();
   const canvas = document.createElement('canvas');
-  canvas.width = 64;
-  canvas.height = 64;
+  canvas.width = 160;
+  canvas.height = 160;
   const g = canvas.getContext('2d');
-  g.fillStyle = `rgb(${look.base[0]},${look.base[1]},${look.base[2]})`;
-  g.fillRect(0, 0, 64, 64);
-  const img = g.getImageData(0, 0, 64, 64);
-  for (let y = 0; y < 64; y += 1) {
-    for (let x = 0; x < 64; x += 1) {
-      const i = (y * 64 + x) * 4;
-      const n = (hash01(x, y, levelId + 40) - 0.5) * 22;
-      img.data[i] = Math.max(0, Math.min(255, img.data[i] + n));
-      img.data[i + 1] = Math.max(0, Math.min(255, img.data[i + 1] + n * 0.85));
-      img.data[i + 2] = Math.max(0, Math.min(255, img.data[i + 2] + n * 0.7));
+  for (let y = 0; y < 160; y += 20) {
+    for (let x = 0; x < 160; x += 20) g.drawImage(motif, x, y);
+  }
+  const img = g.getImageData(0, 0, 160, 160);
+  const data = img.data;
+  for (let y = 0; y < 160; y += 1) {
+    for (let x = 0; x < 160; x += 1) {
+      const i = (y * 160 + x) * 4;
+      const n = (hash01(x, y, levelId + 41) - 0.5) * 14;
+      const fibre = hash01(x * 5 + 1, y * 3, levelId + 88) > 0.78 ? 11 : 0;
+      data[i] = clampByte(data[i] + n + fibre);
+      data[i + 1] = clampByte(data[i + 1] + n * 0.9 + fibre * 0.75);
+      data[i + 2] = clampByte(data[i + 2] + n * 0.72);
     }
   }
   g.putImageData(img, 0, 0);
-  g.strokeStyle = look.gold;
-  g.lineWidth = 2;
-  g.strokeRect(3, 3, 58, 58);
-  g.lineWidth = 1;
-  g.strokeStyle = look.gold2;
-  g.globalAlpha = 0.7;
-  g.strokeRect(7.5, 7.5, 49, 49);
-  g.globalAlpha = 1;
-  const fans = [[8, 8, 0], [56, 8, Math.PI / 2], [56, 56, Math.PI], [8, 56, -Math.PI / 2]];
-  g.strokeStyle = look.gold;
-  g.lineWidth = 1.5;
-  for (const [cx, cy, a] of fans) {
-    g.beginPath();
-    g.arc(cx, cy, 14, a, a + Math.PI / 2);
-    g.stroke();
-    g.beginPath();
-    g.arc(cx, cy, 8, a, a + Math.PI / 2);
-    g.stroke();
-  }
-  g.beginPath();
-  g.moveTo(32, 14);
-  g.lineTo(50, 32);
-  g.lineTo(32, 50);
-  g.lineTo(14, 32);
-  g.closePath();
-  g.fillStyle = `rgb(${look.deep[0]},${look.deep[1]},${look.deep[2]})`;
-  g.fill();
-  g.lineWidth = 2;
-  g.strokeStyle = look.gold;
-  g.stroke();
-  g.beginPath();
-  g.moveTo(32, 24);
-  g.lineTo(40, 32);
-  g.lineTo(32, 40);
-  g.lineTo(24, 32);
-  g.closePath();
-  g.fillStyle = look.gold;
-  g.fill();
   return canvas;
 }
 
-function paintCarpet(ctx, world) {
+function paintCarpet(ctx, world, cells, seed) {
   const tile = carpetTile(world.id);
-  for (let y = 0; y < MAP_H; y += 64) {
-    for (let x = 0; x < MAP_W; x += 64) ctx.drawImage(tile, x, y);
+  for (let y = 0; y < MAP_H; y += 160) {
+    for (let x = 0; x < MAP_W; x += 160) ctx.drawImage(tile, x, y);
+  }
+  for (let i = 0; i < 9; i += 1) {
+    const cell = cells[(hash01(i, seed, 3) * cells.length) | 0];
+    const x = (cell.col + 0.5) * TILE;
+    const y = (cell.row + 0.5) * TILE;
+    const r = 48 + hash01(i, seed, 4) * 100;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    const light = hash01(i, seed, 5) > 0.5;
+    g.addColorStop(0, light ? 'rgba(255,255,255,0.055)' : 'rgba(0,0,0,0.07)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
   }
 }
 
-function woodTone(x, y, salt) {
-  const h = hash01(x | 0, y | 0, salt);
-  const r = 132 + h * 48;
-  const g = 78 + h * 32;
-  const b = 40 + h * 16;
-  return `rgb(${r | 0},${g | 0},${b | 0})`;
+function woodRgb(h, teak) {
+  const tone = Math.pow(h, 1.25);
+  if (teak) return [108 + tone * 36, 102 + tone * 32, 92 + tone * 28];
+  return [90 + tone * 48, 58 + tone * 32, 36 + tone * 18];
 }
 
-function fillPlank(ctx, x, y, w, h, salt) {
-  ctx.fillStyle = woodTone(x, y, salt);
+function paintGrain(ctx, x, y, w, h, salt, teak) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x + 1, y + 1, Math.max(0, w - 2), Math.max(0, h - 2));
+  ctx.clip();
+  const across = w >= h;
+  const span = across ? h : w;
+  const lines = Math.max(2, (span / 3) | 0);
+  for (let i = 1; i < lines; i += 1) {
+    const t = i / lines;
+    const wobble = (hash01(i, (x | 0) + (y | 0), salt) - 0.5) * 1.2;
+    const dark = hash01(i, salt, (y | 0) + 4) > 0.45;
+    ctx.strokeStyle = teak
+      ? (dark ? 'rgba(42, 36, 30, 0.42)' : 'rgba(255, 244, 228, 0.14)')
+      : (dark ? 'rgba(36, 18, 8, 0.48)' : 'rgba(255, 214, 170, 0.16)');
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    if (across) {
+      const yy = y + t * h + wobble;
+      const bow = (hash01(i, x | 0, salt) - 0.5) * 1.4;
+      ctx.moveTo(x + 1, yy);
+      ctx.quadraticCurveTo(x + w * 0.5, yy + bow, x + w - 1, yy);
+    } else {
+      const xx = x + t * w + wobble;
+      const bow = (hash01(i, y | 0, salt) - 0.5) * 1.4;
+      ctx.moveTo(xx, y + 1);
+      ctx.quadraticCurveTo(xx + bow, y + h * 0.5, xx, y + h - 1);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function fillPlank(ctx, x, y, w, h, salt, teak) {
+  const tone = hash01(x | 0, y | 0, salt);
+  const [r, g, b] = woodRgb(tone, teak);
+  ctx.fillStyle = `rgb(${r | 0},${g | 0},${b | 0})`;
   ctx.fillRect(x, y, w, h);
-  ctx.fillStyle = 'rgba(255, 226, 190, 0.22)';
-  if (w >= h) ctx.fillRect(x, y, w, 1);
-  else ctx.fillRect(x, y, 1, h);
-  ctx.fillStyle = 'rgba(48, 26, 12, 0.4)';
-  if (w >= h) ctx.fillRect(x, y + h - 1, w, 1);
+  const across = w >= h;
+  const sheen = ctx.createLinearGradient(x, y, across ? x : x + w, across ? y + h : y);
+  sheen.addColorStop(0, teak ? 'rgba(255,248,236,0.07)' : 'rgba(255,236,210,0.08)');
+  sheen.addColorStop(0.45, 'rgba(255,255,255,0)');
+  sheen.addColorStop(1, 'rgba(0,0,0,0.1)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(x, y, w, h);
+  paintGrain(ctx, x, y, w, h, salt, teak);
+  if (!teak && w > 20 && hash01(x | 0, y | 0, salt + 9) > 0.86) {
+    ctx.fillStyle = 'rgba(48, 28, 16, 0.4)';
+    ctx.beginPath();
+    ctx.ellipse(x + 10 + hash01(x | 0, y | 0, 3) * Math.max(0, w - 20), y + h * 0.5, 2.1, 1.3, 0.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = teak ? 'rgba(28, 22, 16, 0.72)' : 'rgba(22, 12, 6, 0.78)';
+  if (across) ctx.fillRect(x, y + h - 1, w, 1);
   else ctx.fillRect(x + w - 1, y, 1, h);
-  ctx.fillStyle = 'rgba(70, 36, 16, 0.22)';
-  if (w >= h) ctx.fillRect(x + 2, y + (h >> 1), Math.max(0, w - 4), 1);
-  else ctx.fillRect(x + (w >> 1), y + 2, 1, Math.max(0, h - 4));
 }
 
-/** Lounge and the suite use diagonal herringbone. Other rooms use long planks. */
+/** Bar lounge and the presidential suite are herringbone. Guest rooms are long planks. */
 function usesHerringbone(world) {
   return world.id === 2 || world.id === 6;
 }
 
 function paintHerringbone(ctx, seed) {
-  ctx.fillStyle = '#7a4c2c';
+  ctx.fillStyle = '#4e301c';
   ctx.fillRect(0, 0, MAP_W, MAP_H);
-  const band = 11;
-  const span = 36;
-  const slant = 11;
+  const band = 8;
+  const span = 26;
+  const slant = 8;
   const step = span - slant;
-  for (let row = -2; row < MAP_H / band + 3; row += 1) {
+  for (let row = -2; row < MAP_H / band + 4; row += 1) {
     const y = row * band;
     const shift = (row % 2) * (step * 0.5);
     for (let x = -span * 2; x < MAP_W + span * 2; x += step) {
       const x0 = x + shift;
+      const tone = hash01(x0 | 0, y | 0, seed + 3);
+      const [r, g, b] = woodRgb(tone, false);
       ctx.beginPath();
       ctx.moveTo(x0 + slant, y);
       ctx.lineTo(x0 + span, y);
       ctx.lineTo(x0 + span - slant, y + band);
       ctx.lineTo(x0, y + band);
       ctx.closePath();
-      ctx.fillStyle = woodTone(x0, y, seed + 3);
+      ctx.fillStyle = `rgb(${r | 0},${g | 0},${b | 0})`;
       ctx.fill();
-      ctx.strokeStyle = 'rgba(50, 26, 12, 0.45)';
+      ctx.fillStyle = 'rgba(255, 232, 206, 0.07)';
+      ctx.beginPath();
+      ctx.moveTo(x0 + slant, y);
+      ctx.lineTo(x0 + span, y);
+      ctx.lineTo(x0 + span - slant * 0.45, y + band * 0.42);
+      ctx.lineTo(x0 + slant * 0.55, y + band * 0.42);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = tone > 0.5 ? 'rgba(36, 18, 8, 0.5)' : 'rgba(255, 220, 180, 0.16)';
       ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x0 + slant * 0.7, y + 2.5);
+      ctx.lineTo(x0 + span - 3, y + 2.5);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(26, 14, 8, 0.5)';
+      ctx.beginPath();
+      ctx.moveTo(x0 + span, y);
+      ctx.lineTo(x0 + span - slant, y + band);
       ctx.stroke();
     }
   }
-  ctx.fillStyle = 'rgba(255, 230, 200, 0.08)';
-  ctx.fillRect(0, 0, MAP_W, MAP_H);
 }
 
-function paintLongPlanks(ctx, seed) {
-  ctx.fillStyle = '#6e4428';
+function paintLongPlanks(ctx, seed, teak) {
+  ctx.fillStyle = teak ? '#51483e' : '#4a2e1c';
   ctx.fillRect(0, 0, MAP_W, MAP_H);
-  const plankH = 16;
-  for (let y = 0; y < MAP_H; y += plankH) {
-    let x = -((hash01(0, y, seed) * 70) | 0);
+  const plankH = teak ? 8 : 10;
+  let row = 0;
+  for (let y = 0; y < MAP_H; y += plankH, row += 1) {
+    const stagger = (row % 2) * 48;
+    let x = -stagger - ((hash01(0, y, seed) * 36) | 0);
     while (x < MAP_W) {
-      const len = 72 + (hash01(x + 3, y, seed) * 110) | 0;
-      fillPlank(ctx, x, y, len, plankH, seed + 2);
-      ctx.fillStyle = 'rgba(36, 18, 8, 0.65)';
-      ctx.fillRect(x + len - 2, y, 2, plankH);
+      const len = 58 + ((hash01(x + 3, y, seed) * 86) | 0);
+      fillPlank(ctx, x, y, len, plankH, seed + 2, teak);
+      ctx.fillStyle = teak ? 'rgba(24, 18, 14, 0.8)' : 'rgba(18, 10, 6, 0.82)';
+      ctx.fillRect(x + len - 1, y, 1, plankH);
       x += len;
     }
   }
 }
 
 function paintWood(ctx, world, _cells, seed) {
-  if (usesHerringbone(world)) paintHerringbone(ctx, seed);
-  else paintLongPlanks(ctx, seed);
-  const sheen = ctx.createLinearGradient(0, 0, MAP_W, MAP_H * 0.6);
+  if (world.id === 4) paintLongPlanks(ctx, seed, true);
+  else if (usesHerringbone(world)) paintHerringbone(ctx, seed);
+  else paintLongPlanks(ctx, seed, false);
+  if (world.id === 4) return;
+  const sheen = ctx.createLinearGradient(0, 0, MAP_W, MAP_H * 0.65);
   sheen.addColorStop(0, 'rgba(255,255,255,0)');
-  sheen.addColorStop(0.46, 'rgba(255, 236, 210, 0.05)');
-  sheen.addColorStop(0.5, 'rgba(255,255,255,0.13)');
-  sheen.addColorStop(0.54, 'rgba(255, 236, 210, 0.04)');
+  sheen.addColorStop(0.47, 'rgba(255, 230, 200, 0.03)');
+  sheen.addColorStop(0.5, 'rgba(255,255,255,0.07)');
+  sheen.addColorStop(0.53, 'rgba(255, 230, 200, 0.02)');
   sheen.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = sheen;
   ctx.fillRect(0, 0, MAP_W, MAP_H);
@@ -547,7 +815,7 @@ function paintWater(ctx, world, cells) {
 
 const PAINTERS = {
   c: paintConcrete,
-  ':': paintMarble,
+  ':': paintStoneFloor,
   ',': paintCarpet,
   _: paintWood,
   t: paintKitchenTile,
@@ -555,12 +823,14 @@ const PAINTERS = {
   '~': paintWater,
 };
 
+const FLOOR_KEYS = ['c', ':', ',', '_', 't', '=', '~'];
+
 /** Floors, including the material hidden under props, doors and glass. */
 export function paintFloorMaterials(ctx, world) {
   const seed = world.id * 9973 + 17;
   ctx.fillStyle = '#161310';
   ctx.fillRect(0, 0, MAP_W, MAP_H);
-  for (const key of ['c', ':', ',', '_', 't', '=', '~']) {
+  for (const key of FLOOR_KEYS) {
     const cells = cellsWith(world, key);
     if (!cells.length) continue;
     ctx.save();
@@ -568,7 +838,22 @@ export function paintFloorMaterials(ctx, world) {
     PAINTERS[key](ctx, world, cells, seed);
     ctx.restore();
   }
-  ctx.fillStyle = 'rgba(8, 10, 18, 0.26)';
+  const stray = [];
+  for (const line of world.tiles) {
+    for (const cell of line) {
+      if (cell.kind === 'wall') continue;
+      const key = floorAt(world, cell.col, cell.row);
+      if (!FLOOR_KEYS.includes(key)) stray.push(cell);
+    }
+  }
+  if (stray.length) {
+    ctx.save();
+    clipCells(ctx, stray);
+    const paint = PAINTERS[world.defaultFloor] ?? paintConcrete;
+    paint(ctx, world, stray, seed);
+    ctx.restore();
+  }
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.04)';
   for (const line of world.tiles) {
     for (const cell of line) {
       if (cell.kind !== 'shadow') continue;
