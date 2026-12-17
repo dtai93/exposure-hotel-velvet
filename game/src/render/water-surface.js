@@ -3,43 +3,48 @@ import { traceRound } from './prop-painter.js';
 
 const SIZE = 256;
 
+function causticPoint(i, j, cols, salt) {
+  const ii = ((i % cols) + cols) % cols;
+  const jj = ((j % cols) + cols) % cols;
+  const jx = ii === 0 ? 0 : (hash01(ii, jj, salt) - 0.5) * 20;
+  const jy = jj === 0 ? 0 : (hash01(ii, jj, salt + 5) - 0.5) * 20;
+  return { x: (i / cols) * SIZE + jx, y: (j / cols) * SIZE + jy };
+}
+
+function strokeCaustic(ctx, a, b, salt) {
+  const mx = (a.x + b.x) / 2 + Math.sin((a.y + salt) * 0.08) * 10;
+  const my = (a.y + b.y) / 2 + Math.cos((a.x + salt) * 0.07) * 10;
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.quadraticCurveTo(mx, my, b.x, b.y);
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = 'rgba(210, 255, 255, 0.16)';
+  ctx.stroke();
+  ctx.lineWidth = 1.7;
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+  ctx.stroke();
+}
+
+/** Seamless-enough network of soft caustic lines. No sparkle dots. */
 function buildCaustic(salt) {
   const canvas = document.createElement('canvas');
   canvas.width = SIZE;
   canvas.height = SIZE;
   const ctx = canvas.getContext('2d');
-  const step = 28;
-  for (let gy = 0; gy < SIZE + step; gy += step) {
-    for (let gx = 0; gx < SIZE + step; gx += step) {
-      const x = gx + (hash01(gx, gy, salt) - 0.5) * 16;
-      const y = gy + (hash01(gx, gy, salt + 4) - 0.5) * 16;
-      const radius = 8 + hash01(gx, gy, salt + 9) * 7;
-      const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
-      glow.addColorStop(0, 'rgba(255,255,255,0.75)');
-      glow.addColorStop(0.4, 'rgba(220,255,255,0.22)');
-      glow.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(x, y, radius, 0, Math.PI * 2);
-      ctx.fill();
-    }
+  const cols = 6;
+  const pts = [];
+  for (let j = 0; j <= cols; j += 1) {
+    for (let i = 0; i <= cols; i += 1) pts.push(causticPoint(i, j, cols, salt));
   }
-  ctx.strokeStyle = 'rgba(255,255,255,0.28)';
-  ctx.lineWidth = 1.15;
-  for (let i = 0; i < 12; i += 1) {
-    const x = hash01(i, salt, 11) * SIZE;
-    const y = hash01(i, salt, 12) * SIZE;
-    const len = 20 + hash01(i, salt, 13) * 26;
-    const ang = hash01(i, salt, 14) * Math.PI * 2;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.quadraticCurveTo(
-      x + Math.cos(ang + 0.8) * len * 0.55,
-      y + Math.sin(ang + 0.8) * len * 0.55,
-      x + Math.cos(ang) * len,
-      y + Math.sin(ang) * len,
-    );
-    ctx.stroke();
+  const atPoint = (i, j) => pts[j * (cols + 1) + i];
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  for (let j = 0; j <= cols; j += 1) {
+    for (let i = 0; i <= cols; i += 1) {
+      const p = atPoint(i, j);
+      if (i < cols) strokeCaustic(ctx, p, atPoint(i + 1, j), salt + i);
+      if (j < cols) strokeCaustic(ctx, p, atPoint(i, j + 1), salt + j);
+    }
   }
   return canvas;
 }
@@ -110,8 +115,8 @@ function isHotTub(world, body) {
 }
 
 function styleOf(world, body) {
-  if (isHotTub(world, body)) return 'hottub';
-  if (world.id === 2 || world.id === 5) return 'fountain';
+  if (isHotTub(world, body) || world.id === 5) return 'hottub';
+  if (world.id === 2) return 'fountain';
   return 'pool';
 }
 
@@ -129,21 +134,97 @@ function blit(ctx, tile, ox, oy, x0, y0, x1, y1) {
   }
 }
 
-function paintFoam(ctx, world, body) {
+function paintInnerShadow(ctx, world, body) {
   for (const cell of body) {
     const x = cell.col * TILE;
     const y = cell.row * TILE;
     const edges = [
-      [0, -1, x, y, TILE, 4],
-      [0, 1, x, y + TILE - 4, TILE, 4],
-      [-1, 0, x, y, 4, TILE],
-      [1, 0, x + TILE - 4, y, 4, TILE],
+      [0, -1, x, y, TILE, 9, 'down'],
+      [0, 1, x, y + TILE - 9, TILE, 9, 'up'],
+      [-1, 0, x, y, 9, TILE, 'right'],
+      [1, 0, x + TILE - 9, y, 9, TILE, 'left'],
     ];
-    for (const [dc, dr, rx, ry, rw, rh] of edges) {
+    for (const [dc, dr, rx, ry, rw, rh, toward] of edges) {
       if (at(world, cell.col + dc, cell.row + dr)?.kind === 'water') continue;
-      ctx.fillStyle = 'rgba(236, 250, 252, 0.28)';
+      const x1 = toward === 'right' ? rx + rw : rx;
+      const y1 = toward === 'down' ? ry + rh : ry;
+      const x0 = toward === 'left' ? rx + rw : rx;
+      const y0 = toward === 'up' ? ry + rh : ry;
+      const shade = ctx.createLinearGradient(x0, y0, x1, y1);
+      shade.addColorStop(0, 'rgba(2, 16, 28, 0.55)');
+      shade.addColorStop(1, 'rgba(2, 16, 28, 0)');
+      ctx.fillStyle = shade;
       ctx.fillRect(rx, ry, rw, rh);
+      ctx.fillStyle = 'rgba(230, 255, 255, 0.45)';
+      if (dr !== 0) ctx.fillRect(rx, dr < 0 ? ry : ry + rh - 1, rw, 1);
+      else ctx.fillRect(dc < 0 ? rx : rx + rw - 1, ry, 1, rh);
     }
+  }
+}
+
+function paintPoolFloor(ctx, box, lanes) {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(210, 240, 240, 0.28)';
+  ctx.lineWidth = 1;
+  for (let x = box.x; x <= box.x + box.w; x += TILE) {
+    ctx.beginPath();
+    ctx.moveTo(x, box.y);
+    ctx.lineTo(x, box.y + box.h);
+    ctx.stroke();
+  }
+  for (let y = box.y; y <= box.y + box.h; y += TILE) {
+    ctx.beginPath();
+    ctx.moveTo(box.x, y);
+    ctx.lineTo(box.x + box.w, y);
+    ctx.stroke();
+  }
+  if (lanes) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+    ctx.setLineDash([8, 12]);
+    const bands = 3;
+    for (let i = 1; i < bands; i += 1) {
+      const y = box.y + (box.h * i) / bands;
+      ctx.beginPath();
+      ctx.moveTo(box.x + 10, y);
+      ctx.lineTo(box.x + box.w - 10, y);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  }
+  ctx.restore();
+}
+
+function paintTubShimmer(ctx, box, time) {
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 7; i += 1) {
+    const drift = (time * 0.08 + i * 0.17) % 1;
+    const x = box.x + 8 + drift * (box.w - 28);
+    const y = box.y + 8 + ((i * 37) % Math.max(12, box.h - 16));
+    ctx.strokeStyle = 'rgba(230, 255, 255, 0.55)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + 8, y + Math.sin(time + i) * 4, x + 16, y + 1);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(180, 240, 245, 0.2)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+  }
+}
+
+function paintStreaks(ctx, box, time) {
+  const count = Math.max(2, Math.min(5, Math.round(box.h / 48)));
+  for (let i = 0; i < count; i += 1) {
+    const travel = (time * 0.12 + i * 0.31) % 1;
+    const y = box.y + 14 + ((i + 0.5) / count) * (box.h - 28);
+    const x = box.x - 50 + travel * (box.w + 90);
+    const glow = ctx.createRadialGradient(x, y, 2, x, y, 40);
+    glow.addColorStop(0, 'rgba(255,255,255,0.28)');
+    glow.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 40, 2.4, 0.06, 0, Math.PI * 2);
+    ctx.fill();
   }
 }
 
@@ -186,13 +267,15 @@ function paintFountainRim(ctx, box, time) {
 }
 
 function paintBubbles(ctx, box, time) {
-  for (let i = 0; i < 18; i += 1) {
-    const px = box.x + 8 + hash01(i, 4, 1) * (box.w - 16);
-    const base = hash01(i, 4, 2);
-    const rise = ((base + time * 0.15) % 1);
-    const py = box.y + box.h - 6 - rise * (box.h - 10);
-    const radius = 1.2 + hash01(i, 4, 3) * 2.4;
-    ctx.fillStyle = `rgba(230, 255, 255, ${0.25 + (1 - rise) * 0.45})`;
+  for (let i = 0; i < 8; i += 1) {
+    const px = box.x + 10 + hash01(i, 4, 1) * (box.w - 20);
+    const rise = (hash01(i, 4, 2) + time * 0.12) % 1;
+    const py = box.y + box.h - 8 - rise * (box.h - 14);
+    const radius = 2.4 + hash01(i, 4, 3) * 2.2;
+    const puff = ctx.createRadialGradient(px, py, 0, px, py, radius);
+    puff.addColorStop(0, `rgba(230, 255, 255, ${0.15 + (1 - rise) * 0.35})`);
+    puff.addColorStop(1, 'rgba(230, 255, 255, 0)');
+    ctx.fillStyle = puff;
     ctx.beginPath();
     ctx.arc(px, py, radius, 0, Math.PI * 2);
     ctx.fill();
@@ -222,40 +305,40 @@ function paintBody(ctx, world, body, time, layerA, layerB) {
   const cy = box.y + box.h / 2;
   ctx.save();
   clipBody(ctx, body);
-  const tint = style === 'hottub' ? 'rgba(0, 50, 60, 0.28)' : style === 'fountain' ? 'rgba(4, 40, 54, 0.22)' : 'rgba(2, 28, 48, 0.16)';
-  ctx.fillStyle = tint;
+  const shallow = style === 'hottub' ? '#147888' : style === 'fountain' ? '#3ec4d4' : '#2ec4d0';
+  const deep = style === 'hottub' ? '#06343e' : style === 'fountain' ? '#127888' : '#08345c';
+  ctx.fillStyle = shallow;
   ctx.fillRect(box.x, box.y, box.w, box.h);
-  const depth = ctx.createRadialGradient(cx, cy, 8, cx, cy, Math.max(box.w, box.h) * 0.65);
-  depth.addColorStop(0, 'rgba(120, 230, 240, 0.14)');
-  depth.addColorStop(1, 'rgba(0, 12, 24, 0.22)');
+  if (style === 'pool') paintPoolFloor(ctx, box, box.w > box.h * 1.6);
+  const reach = Math.max(box.w, box.h) * 0.72;
+  const depth = ctx.createRadialGradient(cx, cy + box.h * 0.08, Math.min(box.w, box.h) * 0.12, cx, cy, reach);
+  depth.addColorStop(0, deep);
+  depth.addColorStop(0.55, 'rgba(8, 70, 100, 0.28)');
+  depth.addColorStop(1, 'rgba(170, 240, 235, 0.2)');
   ctx.fillStyle = depth;
   ctx.fillRect(box.x, box.y, box.w, box.h);
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = 0.42;
-  blit(ctx, layerA, (time * 22) % SIZE, (time * 13) % SIZE, box.x - 4, box.y - 4, box.x + box.w + 4, box.y + box.h + 4);
-  ctx.globalAlpha = 0.3;
-  blit(ctx, layerB, SIZE - ((time * 14) % SIZE), (time * 18) % SIZE, box.x - 4, box.y - 4, box.x + box.w + 4, box.y + box.h + 4);
-  ctx.globalAlpha = 1;
-  ctx.strokeStyle = 'rgba(210, 255, 255, 0.16)';
-  ctx.lineWidth = 1.1;
-  for (let i = 0; i < 3; i += 1) {
-    ctx.beginPath();
-    for (let x = box.x; x <= box.x + box.w; x += 6) {
-      const y = cy + Math.sin(x * 0.05 + time * 1.1 + i) * (4 + i * 2);
-      if (x === box.x) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-  }
-  const shift = (time * 28) % (box.w + 60);
-  const sheen = ctx.createLinearGradient(box.x + shift - 30, box.y, box.x + shift + 10, box.y + box.h);
-  sheen.addColorStop(0, 'rgba(255,255,255,0)');
-  sheen.addColorStop(0.5, 'rgba(255,255,255,0.2)');
-  sheen.addColorStop(1, 'rgba(255,255,255,0)');
-  ctx.fillStyle = sheen;
+  const edge = ctx.createLinearGradient(box.x, box.y, box.x, box.y + box.h);
+  edge.addColorStop(0, 'rgba(190, 250, 245, 0.28)');
+  edge.addColorStop(0.18, 'rgba(190, 250, 245, 0)');
+  edge.addColorStop(0.82, 'rgba(190, 250, 245, 0)');
+  edge.addColorStop(1, 'rgba(190, 250, 245, 0.28)');
+  ctx.fillStyle = edge;
   ctx.fillRect(box.x, box.y, box.w, box.h);
+  ctx.globalCompositeOperation = 'lighter';
+  if (style === 'hottub') {
+    ctx.globalAlpha = 1;
+    paintTubShimmer(ctx, box, time);
+  } else {
+    const caustic = style === 'fountain' ? 0.4 : 0.5;
+    ctx.globalAlpha = caustic;
+    blit(ctx, layerA, (time * 18) % SIZE, (time * 11) % SIZE, box.x - 8, box.y - 8, box.x + box.w + 8, box.y + box.h + 8);
+    ctx.globalAlpha = caustic * 0.7;
+    blit(ctx, layerB, SIZE - ((time * 12) % SIZE), (time * 16) % SIZE, box.x - 8, box.y - 8, box.x + box.w + 8, box.y + box.h + 8);
+  }
   ctx.globalCompositeOperation = 'source-over';
-  paintFoam(ctx, world, body);
+  ctx.globalAlpha = 1;
+  if (style !== 'hottub') paintStreaks(ctx, box, time);
+  paintInnerShadow(ctx, world, body);
   if (style === 'hottub') paintBubbles(ctx, box, time);
   ctx.restore();
   if (style === 'fountain') paintFountainRim(ctx, box, time);

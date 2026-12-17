@@ -206,38 +206,75 @@ function paintElevator(ctx, world, prop) {
   ctx.fillRect(x, y, w, 5);
 }
 
+function paintLeaf(ctx, x, y, len, width, angle, color) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(angle);
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, len * 0.5, width, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(6, 30, 14, 0.35)';
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(-len * 0.32, 0);
+  ctx.lineTo(len * 0.32, 0);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function paintPlant(ctx, cell) {
   const cx = (cell.col + 0.5) * TILE;
-  const cy = (cell.row + 0.5) * TILE;
+  const cy = (cell.row + 0.42) * TILE;
   ctx.fillStyle = 'rgba(0,0,0,0.32)';
   ctx.beginPath();
-  ctx.ellipse(cx + 2, cy + 9, 13, 6, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx + 2, cy + 16, 22, 8, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#24302c';
+  const layers = [
+    [7, 24, 5.4, '#0c3a22', -2],
+    [8, 18, 4.2, '#1a7040', -4],
+    [6, 12, 3.2, '#5ec87a', -6],
+  ];
+  for (const [count, len, width, color, lift] of layers) {
+    for (let i = 0; i < count; i += 1) {
+      const spin = hash01(cell.col, cell.row, i + len) * 0.35;
+      const ang = (i / count) * Math.PI * 2 + spin;
+      const reach = len * (0.55 + hash01(cell.col, i, 8) * 0.2);
+      paintLeaf(
+        ctx,
+        cx + Math.cos(ang) * reach * 0.62,
+        cy + lift + Math.sin(ang) * reach * 0.5,
+        len,
+        width,
+        ang,
+        color,
+      );
+    }
+  }
+  ctx.fillStyle = '#5c3424';
   ctx.beginPath();
-  ctx.moveTo(cx - 7, cy + 2);
-  ctx.lineTo(cx + 7, cy + 2);
-  ctx.lineTo(cx + 5, cy + 11);
-  ctx.lineTo(cx - 5, cy + 11);
+  ctx.moveTo(cx - 11, cy + 4);
+  ctx.lineTo(cx + 11, cy + 4);
+  ctx.lineTo(cx + 8, cy + 18);
+  ctx.lineTo(cx - 8, cy + 18);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#e0c27a';
-  ctx.fillRect(cx - 8, cy + 1, 16, 2.5);
-  for (let i = 0; i < 8; i += 1) {
-    const ang = (i / 8) * Math.PI * 2 + hash01(cell.col, cell.row, i) * 0.5;
-    const len = 10 + hash01(cell.col, i, 8) * 8;
-    ctx.fillStyle = i % 2 ? '#1c6e3c' : '#114828';
-    ctx.beginPath();
-    ctx.ellipse(cx + Math.cos(ang) * len * 0.45, cy - 2 + Math.sin(ang) * len * 0.38, len * 0.52, 3.8, ang, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.fillStyle = '#46b86a';
-  for (let i = 0; i < 4; i += 1) {
-    const ang = hash01(cell.col, cell.row, 30 + i) * Math.PI * 2;
-    ctx.beginPath();
-    ctx.ellipse(cx + Math.cos(ang) * 4, cy - 4 + Math.sin(ang) * 3, 5.5, 2.6, ang, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  ctx.fillStyle = '#3e2218';
+  ctx.beginPath();
+  ctx.moveTo(cx + 1, cy + 4);
+  ctx.lineTo(cx + 11, cy + 4);
+  ctx.lineTo(cx + 8, cy + 18);
+  ctx.lineTo(cx + 1, cy + 18);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#8d5844';
+  ctx.fillRect(cx - 12, cy + 2, 24, 3.4);
+  ctx.fillStyle = '#e0b090';
+  ctx.fillRect(cx - 12, cy + 2, 24, 1.2);
+  ctx.fillStyle = '#2a1a10';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + 5, 6.5, 2.2, 0, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 function paintCoins(ctx, cell) {
@@ -333,10 +370,8 @@ export function paintFixtures(ctx, world) {
       if (prop.name === 'Elevator doors' || prop.name === 'Elevator bank') paintElevator(ctx, world, prop);
     }
   }
-  if (world.id === 1 || world.id === 2) {
-    for (const row of world.tiles) {
-      for (const cell of row) if (cell.char === 'p') paintPlant(ctx, cell);
-    }
+  for (const row of world.tiles) {
+    for (const cell of row) if (cell.char === 'p') paintPlant(ctx, cell);
   }
   if (world.id === 1) {
     for (const row of world.tiles) {

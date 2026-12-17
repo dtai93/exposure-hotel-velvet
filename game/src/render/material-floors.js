@@ -500,8 +500,8 @@ function paintCarpet(ctx, world, cells, seed) {
 
 function woodRgb(h, teak) {
   const tone = Math.pow(h, 1.25);
-  if (teak) return [108 + tone * 36, 102 + tone * 32, 92 + tone * 28];
-  return [90 + tone * 48, 58 + tone * 32, 36 + tone * 18];
+  if (teak) return [78 + tone * 28, 72 + tone * 24, 64 + tone * 18];
+  return [54 + tone * 32, 32 + tone * 20, 18 + tone * 12];
 }
 
 function paintGrain(ctx, x, y, w, h, salt, teak) {
@@ -781,35 +781,26 @@ function paintGrate(ctx, _world, _cells, seed) {
 }
 
 function paintWater(ctx, world, cells) {
-  ctx.fillStyle = '#0e8496';
+  const deep = world.id === 5 ? '#0c4e58' : world.id === 2 ? '#168898' : '#0a6e86';
+  ctx.fillStyle = deep;
   ctx.fillRect(0, 0, MAP_W, MAP_H);
-  const size = 16;
-  for (let y = 0; y < MAP_H; y += size) {
-    for (let x = 0; x < MAP_W; x += size) {
-      const h = hash01(x, y, world.id + 15);
-      const lift = (h - 0.5) * 16;
-      const r = 14 + lift;
-      const g = 132 + lift;
-      const b = 150 + lift;
-      ctx.fillStyle = `rgb(${r | 0},${g | 0},${b | 0})`;
-      ctx.fillRect(x, y, size, size);
-    }
-  }
-  ctx.fillStyle = 'rgba(4, 40, 48, 0.1)';
-  for (let x = 0; x <= MAP_W; x += size) ctx.fillRect(x, 0, 1, MAP_H);
-  for (let y = 0; y <= MAP_H; y += size) ctx.fillRect(0, y, MAP_W, 1);
-  for (const cell of cells) {
-    if (hash01(cell.col, cell.row, world.id + 4) < 0.93) continue;
-    const x = (cell.col + 0.5) * TILE;
-    const y = (cell.row + 0.5) * TILE;
-    const radius = 14 + hash01(cell.col, cell.row, world.id + 8) * 16;
-    const g = ctx.createRadialGradient(x, y, 0, x, y, radius);
-    g.addColorStop(0, 'rgba(220, 255, 255, 0.22)');
-    g.addColorStop(1, 'rgba(220, 255, 255, 0)');
-    ctx.fillStyle = g;
+  ctx.strokeStyle = 'rgba(220, 245, 245, 0.16)';
+  ctx.lineWidth = 1;
+  const minC = Math.min(...cells.map((cell) => cell.col));
+  const minR = Math.min(...cells.map((cell) => cell.row));
+  const maxC = Math.max(...cells.map((cell) => cell.col));
+  const maxR = Math.max(...cells.map((cell) => cell.row));
+  for (let col = minC; col <= maxC + 1; col += 1) {
     ctx.beginPath();
-    ctx.arc(x, y, radius, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.moveTo(col * TILE, minR * TILE);
+    ctx.lineTo(col * TILE, (maxR + 1) * TILE);
+    ctx.stroke();
+  }
+  for (let row = minR; row <= maxR + 1; row += 1) {
+    ctx.beginPath();
+    ctx.moveTo(minC * TILE, row * TILE);
+    ctx.lineTo((maxC + 1) * TILE, row * TILE);
+    ctx.stroke();
   }
 }
 
