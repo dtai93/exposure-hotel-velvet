@@ -1,6 +1,7 @@
 import { CONFIG } from '../config.js';
 import { getLightLevelAt } from '../render/lighting-compositor.js';
 import { spawnCastMember } from '../world/actor-roster.js';
+import { GUARD_BARKS } from '../story/dialogue-script.js';
 import { cellAt } from '../world/tile-grid.js';
 import { announceRadio, linkRadio, pulseAlert, registerNearMiss, reinforcementsDue, syncAlertLevel } from './alert-network.js';
 import { profileFor, suspicionFill } from './guard-types.js';
@@ -8,12 +9,13 @@ import { ensureDestination, nearestWaypoint, stepToward, tickPatrol } from './pa
 import { castCone, sightOnRuby } from './vision-cone.js';
 
 const BARK = {
-  suspicious: ['Hm?', 'Was that a trench coat?', 'Someone there?', "Pierre, is that you?"],
-  investigate: ['Checking it out.', 'If this is a raccoon again…', 'Coins? Who throws coins?'],
-  alert: ['HEY! Camera lady!', 'Stop right there!', 'Pruitt, we got a photographer!'],
-  search: ['Come out, come out.', "I'm checking every plant.", 'Where did she go?'],
-  giveup: ['Must\'ve been the champagne.', 'Nobody. Back to the route.', "I'm not paid enough for ghosts."],
-  shout: ['Security!', 'Hey! Over here!', 'There\'s a woman with a camera!'],
+  suspicious: GUARD_BARKS.suspicious,
+  investigate: GUARD_BARKS.investigating,
+  alert: GUARD_BARKS.alert,
+  search: GUARD_BARKS.searching,
+  lost: GUARD_BARKS.lostSight,
+  giveup: GUARD_BARKS.givingUp,
+  shout: GUARD_BARKS.alert,
 };
 
 function hash(n) {
@@ -167,7 +169,7 @@ function responders(guards, origin) {
   });
 }
 
-function enterSearch(guard, x, y, seconds, quiet = false) {
+function enterSearch(guard, x, y, seconds, quiet = false, pool = BARK.search) {
   guard.state = 'SEARCH';
   guard.quietSearch = !!quiet;
   guard.stateTime = 0;
@@ -186,7 +188,7 @@ function enterSearch(guard, x, y, seconds, quiet = false) {
     points.push({ x: x + Math.cos(angle) * dist, y: y + Math.sin(angle) * dist });
   }
   guard.searchPoints = points;
-  say(guard, BARK.search);
+  if (!quiet) say(guard, pool);
 }
 
 function enterAlert(guard, guards, session, ruby) {
@@ -213,7 +215,7 @@ function enterReturn(guard) {
 
 function bust(session, guard) {
   if (session.busted) return;
-  const lines = ['Smile for MY camera.', 'Gotcha, shutterbug.'];
+  const lines = GUARD_BARKS.caught;
   session.busted = {
     by: guard?.name || 'Marge',
     line: lines[Math.floor(hash((guard?.x || 1) * 5) * lines.length) % lines.length],
@@ -394,7 +396,7 @@ function stepMobile(guard, guards, session, world, profile, dt, seen) {
     if (seen) guard.lostSight = 0;
     else guard.lostSight += dt;
     if (guard.lostSight >= CONFIG.alert.lostSightSeconds) {
-      enterSearch(guard, guard.lastX ?? ruby.x, guard.lastY ?? ruby.y, profile.searchSeconds);
+      enterSearch(guard, guard.lastX ?? ruby.x, guard.lastY ?? ruby.y, profile.searchSeconds, false, BARK.lost);
       return;
     }
     const tx = seen ? ruby.x : (guard.lastX ?? ruby.x);
@@ -453,6 +455,14 @@ function stepMobile(guard, guards, session, world, profile, dt, seen) {
 }
 
 function stepStaff(guard, guards, session, world, profile, dt, seen) {
+  if (guard.distractUntil > 0) {
+    guard.distractUntil -= dt;
+    guard.state = 'DISTRACTED';
+    const spot = guard.stimulus || { x: guard.x, y: guard.y };
+    ensureDestination(guard, world, spot.x, spot.y, 'distract');
+    stepToward(guard, world, dt, profile.walk || 1.2);
+    return;
+  }
   const ruby = session.ruby;
   if (guard.state === 'SHOUT') {
     guard.stateTime += dt;

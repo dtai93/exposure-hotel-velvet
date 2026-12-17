@@ -203,6 +203,12 @@ function stepActor(actor, dt) {
 export function updateRoutes(actors, world, dt) {
   for (const actor of actors) {
     if (actor.mind === 'guard' || actor.role === 'guard') continue;
+    if (actor.evac) {
+      actor.prevX = actor.x;
+      actor.prevY = actor.y;
+      actor.age += dt;
+      continue;
+    }
     actor.prevX = actor.x;
     actor.prevY = actor.y;
     stepActor(actor, dt);

@@ -4,7 +4,10 @@ import { refreshGuardVision, updateGuardMinds } from '../ai/guard-brain.js';
 import { createHearing, updateHearing } from '../ai/hearing-and-noise.js';
 import { updateCameraCone } from '../ai/vision-cone.js';
 import { createDisguise, updateDisguise } from '../player/disguise.js';
+import { createGadgets, updateGadgets } from '../player/gadgets.js';
 import { createRuby, updateRuby } from '../player/ruby-controller.js';
+import { createEarpiece, updateEarpiece } from '../story/earpiece-tofu.js';
+import { updateNpcGags } from '../story/npc-gags.js';
 import { createFollowCamera, snapFollowCamera, updateFollowCamera } from '../render/follow-camera.js';
 import { createCast, updateRoutes } from './actor-roster.js';
 import { createDoorState, updateDoors } from './doors-and-keycards.js';
@@ -194,6 +197,8 @@ export function createPlaySession(world, save, pose, view) {
     time: 0,
     hearing: createHearing(world),
     cameras: createCameras(world),
+    gadgets: createGadgets(world),
+    earpiece: createEarpiece(world),
     radioLines: [],
     stats: { nearMisses: 0, alerts: 0 },
     masked: 0,
@@ -234,6 +239,7 @@ export function updatePlaySession(session, input, world, save, dt) {
   session.interact.used = false;
   zoomLens(session, input);
   updateRuby(session, input, world, dt);
+  updateGadgets(session, input, world, dt);
   updateHiding(session, input, world, dt);
   updateDoors(session, input, world, dt);
   updateDisguise(session, input, world, save);
@@ -241,12 +247,14 @@ export function updatePlaySession(session, input, world, save, dt) {
   updateCameras(session, world, dt);
   updateGuardMinds(session, world, dt);
   updateHearing(session, world, dt);
+  updateNpcGags(session, world, dt);
+  updateEarpiece(session, world, input, dt);
   syncAlertLevel(session, session.cast.filter((actor) => actor.mind === 'guard'));
   updateCameraCone(session.ruby, world.tiles, session.lens.t);
   updateFollowCamera(session.camera, session, input, real);
   decayJuice(session, real);
   tickAlertJuice(session, real);
-  session.prompt = session.hiding.hint || session.disguise.hint || session.doors.hint || '';
+  session.prompt = session.hiding.hint || session.disguise.hint || session.doors.hint || session.gadgets?.hint || '';
 }
 
 /** Review shots: run the patrols, then optionally restage Ruby for a readable frame. */

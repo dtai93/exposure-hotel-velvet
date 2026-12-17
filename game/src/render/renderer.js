@@ -1,6 +1,9 @@
 import { CONFIG } from '../config.js';
 import { drawAlertNet } from '../ai/alert-network.js';
 import { drawCameraBodies, drawCameraCones } from '../ai/cctv-camera.js';
+import { drawGadgetHud, drawGadgetWorld } from '../player/gadgets.js';
+import { drawEarpiece } from '../story/earpiece-tofu.js';
+import { drawNpcGags, drawSpeechBubbles } from '../story/npc-gags.js';
 import { drawHearingChrome, drawHearingFloor } from '../ai/hearing-and-noise.js';
 import { drawDoorOverlays } from '../world/doors-and-keycards.js';
 import { drawHidingJuice } from '../world/hiding-spots.js';
@@ -136,6 +139,8 @@ export function createDebugRenderer(ctx, canvas) {
         drawDoorOverlays(ctx, session, world, TOP, time);
         for (const actor of people) paintCharacter(ctx, actor, time);
         for (const actor of people) paintOverheadIcon(ctx, actor);
+        drawNpcGags(ctx, session, time);
+        drawGadgetWorld(ctx, session, frame.input, time);
         drawCameraBodies(ctx, session);
         drawHearingChrome(ctx, session);
         drawAlertNet(ctx, session);
@@ -156,13 +161,18 @@ export function createDebugRenderer(ctx, canvas) {
       ctx.restore();
       post.apply(ctx, world, time);
       drawAlertOverlay(ctx, session, time);
+      if (session) drawSpeechBubbles(ctx, session);
       if (frame.debug && frame.input?.mouse.inside) {
         const { x, y } = frame.input.mouse;
         ctx.strokeStyle = 'rgba(255,255,255,0.85)';
         ctx.lineWidth = 1;
         ctx.strokeRect(x - 4, y - 4, 8, 8);
       }
-      if (!frame.hideChrome) drawHud(ctx, world, frame);
+      if (!frame.hideChrome) {
+        drawHud(ctx, world, frame);
+        drawEarpiece(ctx, session);
+        drawGadgetHud(ctx, session);
+      }
     },
   };
 }

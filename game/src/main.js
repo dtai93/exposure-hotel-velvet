@@ -8,6 +8,7 @@ import { getLevel } from './levels/level-index.js';
 import { createDebugRenderer } from './render/renderer.js';
 import { loadLevel } from './world/level-loader.js';
 import { runSmokeDrill } from './core/smoke-drill.js';
+import { presentReviewVoices } from './story/earpiece-tofu.js';
 import { createPlaySession, fastForwardReview, restartPlaySession, updatePlaySession } from './world/play-session.js';
 import { createHotelAudio } from './audio/sound-effects.js';
 import { createTitleScreen } from './ui/screen-title.js';
@@ -196,6 +197,7 @@ if (scenes.name === 'level') {
     const seconds = reviewAt[levelId] || 5;
     fastForwardReview(live.session, input, live.world, save, seconds);
     frameState.simTime += seconds;
+    presentReviewVoices(live.session, live.world);
     paint(1);
   }
 } else {

@@ -236,7 +236,6 @@ export function paintCones(ctx, session, time) {
   }
   if (ruby?.aimCone) paintConeEdges(ctx, ruby, ruby.aimCone, zoom);
   for (const actor of cast) paintSudokuRing(ctx, actor, time);
-  for (const actor of cast) paintBark(ctx, actor);
   for (const actor of cast) paintRadio(ctx, actor);
 }
 
@@ -256,25 +255,6 @@ function paintSudokuRing(ctx, actor) {
   ctx.lineWidth = 2.6;
   ctx.arc(x, y, 10, -Math.PI / 2, -Math.PI / 2 + sweep * Math.PI * 2);
   ctx.stroke();
-  ctx.restore();
-}
-
-function paintBark(ctx, actor) {
-  if (!actor.bark || actor.barkLife <= 0) return;
-  const text = actor.bark;
-  ctx.save();
-  ctx.font = '700 11px Segoe UI, sans-serif';
-  const width = Math.min(210, ctx.measureText(text).width + 16);
-  const x = actor.px - width / 2;
-  const y = actor.py - 46 * (actor.scale || 1);
-  ctx.fillStyle = 'rgba(12, 8, 12, 0.88)';
-  ctx.beginPath();
-  ctx.roundRect(x, y, width, 20, 8);
-  ctx.fill();
-  ctx.fillStyle = '#f6f1e8';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, actor.px, y + 10);
   ctx.restore();
 }
 
