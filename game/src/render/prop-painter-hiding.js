@@ -43,6 +43,39 @@ const DRAPE = {
   navy: ['#dfe4f4', '#f7f4ee', '#8ea0c8'],
 };
 
+/** One rod and two panels across several tiles. */
+export function paintDrapeSpan(ctx, col, row, cols, tone = 'emerald') {
+  if (cols <= 1) {
+    paintDrape(ctx, col, row, tone);
+    return;
+  }
+  const [mid, light, deep] = DRAPE[tone] || DRAPE.emerald;
+  const x = col * TILE + 1;
+  const y = row * TILE + 1;
+  const w = cols * TILE - 2;
+  const h = TILE - 2;
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.fillRect(x + 2, y + 4, w, h);
+  ctx.fillStyle = '#6a5030';
+  ctx.fillRect(x, y, w, 4);
+  ctx.fillStyle = '#f0d78a';
+  ctx.fillRect(x, y, w, 1.3);
+  const gap = 12;
+  const pw = (w - gap) / 2;
+  const panel = (px, flip) => {
+    const cloth = ctx.createLinearGradient(px, y, px + pw, y);
+    cloth.addColorStop(0, flip ? deep : light);
+    cloth.addColorStop(0.5, mid);
+    cloth.addColorStop(1, flip ? light : deep);
+    ctx.fillStyle = cloth;
+    ctx.fillRect(px, y + 4, pw, h - 4);
+  };
+  panel(x, false);
+  panel(x + pw + gap, true);
+  ctx.fillStyle = 'rgba(6, 4, 8, 0.9)';
+  ctx.fillRect(x + pw, y + 6, gap, h - 8);
+}
+
 /** Parted curtain. The dark slit marks a hiding spot. */
 export function paintDrape(ctx, col, row, tone = 'emerald') {
   const [mid, light, deep] = DRAPE[tone] || DRAPE.emerald;

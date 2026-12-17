@@ -1,6 +1,6 @@
 import { TILE, at } from './material-floors.js';
 import { traceRound, groundShadow } from './prop-painter.js';
-import { paintArmoire, paintDrape } from './prop-painter-hiding.js';
+import { paintArmoire, paintDrapeSpan } from './prop-painter-hiding.js';
 
 function paintRug(ctx, col, row, cols, rows, fill) {
   const x = col * TILE + 4;
@@ -100,24 +100,27 @@ function paintBarIsland(ctx, world, prop) {
   }
   const purse = at(world, 17, 3);
   if (!purse) return;
-  const px = 17 * TILE + 8;
-  const py = 3 * TILE + 6;
-  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  const px = 17 * TILE + 4;
+  const py = 3 * TILE + 4;
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
   ctx.beginPath();
-  ctx.ellipse(px + 8, py + 12, 10, 4, 0, 0, Math.PI * 2);
+  ctx.ellipse(px + 12, py + 16, 14, 5, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.fillStyle = '#c9a15a';
-  traceRound(ctx, px, py + 4, 18, 12, 3);
+  traceRound(ctx, px, py + 6, 26, 16, 4);
   ctx.fill();
   ctx.fillStyle = '#f0d78a';
-  ctx.fillRect(px + 2, py + 4, 14, 2);
-  ctx.fillStyle = '#f7f4ee';
-  traceRound(ctx, px + 3, py + 1, 12, 8, 1);
+  ctx.fillRect(px + 2, py + 6, 22, 3);
+  ctx.fillStyle = '#fbfaf6';
+  traceRound(ctx, px + 4, py, 16, 10, 1);
   ctx.fill();
-  ctx.fillStyle = '#2a6ac4';
-  ctx.fillRect(px + 4, py + 2, 10, 2);
-  ctx.fillStyle = '#d8b48a';
-  ctx.fillRect(px + 4, py + 5, 4, 3);
+  ctx.fillStyle = '#1d4e9a';
+  ctx.fillRect(px + 5, py + 1, 14, 3);
+  ctx.fillStyle = '#e2b48a';
+  ctx.fillRect(px + 6, py + 5, 6, 4);
+  ctx.fillStyle = '#9a1e2a';
+  ctx.font = '700 5px Segoe UI, Arial, sans-serif';
+  ctx.fillText('OH', px + 13, py + 8);
 }
 
 function paintSofaRun(ctx, x, y, length, depth) {
@@ -315,7 +318,51 @@ function paintSideTable(ctx, col, row) {
   ctx.fillRect(x + 2, y + 6, 5, 3);
 }
 
+function paintGuestDouble(ctx) {
+  const x = 4 * TILE + 2;
+  const y = 1 * TILE + 2;
+  const w = 3 * TILE - 4;
+  const h = 2 * TILE - 6;
+  groundShadow(ctx, x, y, w, h, 0.3);
+  ctx.fillStyle = '#3a2418';
+  traceRound(ctx, x, y, w, h, 3);
+  ctx.fill();
+  ctx.fillStyle = '#2a1810';
+  ctx.fillRect(x + 2, y + 2, w - 4, 8);
+  ctx.fillStyle = '#e6c56a';
+  ctx.fillRect(x + 6, y + 3, w - 12, 1.4);
+  ctx.fillStyle = '#fbfaf6';
+  traceRound(ctx, x + 4, y + 12, w - 8, h - 16, 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  traceRound(ctx, x + 8, y + 12, 28, 8, 2);
+  ctx.fill();
+  traceRound(ctx, x + w - 40, y + 12, 28, 8, 2);
+  ctx.fill();
+}
+
+function paintCurtainRuns(ctx, world) {
+  const seen = new Set();
+  for (const line of world.tiles) {
+    for (const cell of line) {
+      if (cell.char !== 'u') continue;
+      const key = `${cell.col},${cell.row}`;
+      if (seen.has(key)) continue;
+      let end = cell.col;
+      while (at(world, end + 1, cell.row)?.char === 'u') {
+        end += 1;
+        seen.add(`${end},${cell.row}`);
+      }
+      seen.add(key);
+      const tone = cell.row > 10 ? 'ivory' : 'burgundy';
+      paintDrapeSpan(ctx, cell.col, cell.row, end - cell.col + 1, tone);
+    }
+  }
+}
+
 function paintSuiteSoft(ctx, world) {
+  paintRug(ctx, 2, 1, 7, 4, '#6a2840');
+  paintGuestDouble(ctx);
   paintRug(ctx, 27, 1, 11, 5, '#6a2840');
   paintRug(ctx, 2, 11, 7, 4, '#6e3048');
   paintRug(ctx, 16, 14, 14, 5, '#5c2438');
@@ -337,11 +384,9 @@ function paintSuiteSoft(ctx, world) {
   paintSideTable(ctx, 24, 16);
   paintSideTable(ctx, 7, 14);
   for (const line of world.tiles) {
-    for (const cell of line) {
-      if (cell.char === 'w') paintArmoire(ctx, cell.col, cell.row);
-      if (cell.char === 'u') paintDrape(ctx, cell.col, cell.row, cell.row > 10 ? 'ivory' : 'burgundy');
-    }
+    for (const cell of line) if (cell.char === 'w') paintArmoire(ctx, cell.col, cell.row);
   }
+  paintCurtainRuns(ctx, world);
 }
 
 /** King bed, marble bar, sofas, piano, desk and the aquarium wall. */
