@@ -1,0 +1,414 @@
+import { CONFIG } from '../config.js';
+
+const S = CONFIG.tileSize;
+const TOP = CONFIG.hudTop;
+const FLOOR = {
+  c: '#6b6560',
+  ',': '#8a3148',
+  _: '#a56b38',
+  ':': '#e6dfd2',
+  t: '#c5d0d8',
+  '=': '#3e4752',
+  '~': '#147f93',
+};
+const PROP_FILL = {
+  A: '#8d97a6', B: '#6e5848', C: '#3e6d5c', E: '#3e4c6a', G: '#2c262b', H: '#7d6844', T: '#1b6e78',
+};
+const GUARD_COLOR = ['#ff5d6c', '#ffb020', '#49d6ff', '#d08cff', '#b6ff6a', '#ff8ad4'];
+const DIR = { east: 0, south: Math.PI / 2, west: Math.PI, north: -Math.PI / 2, 'south-east': Math.PI / 4 };
+
+function worldX(col) { return col * S; }
+function worldY(row) { return TOP + row * S; }
+function center(col, row) { return [worldX(col) + S / 2, worldY(row) + S / 2]; }
+
+function floorColor(cell, level) {
+  const key = cell.kind === 'shadow' ? level.defaultFloor : cell.floor;
+  return FLOOR[key] ?? FLOOR[level.defaultFloor] ?? '#888';
+}
+
+function label(ctx, text, x, y, size, color) {
+  ctx.font = `700 ${size}px Segoe UI, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+}
+
+/** Flat debug map: floors, merged props, lights, routes, start and exit. */
+export function createDebugRenderer(ctx, canvas) {
+  return {
+    draw(world, frame) {
+      const dpr = canvas.width / CONFIG.logicalWidth;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
+      ctx.fillStyle = '#100d12';
+      ctx.fillRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
+      drawWorld(ctx, world);
+      drawHud(ctx, world, frame);
+      if (frame.input?.mouse.inside) {
+        const { x, y } = frame.input.mouse;
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x - 4, y - 4, 8, 8);
+      }
+    },
+  };
+}
+
+function drawWorld(ctx, world) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, TOP, CONFIG.logicalWidth, CONFIG.rows * S);
+  ctx.clip();
+  for (const row of world.tiles) {
+    for (const cell of row) drawCell(ctx, cell, world);
+  }
+  drawLights(ctx, world);
+  drawProps(ctx, world);
+  drawRoutes(ctx, world);
+  drawMarkers(ctx, world);
+  ctx.restore();
+}
+
+function drawCell(ctx, cell, world) {
+  const x = worldX(cell.col);
+  const y = worldY(cell.row);
+  if (cell.kind === 'wall') {
+    ctx.fillStyle = '#1a1418';
+    ctx.fillRect(x, y, S, S);
+    ctx.fillStyle = '#4e3d38';
+    ctx.fillRect(x, y, S, 5);
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillRect(x, y + S - 5, S, 5);
+    return;
+  }
+  if (cell.kind === 'glass') {
+    ctx.fillStyle = '#24343a';
+    ctx.fillRect(x, y, S, S);
+    ctx.fillStyle = 'rgba(190, 236, 242, 0.42)';
+    ctx.fillRect(x + 3, y, S - 6, S);
+    ctx.fillStyle = 'rgba(255,255,255,0.55)';
+    ctx.fillRect(x + 8, y, 3, S);
+    return;
+  }
+  const base = floorColor(cell, world);
+  ctx.fillStyle = base;
+  ctx.fillRect(x, y, S, S);
+  if (cell.kind === 'shadow') {
+    ctx.fillStyle = 'rgba(4, 6, 14, 0.62)';
+    ctx.fillRect(x, y, S, S);
+  }
+  if (cell.floor === '=') {
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath();
+    ctx.moveTo(x, y + 10); ctx.lineTo(x + S, y + 10);
+    ctx.moveTo(x, y + 22); ctx.lineTo(x + S, y + 22);
+    ctx.stroke();
+  }
+  if (cell.kind === 'water') {
+    ctx.fillStyle = '#178fa3';
+    ctx.fillRect(x, y, S, S);
+    const above = world.tiles[cell.row - 1]?.[cell.col];
+    if (!above || above.kind !== 'water') {
+      ctx.fillStyle = 'rgba(255,255,255,0.3)';
+      ctx.fillRect(x, y, S, 5);
+    }
+  }
+  if (cell.kind === 'column') {
+    ctx.fillStyle = '#2a2428';
+    ctx.beginPath();
+    ctx.arc(x + S / 2, y + S / 2, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#6a5c56';
+    ctx.stroke();
+  }
+  if (cell.kind === 'door') {
+    ctx.strokeStyle = '#e4c27a';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 4, y + 4, S - 8, S - 8);
+  }
+  if (cell.kind === 'keydoor') {
+    ctx.fillStyle = '#3a2a30';
+    ctx.fillRect(x + 6, y + 4, S - 12, S - 8);
+    ctx.fillStyle = '#ff4050';
+    ctx.fillRect(x + S - 10, y + 6, 4, 4);
+  }
+  if (cell.kind === 'hiding') drawHiding(ctx, cell, x, y);
+  if (cell.kind === 'masker') {
+    ctx.fillStyle = '#2a2030';
+    ctx.beginPath();
+    ctx.arc(x + S / 2, y + S / 2, 11, 0, Math.PI * 2);
+    ctx.fill();
+    label(ctx, 'M', x + S / 2, y + S / 2, 12, '#ffd0ea');
+  }
+  if (cell.kind === 'pickup') {
+    ctx.fillStyle = cell.char === '$' ? '#e4c27a' : '#8d3050';
+    ctx.beginPath();
+    ctx.arc(x + S / 2, y + S / 2, 9, 0, Math.PI * 2);
+    ctx.fill();
+    label(ctx, cell.char === '$' ? '$' : cell.char, x + S / 2, y + S / 2, 12, '#1a1208');
+  }
+  if (cell.kind === 'start' || cell.kind === 'exit') {
+    ctx.fillStyle = cell.kind === 'start' ? '#f0c14a' : '#1fad55';
+    ctx.fillRect(x + 2, y + 2, S - 4, S - 4);
+  }
+}
+
+function drawHiding(ctx, cell, x, y) {
+  if (cell.char === 'p') {
+    ctx.fillStyle = '#227246';
+    ctx.beginPath();
+    ctx.arc(x + S / 2, y + S / 2, 12, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+  ctx.fillStyle = cell.char === 'u' ? '#8d3a52' : cell.char === 'l' ? '#8a847a' : '#6a4b34';
+  ctx.fillRect(x + 4, y + 4, S - 8, S - 8);
+  label(ctx, cell.char.toUpperCase(), x + S / 2, y + S / 2, 12, '#fff');
+}
+
+function drawLights(ctx, world) {
+  for (const light of world.lights) {
+    const [cx, cy] = center(light.col, light.row);
+    const radius = light.radius * S;
+    if (light.broken) {
+      ctx.strokeStyle = '#ffb020';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 8, 0, Math.PI * 2);
+      ctx.stroke();
+      continue;
+    }
+    const alpha = light.dim ? 0.12 : 0.22;
+    const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+    gradient.addColorStop(0, hexAlpha(light.color, alpha));
+    gradient.addColorStop(1, hexAlpha(light.color, 0));
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    if (light.cone === 'east') {
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, radius, -0.45, 0.45);
+      ctx.closePath();
+    } else {
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    }
+    ctx.fill();
+    if (light.cone || light.type === 'underwater' || light.type === 'aquarium' || light.type === 'street' || light.type === 'city') continue;
+    ctx.fillStyle = light.color;
+    ctx.beginPath();
+    ctx.arc(cx, cy, light.type === 'bulb' ? 2.5 : 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function drawProps(ctx, world) {
+  for (const prop of world.props) {
+    const x = worldX(prop.col);
+    const y = worldY(prop.row);
+    const w = prop.w * S;
+    const h = prop.h * S;
+    const fill = prop.fill || PROP_FILL[prop.char] || '#667';
+    ctx.fillStyle = fill;
+    if (prop.tiles === prop.w * prop.h) {
+      ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
+      if (prop.height === 'tall') {
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.fillRect(x + 1, y + 1, w - 2, 5);
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.fillRect(x + 1, y + h - 7, w - 2, 6);
+      }
+    } else {
+      for (let row = prop.row; row < prop.row + prop.h; row += 1) {
+        for (let col = prop.col; col < prop.col + prop.w; col += 1) {
+          if (world.tiles[row][col].char !== prop.char) continue;
+          ctx.fillStyle = fill;
+          ctx.fillRect(worldX(col), worldY(row), S, S);
+        }
+      }
+    }
+    ctx.strokeStyle = prop.height === 'low' ? 'rgba(255,255,255,0.75)' : 'rgba(0,0,0,0.65)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash(prop.height === 'low' ? [5, 4] : []);
+    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    ctx.setLineDash([]);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x + 2, y + 2, w - 4, h - 4);
+    ctx.clip();
+    label(ctx, prop.label, x + w / 2, y + h / 2, h < 40 ? 10 : 13, '#fff');
+    if (prop.note?.plate) {
+      ctx.fillStyle = '#1a140c';
+      ctx.fillRect(x + 6, y + h - 16, 58, 12);
+      label(ctx, prop.note.plate, x + 35, y + h - 10, 8, '#f4f1ea');
+    }
+    ctx.restore();
+  }
+}
+
+function drawRoutes(ctx, world) {
+  world.guards.forEach((guard, index) => {
+    const color = GUARD_COLOR[index % GUARD_COLOR.length];
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2;
+    ctx.setLineDash([2, 5]);
+    ctx.beginPath();
+    guard.route.forEach((point, i) => {
+      const [x, y] = center(point.col, point.row);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    if (guard.route.length > 2) {
+      const [x, y] = center(guard.route[0].col, guard.route[0].row);
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    guard.route.forEach((point, i) => {
+      const [x, y] = center(point.col, point.row);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, y, i === 0 ? 8 : 5, 0, Math.PI * 2);
+      ctx.fill();
+      if (guard.route.length > 1) label(ctx, String(i + 1), x, y, 10, '#140e12');
+    });
+    const [hx, hy] = center(guard.route[0].col, guard.route[0].row);
+    label(ctx, guard.name.toUpperCase(), hx, hy - 16, 11, color);
+    const facing = DIR[guard.facing];
+    if (facing != null) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(hx, hy);
+      ctx.lineTo(hx + Math.cos(facing) * 16, hy + Math.sin(facing) * 16);
+      ctx.stroke();
+    }
+  });
+  for (const target of world.targets) {
+    const path = target.path ?? [];
+    if (path.length > 1) {
+      ctx.strokeStyle = 'rgba(232, 197, 107, 0.9)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      path.forEach((point, i) => {
+        const [x, y] = center(point.col, point.row);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    const home = path[0] ?? target.home;
+    if (!home) continue;
+    const [x, y] = center(home.col, home.row);
+    ctx.fillStyle = '#f2d48a';
+    ctx.beginPath();
+    ctx.moveTo(x, y - 8);
+    ctx.lineTo(x + 7, y + 6);
+    ctx.lineTo(x - 7, y + 6);
+    ctx.fill();
+  }
+}
+
+function drawMarkers(ctx, world) {
+  for (const moment of world.moments) {
+    const [x, y] = center(moment.col, moment.row);
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x - 7, y - 7, 14, 14);
+    label(ctx, moment.evidence, x, y - 16, 11, '#fff');
+  }
+  for (const cam of world.cctv) {
+    const [x, y] = center(cam.col, cam.row);
+    const angle = DIR[cam.sweep] ?? 0;
+    const half = (cam.sweepHalf * Math.PI) / 180;
+    ctx.fillStyle = 'rgba(120, 210, 255, 0.1)';
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.arc(x, y, 4.2 * S, angle - half, angle + half);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(190, 240, 255, 0.9)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(angle) * 36, y + Math.sin(angle) * 36);
+    ctx.stroke();
+    ctx.fillStyle = '#d8f4ff';
+    ctx.fillRect(x - 6, y - 4, 12, 8);
+    label(ctx, 'CCTV', x, y - 14, 10, '#d8f4ff');
+  }
+  for (const zone of world.zones ?? []) {
+    const [x, y] = center(zone.col, zone.row);
+    ctx.font = '700 15px Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(255,255,255,0.28)';
+    ctx.fillText(zone.name, x, y);
+  }
+  for (const light of world.lights) {
+    if (!light.label) continue;
+    const y = light.row <= 1 ? TOP + 20 : worldY(light.row) - 16;
+    label(ctx, light.label, worldX(light.col) + S / 2, y, 16, light.color);
+  }
+  if (world.start) badge(ctx, 'START', world.start.col, world.start.row, '#f0c14a');
+  if (world.exit) badge(ctx, 'EXIT', world.exit.col, world.exit.row, '#1fad55');
+}
+
+function badge(ctx, text, col, row, fill) {
+  ctx.font = '700 14px Segoe UI, sans-serif';
+  const width = ctx.measureText(text).width + 16;
+  const height = 20;
+  let x = worldX(col) + S / 2 - width / 2;
+  let y = worldY(row) + S / 2 - height / 2;
+  x = Math.max(6, Math.min(CONFIG.logicalWidth - width - 6, x));
+  y = Math.max(TOP + 4, Math.min(TOP + CONFIG.rows * S - height - 4, y));
+  ctx.fillStyle = fill;
+  ctx.fillRect(x, y, width, height);
+  ctx.fillStyle = '#140e10';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x + width / 2, y + height / 2);
+}
+
+function drawHud(ctx, world, frame) {
+  ctx.fillStyle = '#120e14';
+  ctx.fillRect(0, 0, CONFIG.logicalWidth, TOP);
+  ctx.fillRect(0, CONFIG.logicalHeight - CONFIG.hudBottom, CONFIG.logicalWidth, CONFIG.hudBottom);
+  ctx.fillStyle = '#e4c27a';
+  ctx.fillRect(0, TOP - 2, CONFIG.logicalWidth, 2);
+  ctx.fillRect(0, CONFIG.logicalHeight - CONFIG.hudBottom, CONFIG.logicalWidth, 2);
+  ctx.font = '700 12px Segoe UI, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#e4c27a';
+  ctx.fillText('EXPOSURE', 18, 24);
+  ctx.textAlign = 'center';
+  ctx.font = '700 22px Segoe UI, sans-serif';
+  ctx.fillStyle = '#f6f1e8';
+  ctx.fillText(world.name.toUpperCase(), CONFIG.logicalWidth / 2, 24);
+  const minutes = Math.floor(world.parSeconds / 60);
+  const seconds = String(world.parSeconds % 60).padStart(2, '0');
+  ctx.textAlign = 'right';
+  ctx.font = '700 16px Segoe UI, sans-serif';
+  ctx.fillStyle = '#e4c27a';
+  ctx.fillText(`PAR ${minutes}:${seconds}`, CONFIG.logicalWidth - 18, 24);
+  ctx.textAlign = 'left';
+  ctx.font = '600 14px Segoe UI, sans-serif';
+  ctx.fillStyle = '#d9d0c4';
+  ctx.fillText('WASD move    Shift sneak    Space sprint    RMB aim    LMB shoot    E use', 18, CONFIG.logicalHeight - 24);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = frame.review ? '#e4c27a' : '#8d8478';
+  ctx.fillText(frame.review ? 'REVIEW' : `SEED ${frame.seed}`, CONFIG.logicalWidth - 18, CONFIG.logicalHeight - 24);
+}
+
+function hexAlpha(hex, alpha) {
+  const value = hex.replace('#', '');
+  const r = parseInt(value.slice(0, 2), 16);
+  const g = parseInt(value.slice(2, 4), 16);
+  const b = parseInt(value.slice(4, 6), 16);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
