@@ -2,6 +2,7 @@ import { noteEvidencePhoto, restoreCheckpoint, syncAlertLevel, tickAlertJuice } 
 import { createCameras, updateCameras } from '../ai/cctv-camera.js';
 import { refreshGuardVision, updateGuardMinds } from '../ai/guard-brain.js';
 import { createHearing, updateHearing } from '../ai/hearing-and-noise.js';
+import { tickPatrol } from '../ai/patrol-routes.js';
 import { updateCameraCone } from '../ai/vision-cone.js';
 import { createPhotography, pinAim, updatePhotography } from '../player/camera-photography.js';
 import { refreshPreview } from '../player/photo-scoring.js';
@@ -10,7 +11,10 @@ import { createGadgets, updateGadgets } from '../player/gadgets.js';
 import { createRuby, updateRuby } from '../player/ruby-controller.js';
 import { createEarpiece, updateEarpiece } from '../story/earpiece-tofu.js';
 import { updateNpcGags } from '../story/npc-gags.js';
-import { createFollowCamera, snapFollowCamera, updateFollowCamera } from '../render/follow-camera.js';
+import { CONFIG } from '../config.js';
+import { createFollowCamera, placeFollowCamera, snapFollowCamera, updateFollowCamera, worldToScreen } from '../render/follow-camera.js';
+import { holdFloorIntro } from '../ui/floor-intro-banner.js';
+import { bootReadableUi, tickReadableUi } from '../ui/world-labels.js';
 import { createCast, updateRoutes } from './actor-roster.js';
 import { createStory, stageCameraShot, updateStory } from '../story/targets-and-moments.js';
 import { createDoorState, updateDoors } from './doors-and-keycards.js';
@@ -203,6 +207,7 @@ export function createPlaySession(world, save, pose, view) {
   };
   session.noteEvidence = (id) => noteEvidencePhoto(session, id);
   session.camera = createFollowCamera(session, view);
+  bootReadableUi(session, world);
   return session;
 }
 
@@ -253,6 +258,7 @@ export function updatePlaySession(session, input, world, save, dt) {
   decayJuice(session, real);
   tickAlertJuice(session, real);
   session.prompt = session.hiding.hint || session.disguise.hint || session.doors.hint || session.gadgets?.hint || '';
+  tickReadableUi(session, input, world, save, real);
 }
 
 /** Review shots: run the patrols, then optionally restage Ruby for a readable frame. */
@@ -277,4 +283,81 @@ export function fastForwardReview(session, input, world, save, seconds) {
       pinAim(session);
     }
   }
+}
+
+function guardTagFits(session, guard, x, y) {
+  if (guard.mind !== 'guard' || guard.x == null) return false;
+  if (Math.hypot(guard.x - x, guard.y - y) > 9) return false;
+  const point = worldToScreen(session.camera, guard.x * CONFIG.tileSize, CONFIG.hudTop + guard.y * CONFIG.tileSize);
+  return point.x > 160 && point.x < 980 && point.y > 170 && point.y < 700;
+}
+
+/** Walk patrols until three guard tags would sit in the safe rect. */
+function advancePatrols(session, world, x, y) {
+  const guards = (session.cast || []).filter((actor) => actor.mind === 'guard' && (actor.route || []).length >= 2);
+  const step = 0.25;
+  for (let t = 0; t < 700; t += step) {
+    for (const guard of guards) {
+      guard.age = (guard.age || 0) + step;
+      tickPatrol(guard, world, step, guard.walkSpeed || 1.6);
+    }
+    let ready = 0;
+    for (const guard of session.cast || []) if (guardTagFits(session, guard, x, y)) ready += 1;
+    if (ready >= 3) return;
+  }
+}
+
+function poseLobby(session, tactical) {
+  const ruby = session.ruby;
+  placeRuby(session, 8.4, 13.55);
+  ruby.hidden = false;
+  ruby.fade = 1;
+  ruby.aiming = false;
+  ruby.moving = false;
+  ruby.vx = 0;
+  ruby.vy = 0;
+  ruby.stance = 'sneak';
+  ruby.facing = -Math.PI / 2;
+  session.shotScene = false;
+  if (tactical) {
+    placeFollowCamera(session.camera, 20 * CONFIG.tileSize, CONFIG.hudTop + 11 * CONFIG.tileSize, 1, 1);
+  } else snapFollowCamera(session.camera, session);
+}
+
+function poseCover(session, world) {
+  const ruby = session.ruby;
+  const x = 29.4;
+  const y = 14.6;
+  placeFollowCamera(
+    session.camera,
+    28.5 * CONFIG.tileSize,
+    CONFIG.hudTop + 9.5 * CONFIG.tileSize,
+    1.3,
+    0,
+  );
+  advancePatrols(session, world, x, y);
+  placeRuby(session, x, y);
+  ruby.hidden = false;
+  ruby.hideSpot = null;
+  ruby.fade = 1;
+  ruby.stance = 'sneak';
+  ruby.moving = false;
+  ruby.aiming = true;
+  ruby.vx = 0;
+  ruby.vy = 0;
+  ruby.facing = Math.atan2(8 - y, 37 - x);
+  session.lens.t = 0;
+  session.lens.mm = 28;
+  if (session.photo) session.photo.raise = 1;
+  session.shotScene = true;
+  holdFloorIntro(true);
+  updateCameraCone(ruby, world.tiles, 0);
+  refreshPreview(session, world);
+}
+
+/** Review frames: lobby sneak, rooftop cover, or the Tab map. */
+export function applyReadableScene(session, world, scene) {
+  if (scene === 'lobby') poseLobby(session, false);
+  else if (scene === 'tactical') poseLobby(session, true);
+  else if (scene === 'cover') poseCover(session, world);
 }

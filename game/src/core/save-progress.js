@@ -20,6 +20,7 @@ function emptyProgress() {
       muted: false,
       difficulty: 'standard',
       hints: true,
+      legend: true,
     },
   };
 }
@@ -29,6 +30,7 @@ function cleanSettings(raw) {
   if (raw && raw.master == null && raw.volume != null) settings.master = raw.volume;
   settings.difficulty = normalizeDifficulty(settings.difficulty);
   settings.hints = settings.hints !== false;
+  settings.legend = settings.legend !== false;
   return settings;
 }
 

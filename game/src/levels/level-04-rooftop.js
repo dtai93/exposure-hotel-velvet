@@ -2,6 +2,10 @@
 export const level = {
   "id": 4,
   "name": "Rooftop Pool — Neon & Chlorine",
+  "introHook": {
+    "title": "Your camera has a cone too.",
+    "sub": "Shoot the scandal — never be seen."
+  },
   "parSeconds": 210,
   "defaultFloor": ":",
   "ambient": {
@@ -306,7 +310,7 @@ export const level = {
     {
       "id": "g1",
       "type": "security",
-      "name": "Guard",
+      "name": "Sal",
       "facing": "east",
       "route": [
         {
@@ -334,7 +338,7 @@ export const level = {
     {
       "id": "g2",
       "type": "security",
-      "name": "Guard",
+      "name": "Dee",
       "facing": "east",
       "route": [
         {

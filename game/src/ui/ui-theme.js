@@ -1,0 +1,147 @@
+/** Glass chip. x/y is the top-left, or the top-center when align is center. */
+export function drawChip(ctx, x, y, text, opts) {
+  return paintChip(ctx, x, y, text, opts);
+}
+
+/** Shared chip, type and screen rects for the stealth readouts. */
+
+const widthCache = new Map();
+let scratch = null;
+
+export const COLORS = {
+  text: '#F4EDE0',
+  secondary: '#B9AFA2',
+  gold: '#FFD36A',
+  goldLine: '#C9A35A',
+  safe: '#39E07A',
+  exit: '#2BFF88',
+  suspicious: '#FFB23E',
+  alert: '#FF3B3B',
+  deepAlert: '#D0102A',
+  camera: '#EAF6FF',
+  cameraEdge: '#9ED8FF',
+  hidden: '#7FD7FF',
+  disguised: '#D7B5FF',
+  noise: '#FFFFFF',
+  guardNoise: '#FF8A8A',
+  ghost: '#FFFFFF',
+  patrolDot: '#C9D3E0',
+  conePatrol: '#FF6A6A',
+  dim: '#E8D27A',
+  reading: '#9AA3AD',
+  panel: 'rgba(10,8,14,0.80)',
+  border: 'rgba(201,163,90,0.85)',
+  outline: 'rgba(0,0,0,0.85)',
+  pipEmpty: '#3A3440',
+};
+
+/** Logical 1280×800. Scale by canvas/1280 when the backbuffer is not that size. */
+export function layoutFor(width = 1280) {
+  const s = width / 1280;
+  const r = (x, y, w, h) => ({ x: x * s, y: y * s, w: w * s, h: h * s });
+  return {
+    scale: s,
+    topBar: r(0, 0, 1280, 48),
+    bottomBar: r(0, 752, 1280, 48),
+    legend: r(0, 724, 1016, 26),
+    watch: r(1016, 56, 264, 660),
+    banner: r(126, 56, 760, 82),
+    safe: r(0, 52, 1012, 668),
+    bannerCenterX: 506 * s,
+  };
+}
+
+export const LAYOUT = layoutFor(1280);
+
+export function UI_FONT(size, weight = 700) {
+  return `${weight} ${size}px "Segoe UI", "Helvetica Neue", Arial, sans-serif`;
+}
+
+export function UI_MONO(size, weight = 700) {
+  return `${weight} ${size}px Consolas, "Courier New", monospace`;
+}
+
+function scratchCtx() {
+  if (scratch) return scratch;
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 8;
+  canvas.height = 8;
+  scratch = canvas.getContext('2d');
+  return scratch;
+}
+
+/** Cached measureText. The map stays at or under 500 entries. */
+export function measureLabel(font, text, ctx) {
+  const key = `${font}\0${text}`;
+  const cached = widthCache.get(key);
+  if (cached != null) return cached;
+  const context = ctx || scratchCtx();
+  let width = String(text || '').length * 8;
+  if (context) {
+    context.font = font;
+    width = context.measureText(text || '').width;
+  }
+  if (widthCache.size >= 500) widthCache.delete(widthCache.keys().next().value);
+  widthCache.set(key, width);
+  return width;
+}
+
+/** 2px dark stroke, then the fill. No shadow. */
+export function drawTextOutlined(ctx, text, x, y, font, color) {
+  ctx.font = font;
+  ctx.lineJoin = 'round';
+  ctx.miterLimit = 2;
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = COLORS.outline;
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+}
+
+function round(ctx, x, y, w, h, radius) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+}
+
+/**
+ * Glass chip. x/y is the top-left, or the top-center when align is center.
+ * Returns the painted rect. icon(ctx, cx, cy) is optional.
+ */
+function paintChip(ctx, x, y, text, opts = {}) {
+  const size = opts.size || 16;
+  const font = opts.font || UI_FONT(size, 700);
+  const segments = opts.segments || [{ text, color: opts.color || COLORS.text }];
+  const full = segments.map((part) => part.text).join('');
+  const textW = measureLabel(font, full, ctx);
+  const iconW = opts.icon ? 16 : 0;
+  const gap = opts.icon ? 4 : 0;
+  const padX = opts.padX ?? 6;
+  const padY = opts.padY ?? 3;
+  const extra = opts.extraW || 0;
+  const w = Math.ceil(textW + iconW + gap + extra + padX * 2);
+  const h = Math.ceil(Math.max(size, 12) + padY * 2);
+  let left = x;
+  if (opts.align === 'center') left = x - w / 2;
+  else if (opts.align === 'right') left = x - w;
+  const top = y;
+  ctx.save();
+  ctx.globalAlpha = opts.alpha == null ? 1 : opts.alpha;
+  round(ctx, left, top, w, h, opts.radius ?? 6);
+  ctx.fillStyle = COLORS.panel;
+  ctx.fill();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = opts.border || COLORS.border;
+  ctx.stroke();
+  if (opts.icon) opts.icon(ctx, left + padX + 8, top + h / 2);
+  const textX = left + padX + iconW + gap;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  let cursor = textX;
+  for (const part of segments) {
+    drawTextOutlined(ctx, part.text, cursor, top + h / 2 + 0.5, font, part.color || COLORS.text);
+    cursor += measureLabel(font, part.text, ctx);
+  }
+  ctx.restore();
+  return { x: Math.round(left), y: Math.round(top), w, h };
+}

@@ -246,7 +246,7 @@ function prepareLight(raw, index, segments, tiles) {
     polygon,
     dynamic: isDynamic(raw),
     color: parseHex(raw.color),
-    power: (POWER[raw.type] ?? 0.45) * nominalGain(raw),
+    power: raw.intensity != null ? raw.intensity : (POWER[raw.type] ?? 0.45) * nominalGain(raw),
   };
 }
 
@@ -610,6 +610,17 @@ export function createLightingCompositor() {
     }
     const segments = collectSegments(world.tiles).concat(extraSegments(world));
     const rawLights = (world.lights ?? []).concat(windowLights(world.tiles));
+    const exit = world.exit;
+    if (exit && !rawLights.some((light) => Math.hypot((light.col ?? -99) - exit.col, (light.row ?? -99) - exit.row) < 1.5)) {
+      rawLights.push({
+        col: exit.col,
+        row: exit.row,
+        radius: 3,
+        type: 'exit',
+        color: '#2BFF88',
+        intensity: 0.5,
+      });
+    }
     const lights = rawLights.map((light, index) => prepareLight(light, index, segments, world.tiles));
     cache = {
       id: world.id,

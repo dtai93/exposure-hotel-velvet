@@ -193,10 +193,7 @@ export function drawHidingJuice(ctx, session, top) {
       }
       ctx.restore();
     }
-    if (spot.occupied) {
-      drawEye(ctx, x + 16, y + 14);
-      chip(ctx, x + 16, y - 8, 'HIDDEN', hiding.chip, '#7dffa1');
-    }
+    if (spot.occupied) drawEye(ctx, x + 16, y + 14);
   }
   for (const bit of hiding.particles) {
     ctx.globalAlpha = Math.max(0, bit.life / 0.45);

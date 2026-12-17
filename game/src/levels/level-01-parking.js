@@ -2,6 +2,10 @@
 export const level = {
   "id": 1,
   "name": "P2 — Sublevel Shadows",
+  "introHook": {
+    "title": "Shadows hide you.",
+    "sub": "Light gives you away — stay in the dark."
+  },
   "parSeconds": 150,
   "defaultFloor": "c",
   "ambient": {
@@ -238,7 +242,7 @@ export const level = {
     {
       "id": "g1",
       "type": "security",
-      "name": "Guard",
+      "name": "Sal",
       "facing": "east",
       "route": [
         {
@@ -266,7 +270,7 @@ export const level = {
     {
       "id": "g2",
       "type": "security",
-      "name": "Guard",
+      "name": "Dee",
       "facing": "east",
       "route": [
         {

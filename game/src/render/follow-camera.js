@@ -146,6 +146,21 @@ export function updateFollowCamera(cam, session, input, dt) {
   cam.blend = Math.max(0, Math.min(1, (ZOOM_IN - cam.zoom) / (ZOOM_IN - ZOOM_OUT)));
 }
 
+/** Park the camera on a world pixel. blend 0 is gameplay; 1 is the Tab map. */
+export function placeFollowCamera(cam, worldX, worldY, zoom, blend) {
+  if (!cam) return;
+  const z = Math.min(ZOOM_IN, Math.max(ZOOM_OUT, zoom || ZOOM_IN));
+  const clamped = clampCenter(worldX, worldY, z);
+  cam.lockedOverview = false;
+  cam.x = clamped.x;
+  cam.y = clamped.y;
+  cam.zoom = z;
+  cam.vx = 0;
+  cam.vy = 0;
+  cam.vz = 0;
+  cam.blend = blend == null ? (ZOOM_IN - z) / (ZOOM_IN - ZOOM_OUT) : blend;
+}
+
 /** World pixels, centred on the playfield. HUD is drawn after this restore. */
 export function applyFollowCamera(ctx, cam) {
   ctx.translate(PLAY_X, PLAY_Y);

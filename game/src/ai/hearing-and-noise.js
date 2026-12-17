@@ -1,5 +1,6 @@
 /** Footstep rings, coin / shutter / flash hooks, and cycling noise maskers. */
 import { CONFIG } from '../config.js';
+import { worldToScreen } from '../render/follow-camera.js';
 import { cellAt, footstepRadius, sightIsClear } from '../world/tile-grid.js';
 
 const LIFE = CONFIG.noise.ringLife;
@@ -315,52 +316,88 @@ export function drawHearingFloor(ctx, session) {
   ctx.restore();
 }
 
-function roundDisc(ctx, x, y, r) {
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
+function screenEdgeFade(x, y) {
+  const margin = Math.min(x, 1280 - x, y - 48, 752 - y);
+  if (margin >= 72) return 1;
+  if (margin <= 0) return 0;
+  return margin / 72;
 }
 
-/** Note icon, countdown ring, soft mask radius, and the MASKED chip over Ruby. */
-export function drawHearingChrome(ctx, session) {
+/** Thin beige arc. Only while Ruby is close, and it fades before the screen edge. */
+function drawMaskerRing(ctx, session, masker) {
+  const ruby = session.ruby;
+  if (!ruby || !masker.active) return;
+  if (Math.hypot(masker.x - ruby.x, masker.y - ruby.y) > masker.radius + 3) return;
+  const zoom = session.camera?.zoom || 1;
+  const pulse = 0.75 + 0.25 * Math.sin((session.hearing?.clock || 0) * 1.3);
+  const radius = masker.radius * S;
+  const cx = px(masker.x);
+  const cy = py(masker.y);
+  const steps = 36;
+  ctx.save();
+  ctx.lineWidth = 1 / zoom;
+  ctx.lineCap = 'butt';
+  for (let i = 0; i < steps; i += 2) {
+    const a0 = (i / steps) * Math.PI * 2;
+    const a1 = ((i + 0.7) / steps) * Math.PI * 2;
+    const x0 = cx + Math.cos(a0) * radius;
+    const y0 = cy + Math.sin(a0) * radius;
+    const x1 = cx + Math.cos(a1) * radius;
+    const y1 = cy + Math.sin(a1) * radius;
+    const mid = session.camera
+      ? worldToScreen(session.camera, (x0 + x1) / 2, (y0 + y1) / 2)
+      : { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+    const alpha = Math.min(0.25, 0.2 * pulse * screenEdgeFade(mid.x, mid.y));
+    if (alpha < 0.02) continue;
+    ctx.strokeStyle = `rgba(232, 214, 180, ${alpha.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** 34px note sitting just above the prop, nudged if someone is standing on it. */
+function drawMaskerBadge(ctx, session, masker) {
+  const zoom = Math.max(0.75, session.camera?.zoom || 1);
+  let lift = 0;
+  const people = [session.ruby, ...(session.cast || [])];
+  for (const actor of people) {
+    if (actor?.x == null) continue;
+    if (Math.hypot(actor.x - masker.x, actor.y - masker.y) < 0.85) lift = 18;
+  }
+  const x = px(masker.x);
+  const y = py(masker.y) - 15 - lift;
+  const label = masker.constant ? 'ON' : `${Math.ceil(masker.countdown)}s`;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1 / zoom, 1 / zoom);
+  ctx.fillStyle = 'rgba(12, 8, 14, 0.9)';
+  ctx.beginPath();
+  ctx.roundRect(-17, -32, 34, 30, 8);
+  ctx.fill();
+  ctx.lineWidth = 1.25;
+  ctx.strokeStyle = masker.active ? '#ffd56a' : 'rgba(190, 190, 200, 0.7)';
+  ctx.stroke();
+  ctx.font = '700 12px Segoe UI, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = masker.active ? '#ffe7a8' : '#c8c4be';
+  ctx.fillText('♪', 0, -22);
+  ctx.font = '700 10px Segoe UI, sans-serif';
+  ctx.fillText(label, 0, -10);
+  ctx.restore();
+}
+
+/** Note icon, countdown, a close-range mask ring, and the MASKED chip over Ruby. */
+export function drawHearingChrome(ctx, session, frame) {
   const hearing = session?.hearing;
-  if (!hearing) return;
+  if (!hearing || frame?.hideChrome) return;
   ctx.save();
   for (const masker of hearing.maskers) {
-    const x = px(masker.x);
-    const y = py(masker.y);
-    if (masker.active) {
-      ctx.beginPath();
-      ctx.arc(x, y, masker.radius * S, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(255, 214, 120, 0.28)';
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([5, 6]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
-    const iconY = y - 22;
-    roundDisc(ctx, x, iconY, 13);
-    ctx.fillStyle = 'rgba(12, 8, 14, 0.92)';
-    ctx.fill();
-    ctx.lineWidth = 3.4;
-    ctx.strokeStyle = masker.active ? '#ffd56a' : 'rgba(190, 190, 200, 0.55)';
-    ctx.beginPath();
-    const sweep = masker.constant ? 1 : Math.max(0.05, masker.phase);
-    ctx.arc(x, iconY, 13, -Math.PI / 2, -Math.PI / 2 + sweep * Math.PI * 2);
-    ctx.stroke();
-    ctx.font = '700 15px Segoe UI, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = masker.active ? '#ffe7a8' : '#c8c4be';
-    ctx.fillText('♪', x, iconY + 0.5);
-    const label = masker.constant ? 'ON' : `${Math.ceil(masker.countdown)}s`;
-    ctx.font = '700 11px Segoe UI, sans-serif';
-    const plate = ctx.measureText(label).width + 10;
-    ctx.fillStyle = 'rgba(10, 8, 12, 0.9)';
-    ctx.beginPath();
-    ctx.roundRect(x - plate / 2, iconY + 16, plate, 14, 6);
-    ctx.fill();
-    ctx.fillStyle = masker.active ? '#ffe7a8' : '#d5d0c8';
-    ctx.fillText(label, x, iconY + 23);
+    drawMaskerRing(ctx, session, masker);
+    drawMaskerBadge(ctx, session, masker);
   }
   const ruby = session.ruby;
   if (ruby && hearing.masked > 0.04 && ruby.px != null) {

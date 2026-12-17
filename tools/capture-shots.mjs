@@ -177,7 +177,7 @@ async function openSession(port) {
     mobile: false,
   }, sessionId);
 
-  async function goto(path) {
+  async function goto(path, readyMs = 8000) {
     generation += 1;
     let loaderId = '';
     let settled = false;
@@ -196,7 +196,7 @@ async function openSession(port) {
     if (!loaderId) throw new Error(`navigate failed ${path}`);
     await loaded;
     const started = Date.now();
-    while (Date.now() - started < 8000) {
+    while (Date.now() - started < readyMs) {
       const result = await cdp.send('Runtime.evaluate', {
         expression: 'Boolean(window.__EXPOSURE__ && window.__EXPOSURE__.ready)',
         returnByValue: true,
@@ -218,16 +218,18 @@ async function openSession(port) {
     return errors.filter((item) => item.generation === generation).map((item) => item.text);
   }
 
-  async function png() {
+  async function png(scale = 1) {
     const shot = await cdp.send('Page.captureScreenshot', {
       format: 'png',
       captureBeyondViewport: false,
-      clip: { x: 0, y: 0, width: 1280, height: 800, scale: 1 },
+      clip: { x: 0, y: 0, width: 1280, height: 800, scale },
     }, sessionId);
     const bytes = Buffer.from(shot.data, 'base64');
     const width = bytes.readUInt32BE(16);
     const height = bytes.readUInt32BE(20);
-    if (width !== 1280 || height !== 800) throw new Error(`screenshot is ${width}x${height}`);
+    const expectW = Math.round(1280 * scale);
+    const expectH = Math.round(800 * scale);
+    if (width !== expectW || height !== expectH) throw new Error(`screenshot is ${width}x${height}`);
     return bytes;
   }
 
@@ -425,8 +427,41 @@ async function main() {
         writeFileSync(file, await session.jpegUnder(256 * 1024));
         console.log('wrote', file, statSync(file).size);
       }
+    } else if (mode === '--scene') {
+      const dir = process.argv[3];
+      if (!dir) throw new Error('--scene needs a directory');
+      mkdirSync(dir, { recursive: true });
+      const jobs = [
+        ['/?level=2&review=1&scene=lobby', 'level-02.png', 1],
+        ['/?level=4&review=1&scene=cover', 'level-04.png', 1],
+        ['/?level=4&review=1&scene=cover', 'level-04-small.png', 0.6],
+        ['/?level=2&review=1&scene=tactical', 'level-02-tactical.png', 1],
+      ];
+      for (const [path, name, scale] of jobs) {
+        await session.goto(path, path.includes('scene=cover') ? 20000 : 8000);
+        await sleep(300);
+        const list = session.pageErrors();
+        if (list.length) {
+          failPage(path, list);
+          failed = true;
+          continue;
+        }
+        const file = join(dir, name);
+        writeFileSync(file, await session.png(scale));
+        console.log('wrote', file);
+      }
+      const auditPath = '/?level=4&audit=1';
+      await session.goto(auditPath, 12000);
+      await sleep(200);
+      const auditErrors = session.pageErrors();
+      if (auditErrors.length) {
+        failPage(auditPath, auditErrors);
+        failed = true;
+      }
+      const auditText = await session.evaluate('window.__EXPOSURE__ && window.__EXPOSURE__.auditText || ""');
+      console.log(auditText || 'audit produced no text');
     } else {
-      throw new Error('use --smoke, --review <dir>, or --shots');
+      throw new Error('use --smoke, --review <dir>, --shots, or --scene <dir>');
     }
   } finally {
     await session.close();

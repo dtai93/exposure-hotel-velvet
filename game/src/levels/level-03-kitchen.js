@@ -2,6 +2,10 @@
 export const level = {
   "id": 3,
   "name": "Back of House — Kitchen & Laundry",
+  "introHook": {
+    "title": "Steal a uniform.",
+    "sub": "Staff never look twice — guards might."
+  },
   "parSeconds": 210,
   "defaultFloor": "t",
   "ambient": {
@@ -198,7 +202,7 @@ export const level = {
     {
       "id": "g1",
       "type": "security",
-      "name": "Guard",
+      "name": "Sal",
       "facing": "east",
       "route": [
         {
@@ -226,7 +230,7 @@ export const level = {
     {
       "id": "g2",
       "type": "security",
-      "name": "Guard",
+      "name": "Dee",
       "facing": "east",
       "route": [
         {

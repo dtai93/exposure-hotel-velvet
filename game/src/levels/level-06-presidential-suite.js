@@ -2,6 +2,10 @@
 export const level = {
   "id": 6,
   "name": "The Presidential Suite — Final Exposure",
+  "introHook": {
+    "title": "One last exposure.",
+    "sub": "Get the proof. Get out unseen."
+  },
   "parSeconds": 270,
   "defaultFloor": "_",
   "ambient": {
@@ -188,7 +192,7 @@ export const level = {
     {
       "id": "g1",
       "type": "security",
-      "name": "Guard",
+      "name": "Sal",
       "facing": "east",
       "route": [
         {

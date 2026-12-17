@@ -13,7 +13,8 @@ import { runSmokeDrill } from './core/smoke-drill.js';
 import { presentReviewVoices } from './story/earpiece-tofu.js';
 import { restoreCheckpoint } from './ai/alert-network.js';
 import { evidenceComplete, touchExit } from './story/targets-and-moments.js';
-import { createPlaySession, fastForwardReview, restartPlaySession, updatePlaySession } from './world/play-session.js';
+import { applyReadableScene, createPlaySession, fastForwardReview, restartPlaySession, updatePlaySession } from './world/play-session.js';
+import { auditReadableLabels } from './ui/label-audit.js';
 import { createHotelAudio } from './audio/sound-effects.js';
 import { createTitleScreen } from './ui/screen-title.js';
 import { createLevelSelect } from './ui/screen-level-select.js';
@@ -50,6 +51,8 @@ const debug = params.get('debug') === '1';
 const pose = params.get('pose') || '';
 const view = params.get('view') || '';
 const smoke = params.get('smoke') === '1';
+const scene = params.get('scene') || '';
+const audit = params.get('audit') === '1';
 const seed = Number(params.get('seed') ?? '1') || 1;
 const screen = params.get('screen') || '';
 
@@ -274,13 +277,16 @@ bootScene();
 if (scenes.name === 'level') {
   paint(1);
   if (review) {
+    if (scene === 'cover') live.session.ruby.hidden = true;
     const reviewAt = [0, 6.5, 3.05, 2.4, 5.2, 6.2, 6.4];
     const seconds = reviewAt[levelId] || 5;
     fastForwardReview(live.session, input, live.world, save, seconds);
     frameState.simTime += seconds;
     presentReviewVoices(live.session, live.world);
+    if (scene) applyReadableScene(live.session, live.world, scene);
     paint(1);
   }
+  if (audit) auditReadableLabels(live.session, live.world, save);
 } else {
   fitCanvas();
   scenes.render(1);

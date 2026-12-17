@@ -2,6 +2,10 @@
 export const level = {
   "id": 5,
   "name": "VIP Corridor — The Velvet Mile",
+  "introHook": {
+    "title": "Bug a door.",
+    "sub": "Hear the plan before they move."
+  },
   "parSeconds": 240,
   "defaultFloor": ",",
   "ambient": {
@@ -267,7 +271,7 @@ export const level = {
     {
       "id": "g2",
       "type": "security",
-      "name": "Guard",
+      "name": "Sal",
       "facing": "east",
       "route": [
         {

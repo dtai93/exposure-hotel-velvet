@@ -140,10 +140,6 @@ function drawGuardRoute(ctx, session, guard, color, zoom) {
       screenTag(ctx, x, y - 12, `${nextEta.toFixed(1)}s`, '#f6f1e8', zoom);
     }
   });
-  if (guard.px != null && !hudCovers(session, guard.px, guard.py - 30)) {
-    const name = String(guard.name || 'GUARD').toUpperCase();
-    screenTag(ctx, guard.px, guard.py - 30, name, color, zoom);
-  }
 }
 
 function scheduleLabel(moment) {

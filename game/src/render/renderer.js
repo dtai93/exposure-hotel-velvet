@@ -11,6 +11,15 @@ import { drawHidingJuice } from '../world/hiding-spots.js';
 import { drawAimWorld, drawPhotoChrome, stampPendingPhoto } from '../player/camera-photography.js';
 import { drawCameraHud, drawViewfinderChrome } from '../ui/hud-camera-overlay.js';
 import { drawTacticalDim, drawTacticalOverlay } from '../ui/tactical-view.js';
+import { drawFloorIntroBanner } from '../ui/floor-intro-banner.js';
+import { drawLegendStrip } from '../ui/legend-strip.js';
+import {
+  collectWorldLabels,
+  drawExitGlow,
+  drawWorldLabels,
+  labelSafe,
+  layoutWorldLabels,
+} from '../ui/world-labels.js';
 import { refreshPreview } from '../player/photo-scoring.js';
 import { drawUniforms } from '../player/disguise.js';
 import { drawAlertOverlay } from './alert-overlay.js';
@@ -148,11 +157,12 @@ export function createDebugRenderer(ctx, canvas) {
         drawNpcGags(ctx, session, time);
         drawGadgetWorld(ctx, session, frame.input, time);
         drawCameraBodies(ctx, session);
-        drawHearingChrome(ctx, session);
+        drawHearingChrome(ctx, session, frame);
         drawAlertNet(ctx, session);
         drawHidingJuice(ctx, session, TOP);
         drawStoryMarks(ctx, session, world, time);
         drawAimWorld(ctx, session);
+        if (!frame.hideChrome) drawExitGlow(ctx, world, session.time || time);
         const blend = camera?.blend || 0;
         drawTacticalDim(ctx, session);
         drawTacticalOverlay(ctx, session);
@@ -179,6 +189,14 @@ export function createDebugRenderer(ctx, canvas) {
         drawPhotoChrome(ctx, session, time);
         drawEarpiece(ctx, session);
         drawGadgetHud(ctx, session);
+      }
+      if (session && !frame.hideChrome) {
+        const labels = collectWorldLabels({ session, world, shotScene: session.shotScene });
+        const placed = layoutWorldLabels(labels, session.camera, labelSafe(session));
+        drawWorldLabels(ctx, placed, session.ui?.time || 0);
+        drawLegendStrip(ctx, { session, save: frame.save });
+        const bannerMinX = session.ruby?.aiming ? 332 : 0;
+        drawFloorIntroBanner(ctx, session.ui?.time || 0, bannerMinX);
       }
     },
   };

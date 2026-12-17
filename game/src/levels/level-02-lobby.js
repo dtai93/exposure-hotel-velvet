@@ -2,6 +2,10 @@
 export const level = {
   "id": 2,
   "name": "The Lobby — Velvet Welcome",
+  "introHook": {
+    "title": "Learn the patrols.",
+    "sub": "Every floor has an unseen route to the EXIT."
+  },
   "parSeconds": 180,
   "defaultFloor": ":",
   "ambient": {
@@ -189,7 +193,7 @@ export const level = {
     {
       "id": "g2",
       "type": "security",
-      "name": "Guard",
+      "name": "Sal",
       "facing": "east",
       "route": [
         {
