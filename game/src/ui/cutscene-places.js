@@ -49,6 +49,96 @@ function lamp(ctx, x, y) {
   ctx.fillRect(x - 3, y, 6, 28);
 }
 
+function monitor(ctx, x, y, mw, mh, paint) {
+  ctx.fillStyle = '#14181e';
+  ctx.beginPath();
+  ctx.roundRect(x, y, mw, mh, 6);
+  ctx.fill();
+  ctx.fillStyle = '#07090d';
+  ctx.fillRect(x + 7, y + 7, mw - 14, mh - 18);
+  paint(x + 7, y + 7, mw - 14, mh - 18);
+  ctx.fillStyle = '#2c323a';
+  ctx.fillRect(x + mw * 0.5 - 14, y + mh - 9, 28, 6);
+}
+
+/** Tofu's cargo van: dim shell, ceiling LED, two live screens. */
+function paintVan(ctx, w, h) {
+  sky(ctx, w, h, '#080a10', '#14161c');
+  ctx.fillStyle = '#10141a';
+  for (let i = 0; i < 7; i += 1) ctx.fillRect(0, 22 + i * (h * 0.08), w, 2);
+  const wash = ctx.createLinearGradient(0, 0, 0, 42);
+  wash.addColorStop(0, 'rgba(90, 255, 214, 0.28)');
+  wash.addColorStop(1, 'rgba(90, 255, 214, 0)');
+  ctx.fillStyle = wash;
+  ctx.fillRect(0, 0, w, 42);
+  ctx.save();
+  ctx.shadowColor = '#5ef0d0';
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = '#d8fff6';
+  ctx.fillRect(14, 8, w - 28, 3);
+  ctx.restore();
+  const mw = w * 0.4;
+  const mh = h * 0.46;
+  const my = 22;
+  monitor(ctx, w * 0.05, my, mw, mh, (x, y, sw, sh) => {
+    ctx.fillStyle = '#06140f';
+    ctx.fillRect(x, y, sw, sh);
+    ctx.fillStyle = '#62ffb4';
+    ctx.font = '12px Consolas, monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    const rows = ['> link earpiece', '  signal  STRONG', '  cam 04   LIVE', '  door    LOCKED', '  spoof   ready'];
+    rows.forEach((row, i) => ctx.fillText(row, x + 8, y + 8 + i * 16));
+    ctx.fillStyle = 'rgba(98, 255, 180, 0.85)';
+    ctx.fillRect(x + 8, y + 8 + rows.length * 16, 8, 12);
+  });
+  monitor(ctx, w * 0.52, my, mw, mh, (x, y, sw, sh) => {
+    const g = ctx.createLinearGradient(x, y, x, y + sh);
+    g.addColorStop(0, '#123044');
+    g.addColorStop(1, '#081018');
+    ctx.fillStyle = g;
+    ctx.fillRect(x, y, sw, sh);
+    ctx.strokeStyle = 'rgba(160, 214, 255, 0.7)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x + 10, y + sh * 0.55);
+    ctx.lineTo(x + sw * 0.7, y + sh * 0.48);
+    ctx.lineTo(x + sw - 12, y + sh * 0.62);
+    ctx.moveTo(x + sw * 0.38, y + 10);
+    ctx.lineTo(x + sw * 0.46, y + sh - 16);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(160, 214, 255, 0.35)';
+    ctx.strokeRect(x + 8, y + 8, sw - 16, sh - 20);
+    ctx.fillStyle = '#ff5b6a';
+    ctx.beginPath();
+    ctx.arc(x + sw * 0.64, y + sh * 0.46, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#e7f4ff';
+    ctx.font = '12px Consolas, monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'bottom';
+    ctx.fillText('HOTEL VELVET', x + 10, y + sh - 6);
+  });
+  ctx.fillStyle = '#16120f';
+  ctx.fillRect(0, h * 0.74, w, h * 0.26);
+  ctx.fillStyle = '#3a322c';
+  ctx.fillRect(0, h * 0.72, w, 6);
+  ctx.fillStyle = 'rgba(90, 150, 255, 0.45)';
+  ctx.fillRect(w * 0.05, h * 0.72 - 4, w * 0.87, 3);
+  const canX = w * 0.78;
+  const canY = h * 0.8;
+  ctx.fillStyle = '#2ee0a0';
+  ctx.beginPath();
+  ctx.roundRect(canX, canY, 20, 32, 4);
+  ctx.fill();
+  ctx.fillStyle = '#123028';
+  ctx.fillRect(canX, canY, 20, 6);
+  ctx.fillStyle = '#e23b4a';
+  ctx.beginPath();
+  ctx.roundRect(canX - 28, canY + 8, 16, 24, 3);
+  ctx.fill();
+}
+
 export function paintPlace(ctx, place, w, h, time) {
   if (place === 'office') {
     sky(ctx, w, h, '#101820', '#243044');
@@ -157,19 +247,7 @@ export function paintPlace(ctx, place, w, h, time) {
     ctx.arc(cx + 84, cy + 28, 4, 0, Math.PI * 2);
     ctx.fill();
   } else if (place === 'van') {
-    sky(ctx, w, h, '#070b14', '#162033');
-    windowGrid(ctx, 10, 10, w - 20, h * 0.42, 5, 2, (c, r) => (c % 2 === r % 2 ? '#ffb45a' : '#16324a'));
-    ctx.fillStyle = '#1a1c22';
-    ctx.fillRect(0, h * 0.48, w, h * 0.52);
-    ctx.fillStyle = '#39d6c2';
-    ctx.fillRect(w * 0.55, h * 0.58, 70, 46);
-    ctx.fillStyle = '#06221c';
-    ctx.fillRect(w * 0.58, h * 0.62, 54, 6);
-    ctx.fillRect(w * 0.58, h * 0.72, 36, 4);
-    ctx.fillStyle = '#e23b4a';
-    ctx.fillRect(18, h * 0.7, 28, 18);
-    ctx.fillStyle = '#f0c14a';
-    ctx.fillRect(50, h * 0.74, 22, 16);
+    paintVan(ctx, w, h);
   } else if (place === 'parking') {
     sky(ctx, w, h, '#12161c', '#2a3038');
     ctx.fillStyle = '#3a4048';
