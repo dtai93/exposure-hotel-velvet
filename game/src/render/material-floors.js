@@ -88,20 +88,18 @@ function cellsWith(world, key) {
 
 const MARBLE = {
   2: {
-    base: '#f1ece3',
-    warm: 'rgba(206, 176, 142, 0.2)',
-    cool: 'rgba(168, 182, 192, 0.12)',
-    vein: 'rgba(118, 112, 104, 0.28)',
-    halo: 'rgba(140, 134, 126, 0.22)',
-    gold: 'rgba(168, 130, 66, 0.72)',
+    base: '#f7f4ee',
+    cloud: 'rgba(168, 174, 182, 0.14)',
+    mist: 'rgba(255, 252, 248, 0.22)',
+    vein: 'rgba(154, 160, 168, 0.34)',
+    gold: 'rgba(186, 158, 104, 0.42)',
   },
   6: {
-    base: '#f6f1e7',
-    warm: 'rgba(214, 186, 150, 0.18)',
-    cool: 'rgba(176, 188, 198, 0.11)',
-    vein: 'rgba(116, 108, 98, 0.26)',
-    halo: 'rgba(142, 134, 122, 0.2)',
-    gold: 'rgba(176, 140, 72, 0.7)',
+    base: '#f8f5ef',
+    cloud: 'rgba(162, 170, 178, 0.13)',
+    mist: 'rgba(255, 253, 250, 0.2)',
+    vein: 'rgba(148, 156, 164, 0.32)',
+    gold: 'rgba(190, 164, 108, 0.4)',
   },
 };
 
@@ -109,20 +107,20 @@ function veinJoints(x, y, angle, length, seed, salt) {
   const joints = [{ x, y, ang: angle }];
   let px = x;
   let py = y;
-  const steps = 8;
+  const steps = 7;
   const step = length / steps;
-  const waves = 0.9 + hash01(salt, seed, 1) * 0.7;
-  const amp = 0.22 + hash01(salt, seed, 2) * 0.2;
+  const waves = 0.7 + hash01(salt, seed, 1) * 0.5;
+  const amp = 0.06 + hash01(salt, seed, 2) * 0.08;
   for (let s = 0; s < steps; s += 1) {
-    const jitter = (hash01(salt + s * 3, seed, 5) - 0.5) * 0.1;
+    const jitter = (hash01(salt + s * 3, seed, 5) - 0.5) * 0.05;
     const ang = angle + Math.sin((s / steps) * Math.PI * waves) * amp + jitter;
     const nx = px + Math.cos(ang) * step;
     const ny = py + Math.sin(ang) * step;
     joints.push({
       x: nx,
       y: ny,
-      cx: (px + nx) / 2 + (hash01(s, salt, seed + 2) - 0.5) * 3,
-      cy: (py + ny) / 2 + (hash01(salt, s, seed + 4) - 0.5) * 3,
+      cx: (px + nx) / 2 + (hash01(s, salt, seed + 2) - 0.5) * 1.4,
+      cy: (py + ny) / 2 + (hash01(salt, s, seed + 4) - 0.5) * 1.4,
       ang,
     });
     px = nx;
@@ -145,21 +143,21 @@ function strokeJoints(ctx, joints, color, width) {
   }
 }
 
-function paintOneVein(ctx, x, y, angle, length, width, color, halo, gold, seed, salt, depth) {
+function paintOneVein(ctx, x, y, angle, length, width, color, gold, seed, salt, depth) {
   const joints = veinJoints(x, y, angle, length, seed, salt);
-  strokeJoints(ctx, joints, halo, width + 8);
   strokeJoints(ctx, joints, color, width);
-  if (gold) strokeJoints(ctx, joints, gold, 0.9);
-  if (depth >= 1 || hash01(salt, seed, 11) < 0.84) return;
+  if (gold) strokeJoints(ctx, joints, gold, 0.6);
+  if (depth >= 1 || hash01(salt, seed, 11) < 0.62) return;
   const joint = joints[4] ?? joints[joints.length - 2];
   const sign = hash01(salt, seed, 6) > 0.5 ? 1 : -1;
+  const fork = 0.38 + hash01(salt, seed, 12) * 0.35;
   paintOneVein(
-    ctx, joint.x, joint.y, joint.ang + sign * 0.14, length * 0.55,
-    width * 0.62, color, halo, null, seed, salt + 90, depth + 1,
+    ctx, joint.x, joint.y, joint.ang + sign * fork, length * 0.4,
+    Math.max(0.75, width * 0.55), color, null, seed, salt + 90, depth + 1,
   );
 }
 
-/** Each 2×2-tile slab picks a vein direction. Strokes are soft, wavy, and blurred. */
+/** One to three thin grey veins on each 2×2-tile slab. No fat halo. */
 function paintMarbleVeins(ctx, seed, look) {
   const layer = document.createElement('canvas');
   layer.width = MAP_W;
@@ -168,28 +166,24 @@ function paintMarbleVeins(ctx, seed, look) {
   const slab = 64;
   for (let sy = 0; sy < MAP_H; sy += slab) {
     for (let sx = 0; sx < MAP_W; sx += slab) {
-      if (hash01(sx, sy, seed + 20) < 0.52) continue;
+      const roll = hash01(sx, sy, seed + 20);
+      const count = roll > 0.84 ? 3 : roll > 0.42 ? 2 : 1;
       const region = hash01((sx / 192) | 0, (sy / 192) | 0, seed) * Math.PI;
-      const dir = region + (hash01(sx, sy, seed + 3) - 0.5) * 0.55;
-      const count = 1;
       for (let i = 0; i < count; i += 1) {
-        const x = sx + hash01(i, sx, seed + 2) * slab;
-        const y = sy + hash01(sy, i, seed + 3) * slab;
-        const ang = dir + (hash01(i + sx, sy, seed + 4) - 0.5) * 0.2;
-        const len = 78 + hash01(i, sx + sy, seed + 8) * 40;
-        const width = 2.1 + hash01(i, sy, seed + 7) * 1.6;
-        const gold = hash01(i, sx + 3, seed + 6) > 0.78 ? look.gold : null;
+        const x = sx + 8 + hash01(i, sx, seed + 2) * (slab - 16);
+        const y = sy + 8 + hash01(sy, i, seed + 3) * (slab - 16);
+        const ang = region + (hash01(i + sx, sy, seed + 4) - 0.5) * 0.85;
+        const len = 28 + hash01(i, sx + sy, seed + 8) * 30;
+        const width = 1 + hash01(i, sy, seed + 7) * 0.85;
+        const gold = hash01(i, sx + 3, seed + 6) > 0.88 ? look.gold : null;
         paintOneVein(
-          pen, x, y, ang, len, width, look.vein, look.halo, gold,
+          pen, x, y, ang, len, width, look.vein, gold,
           seed + i * 17, (sx + sy + i * 13) | 0, 0,
         );
       }
     }
   }
-  ctx.save();
-  ctx.filter = 'blur(1.7px)';
   ctx.drawImage(layer, 0, 0);
-  ctx.restore();
 }
 
 function paintAggregate(ctx, cells, seed, cool) {
@@ -321,12 +315,12 @@ function paintMarble(ctx, world, _cells, seed) {
   const look = MARBLE[world.id] ?? MARBLE[2];
   ctx.fillStyle = look.base;
   ctx.fillRect(0, 0, MAP_W, MAP_H);
-  for (let i = 0; i < 11; i += 1) {
+  for (let i = 0; i < 8; i += 1) {
     const x = hash01(i, seed, 1) * MAP_W;
     const y = hash01(i, seed, 2) * MAP_H;
-    const r = 70 + hash01(i, seed, 3) * 130;
+    const r = 110 + hash01(i, seed, 3) * 170;
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, i % 3 === 0 ? look.warm : i % 3 === 1 ? look.cool : 'rgba(255,252,246,0.14)');
+    g.addColorStop(0, i % 2 === 0 ? look.cloud : look.mist);
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
@@ -344,15 +338,15 @@ function paintMarble(ctx, world, _cells, seed) {
   ctx.fillRect(0, 0, MAP_W, MAP_H);
   const slab = 64;
   for (let x = 0; x <= MAP_W; x += slab) {
-    ctx.fillStyle = 'rgba(92, 82, 70, 0.16)';
+    ctx.fillStyle = 'rgba(128, 132, 138, 0.2)';
     ctx.fillRect(x, 0, 1, MAP_H);
-    ctx.fillStyle = 'rgba(255, 250, 242, 0.2)';
+    ctx.fillStyle = 'rgba(255, 252, 248, 0.28)';
     ctx.fillRect(x + 1, 0, 1, MAP_H);
   }
   for (let y = 0; y <= MAP_H; y += slab) {
-    ctx.fillStyle = 'rgba(92, 82, 70, 0.14)';
+    ctx.fillStyle = 'rgba(128, 132, 138, 0.18)';
     ctx.fillRect(0, y, MAP_W, 1);
-    ctx.fillStyle = 'rgba(255, 250, 242, 0.16)';
+    ctx.fillStyle = 'rgba(255, 252, 248, 0.22)';
     ctx.fillRect(0, y + 1, MAP_W, 1);
   }
 }
