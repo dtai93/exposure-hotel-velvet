@@ -1,5 +1,6 @@
 /** Volume, difficulty and hints. Writes the same save the audio mix already reads. */
 
+import { bindDifficulty, cycleDifficulty, difficultyProfile } from '../core/difficulty.js';
 import { saveProgress } from '../core/save-progress.js';
 import { FONT, fillRound, strokeRound, setFont, hit } from './ui-draw.js';
 
@@ -18,6 +19,7 @@ export function createSettingsSheet(save) {
   let index = 0;
 
   function persist() {
+    bindDifficulty(save);
     saveProgress(save);
   }
 
@@ -26,7 +28,7 @@ export function createSettingsSheet(save) {
     if (index === 0) row.master = clamp((row.master ?? 0.8) + dir * 0.05);
     else if (index === 1) row.music = clamp((row.music ?? 0.72) + dir * 0.05);
     else if (index === 2) row.sfx = clamp((row.sfx ?? 0.9) + dir * 0.05);
-    else if (index === 3) row.difficulty = row.difficulty === 'professional' ? 'standard' : 'professional';
+    else if (index === 3) row.difficulty = cycleDifficulty(row.difficulty, dir || 1);
     else if (index === 4) row.hints = row.hints === false;
     else row.muted = !row.muted;
     persist();
@@ -65,7 +67,7 @@ export function createSettingsSheet(save) {
         row.master ?? 0.8,
         row.music ?? 0.72,
         row.sfx ?? 0.9,
-        row.difficulty === 'professional' ? 'Professional' : 'Standard',
+        difficultyProfile(row.difficulty).label,
         row.hints === false ? 'Off' : 'On',
         row.muted ? 'Muted' : 'Live',
       ];

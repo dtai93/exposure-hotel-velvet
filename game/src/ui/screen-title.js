@@ -219,7 +219,7 @@ function paintChrome(ctx, time, index, mode, sheet) {
   }
 }
 
-export function createTitleScreen({ ctx, renderer, input, audio, save, onStart, onContinue, onLevels }) {
+export function createTitleScreen({ ctx, renderer, input, audio, save, onStart, onContinue, onLevels, onAlbum }) {
   const pointer = createPointerEdge();
   const sheet = createSettingsSheet(save);
   let world = null;
@@ -248,7 +248,10 @@ export function createTitleScreen({ ctx, renderer, input, audio, save, onStart, 
     if (id === 'start') onStart();
     else if (id === 'continue') onContinue();
     else if (id === 'levels') onLevels();
-    else if (id === 'album') mode = 'album';
+    else if (id === 'album') {
+      if (onAlbum) onAlbum();
+      else mode = 'album';
+    }
     else mode = 'settings';
     pointer.arm();
   }

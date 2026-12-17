@@ -1,4 +1,5 @@
 import { CONFIG } from '../config.js';
+import { difficultyNow } from '../core/difficulty.js';
 import { getLightLevelAt } from '../render/lighting-compositor.js';
 import { spawnCastMember } from '../world/actor-roster.js';
 import { GUARD_BARKS } from '../story/dialogue-script.js';
@@ -295,7 +296,8 @@ function checkHiding(guard, session, world) {
     if (dist > 1.5) continue;
     guard.checked.add(key);
     spot.squash = 1;
-    if (hash(spot.col * 13.1 + spot.row * 7.7 + guard.age) > 0.35) continue;
+    const skip = difficultyNow().checkHiding ? 0.08 : 0.35;
+    if (hash(spot.col * 13.1 + spot.row * 7.7 + guard.age) > skip) continue;
     if (session.ruby.hideSpot !== spot) continue;
     spot.occupied = false;
     session.ruby.hidden = false;

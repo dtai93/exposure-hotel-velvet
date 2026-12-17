@@ -1,12 +1,14 @@
 import { CONFIG } from '../config.js';
+import { difficultyNow } from '../core/difficulty.js';
 
 /** Spec numbers for one guard, with per-actor cone overrides (Nico's shorter stare). */
 export function profileFor(actor) {
   const base = CONFIG.guards[actor.type] || CONFIG.guards.staff;
+  const mods = difficultyNow();
   return {
     cone: actor.coneDeg || base.cone,
-    range: actor.sightRange || base.range,
-    fill: base.fill,
+    range: (actor.sightRange || base.range) * mods.range,
+    fill: base.fill * mods.fill,
     walk: base.walk ?? 0,
     searchSeconds: base.searchSeconds || CONFIG.alert.searchSeconds,
     disguiseSeconds: base.disguiseSeconds || 2.5,
