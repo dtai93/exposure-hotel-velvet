@@ -159,7 +159,7 @@ export function createDebugRenderer(ctx, canvas) {
         ctx.lineWidth = 1;
         ctx.strokeRect(x - 4, y - 4, 8, 8);
       }
-      drawHud(ctx, world, frame);
+      if (!frame.hideChrome) drawHud(ctx, world, frame);
     },
   };
 }
