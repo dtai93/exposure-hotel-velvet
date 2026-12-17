@@ -3,7 +3,7 @@
 import { CONFIG } from '../config.js';
 import { getLightLevelAt } from '../render/lighting-compositor.js';
 import { starText } from '../player/photo-scoring.js';
-import { drawEvidenceBoard, evidenceSlots } from './evidence-board.js';
+import { drawEvidenceBoard, evidenceSlots, shortEvidenceLabel } from './evidence-board.js';
 
 const FONT = '"Segoe UI", "Helvetica Neue", Arial, sans-serif';
 const MONO = 'Consolas, "Courier New", monospace';
@@ -241,9 +241,49 @@ function drawBottomBar(ctx, session, input, time) {
   drawGadgetSlots(ctx, session, input, time);
 }
 
+/** Persistent stealth objective line under the top bar, left side. */
+function drawObjectiveLine(ctx, session) {
+  const items = session?.story?.evidence || [];
+  const needed = items.filter((item) => item.required && !item.got).map((item) => shortEvidenceLabel(item.label));
+  const done = needed.length === 0;
+  const text = done
+    ? 'OBJECTIVE  reach EXIT unseen'
+    : `OBJECTIVE  get ${needed.join(' + ')}  -  reach EXIT unseen`;
+  const label = done ? '' : 'OBJECTIVE';
+  const rest = done ? text : text.slice(label.length);
+  uiFont(ctx, 700, 13);
+  ctx.letterSpacing = '0.6px';
+  const labelW = done ? 0 : ctx.measureText(label).width;
+  const restW = ctx.measureText(rest).width;
+  const width = labelW + restW + 22;
+  const x = 16;
+  const y = TOP + 6;
+  const h = 22;
+  ctx.save();
+  ctx.fillStyle = 'rgba(8, 6, 12, 0.62)';
+  ctx.beginPath();
+  ctx.roundRect(x, y, width, h, 7);
+  ctx.fill();
+  ctx.strokeStyle = done ? 'rgba(61, 214, 140, 0.55)' : 'rgba(255, 255, 255, 0.1)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  if (!done) {
+    ctx.fillStyle = GOLD;
+    ctx.fillText(label, x + 11, y + h / 2 + 0.5);
+  }
+  ctx.fillStyle = done ? '#3dd68c' : INK;
+  ctx.fillText(rest, x + 11 + labelW, y + h / 2 + 0.5);
+  ctx.letterSpacing = '0px';
+  ctx.restore();
+  return { x, y, w: width, h };
+}
+
 /** Top wordmark, alert, timer, evidence, and the hint / gadget bar. */
 export function drawCameraHud(ctx, world, frame) {
   drawTopBar(ctx, world, frame);
+  drawObjectiveLine(ctx, frame.session);
   drawEvidenceBoard(ctx, frame.session);
   drawBottomBar(ctx, frame.session, frame.input, frame.simTime || 0);
 }
