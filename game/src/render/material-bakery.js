@@ -1,6 +1,7 @@
 import { CONFIG } from '../config.js';
 import { paintFloorMaterials } from './material-floors.js';
 import { paintArchitecture } from './material-walls.js';
+import { paintLevelProps } from './prop-painter.js';
 
 /** Offscreen static layer, baked once per level. Rebake when a door opens (later). */
 export function createMaterialBakery() {
@@ -21,6 +22,7 @@ export function createMaterialBakery() {
       ctx.lineJoin = 'round';
       paintFloorMaterials(ctx, world);
       paintArchitecture(ctx, world);
+      paintLevelProps(ctx, world);
       cache.set(key, canvas);
       return canvas;
     },

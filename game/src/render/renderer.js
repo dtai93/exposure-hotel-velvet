@@ -1,5 +1,6 @@
 import { CONFIG } from '../config.js';
 import { createMaterialBakery } from './material-bakery.js';
+import { createWaterSurface } from './water-surface.js';
 
 const S = CONFIG.tileSize;
 const TOP = CONFIG.hudTop;
@@ -41,6 +42,7 @@ function label(ctx, text, x, y, size, color) {
 /** Baked materials, with routes and labels only when ?debug=1. */
 export function createDebugRenderer(ctx, canvas) {
   const bakery = createMaterialBakery();
+  const water = createWaterSurface();
   return {
     draw(world, frame) {
       const dpr = canvas.width / CONFIG.logicalWidth;
@@ -51,6 +53,10 @@ export function createDebugRenderer(ctx, canvas) {
       ctx.fillRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
       const baked = bakery.canvasFor(world);
       ctx.drawImage(baked, 0, TOP, CONFIG.logicalWidth, CONFIG.rows * S);
+      ctx.save();
+      ctx.translate(0, TOP);
+      water.draw(ctx, world, frame.simTime || 0);
+      ctx.restore();
       if (frame.debug) {
         ctx.save();
         ctx.beginPath();
