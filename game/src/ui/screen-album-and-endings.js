@@ -93,7 +93,7 @@ export function createAlbumScreen({ ctx, input, save, onBack, onEndings }) {
       ctx.fillStyle = '#f7f1e6';
       ctx.fillText('The Corkboard', 36, 36);
       setFont(ctx, 600, 15, FONT);
-      ctx.fillStyle = '#3a140c';
+      ctx.fillStyle = '#f3e6d4';
       ctx.fillText('Red string is the twist. Everything else is just expensive gossip.', 280, 40);
       if (!photos.length) {
         fillRound(ctx, 390, 280, 500, 180, 8, '#f6f1e6');

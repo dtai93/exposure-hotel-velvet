@@ -154,17 +154,11 @@ export function paintTabloid(ctx) {
   ctx.fillText('KIBBLE KING IN THE DOG HOUSE', 640, 204);
   setFont(ctx, 700, 18, SERIF);
   ctx.fillText('Fake countess. Real licence. The trench coat the cameras missed.', 640, 246);
-  ctx.fillStyle = '#1c2430';
-  ctx.fillRect(56, 270, 520, 280);
-  ctx.fillStyle = '#f0d28a';
-  ctx.fillRect(150, 360, 70, 90);
-  ctx.fillStyle = '#8e1834';
-  ctx.fillRect(250, 350, 66, 100);
-  ctx.fillStyle = '#f4efe4';
-  ctx.fillRect(210, 400, 70, 36);
+  paintSigningPhoto(ctx, 56, 270, 520, 280);
   setFont(ctx, 800, 12, MONO);
   ctx.fillStyle = '#f3e6c8';
   ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
   ctx.fillText('THE SIGNING  ·  SUITE CAMERA', 68, 530);
   const columns = [
     'Pet-food heir Richard Sterling was photographed signing away half of Barkley\'s Best to a woman whose driving licence reads DORIS PUMPHREY, TOLEDO, OH.',
@@ -184,12 +178,63 @@ export function paintTabloid(ctx) {
   setFont(ctx, 700, 22, SERIF);
   ctx.fillStyle = '#f3e6c8';
   ctx.textAlign = 'left';
-  ctx.fillText('“We\'re famous!”  — Tofu', 624, 470);
+  ctx.textBaseline = 'middle';
+  ctx.fillText('“We\'re famous!”  — Tofu', 624, 468);
   ctx.fillText('“We\'re SUED.”  — Ruby', 624, 508);
+  ctx.fillStyle = '#1a120c';
+  ctx.fillRect(860, 568, 340, 150);
+  setFont(ctx, 800, 13, MONO);
+  ctx.fillStyle = '#f0c14a';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText('ALSO TONIGHT', 876, 582);
+  setFont(ctx, 700, 16, SERIF);
+  ctx.fillStyle = '#f3e6c8';
+  wrap(ctx, 'Tofu\'s podcast hits number one. The fern declines to comment. Ruby\'s rent clears. The lawsuits do not.', 876, 608, 308, 22);
+  ctx.fillStyle = '#1a120c';
+  ctx.fillRect(56, 732, 1168, 28);
   setFont(ctx, 500, 13, SERIF);
-  ctx.fillStyle = '#5a4636';
+  ctx.fillStyle = '#f3e6c8';
   ctx.textAlign = 'center';
-  ctx.fillText(CREDITS_LINE, 640, 748);
+  ctx.textBaseline = 'middle';
+  ctx.fillText(CREDITS_LINE, 640, 746);
+}
+
+function paintSigningPhoto(ctx, x, y, w, h) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  const floor = ctx.createLinearGradient(x, y, x, y + h);
+  floor.addColorStop(0, '#243044');
+  floor.addColorStop(1, '#141820');
+  ctx.fillStyle = floor;
+  ctx.fillRect(x, y, w, h);
+  ctx.fillStyle = '#6a5038';
+  ctx.fillRect(x + 70, y + 150, w - 140, 22);
+  ctx.fillStyle = '#f4efe4';
+  ctx.fillRect(x + w * 0.42, y + 132, 78, 28);
+  ctx.strokeStyle = '#c4162a';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x + w * 0.44, y + 148);
+  ctx.lineTo(x + w * 0.56, y + 140);
+  ctx.stroke();
+  const blob = (px, py, rx, ry, color) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  blob(x + 150, y + 128, 22, 28, '#f0d28a');
+  blob(x + 150, y + 92, 12, 14, '#e6be4a');
+  blob(x + 250, y + 124, 22, 30, '#8e1834');
+  blob(x + 250, y + 86, 12, 14, '#140c0c');
+  blob(x + 360, y + 130, 18, 24, '#d8d2c8');
+  blob(x + 360, y + 98, 11, 12, '#c8b8a0');
+  ctx.fillStyle = 'rgba(0,0,0,0.28)';
+  ctx.fillRect(x, y + h - 36, w, 36);
+  ctx.restore();
 }
 
 function wrap(ctx, text, x, y, max, leading) {

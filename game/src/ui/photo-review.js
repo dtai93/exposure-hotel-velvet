@@ -4,7 +4,7 @@ import { CONFIG } from '../config.js';
 import { getLevel } from '../levels/level-index.js';
 import { fastForwardReview, createPlaySession } from '../world/play-session.js';
 import { loadLevel } from '../world/level-loader.js';
-import { FONT, MONO, setFont, createPointerEdge } from './ui-draw.js';
+import { MONO, setFont, createPointerEdge } from './ui-draw.js';
 import { paintPolaroid } from './polaroid-card.js';
 
 const IDLE = {
@@ -22,6 +22,13 @@ function project(cam, wx, wy) {
     x: (px - cam.x) * cam.zoom + CONFIG.logicalWidth / 2,
     y: (py - cam.y) * cam.zoom + playY,
   };
+}
+
+function fillRoundChip(ctx, x, y) {
+  ctx.fillStyle = 'rgba(8, 6, 10, 0.78)';
+  ctx.beginPath();
+  ctx.roundRect(x, y, 124, 24, 6);
+  ctx.fill();
 }
 
 function crop(canvas, sx, sy) {
@@ -119,14 +126,13 @@ export function createPhotoReviewScreen({ canvas, ctx, renderer, input, save, on
       const develop = Math.max(0, Math.min(1, (time - 0.2) / 0.8));
       paintPolaroid(ctx, {
         image, kind: 'toast', caption: 'cheers, liars', stars: 5, develop, rot: -0.03,
-      }, 900, 150, 280, 350);
-      setFont(ctx, 800, 16, FONT);
+      }, 900, 168, 280, 350);
+      fillRoundChip(ctx, 918, 184);
+      setFont(ctx, 800, 12, MONO);
       ctx.fillStyle = '#f0c14a';
       ctx.textAlign = 'left';
-      ctx.fillText('KEY MOMENT', 924, 530);
-      setFont(ctx, 700, 13, MONO);
-      ctx.fillStyle = '#f6f1e8';
-      ctx.fillText('★★★★★   EVIDENCE', 924, 554);
+      ctx.textBaseline = 'middle';
+      ctx.fillText('KEY MOMENT', 930, 198);
     },
   };
 }

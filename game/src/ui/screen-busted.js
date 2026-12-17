@@ -57,16 +57,23 @@ function stageAmbush(session, world) {
   ruby.disguised = false;
   ruby.look = 'ruby';
   const guards = session.cast.filter((actor) => actor.mind === 'guard' && actor.type !== 'staff' && actor.type !== 'cctv');
-  [[15, 10], [26, 12], [20, 17]].forEach((cell, i) => {
+  [[12, 8], [28, 10], [24, 16]].forEach((cell, i) => {
     const guard = guards[i];
     const open = guard && findOpen(world, cell[0], cell[1]);
     if (!open) return;
     place(guard, open[0], open[1], ruby.x, ruby.y);
     guard._caught = true;
   });
+  for (const guard of guards) {
+    const dist = Math.hypot(guard.x - ruby.x, guard.y - ruby.y);
+    if (!guard._caught && (dist < 1.4 || dist > 8)) continue;
+    guard.facing = Math.atan2(ruby.y - guard.y, ruby.x - guard.x);
+    guard.baseFacing = guard.facing;
+    guard._hot = true;
+  }
   refreshGuardVision(session, world);
   for (const guard of guards) {
-    if (!guard._caught) continue;
+    if (!guard._hot) continue;
     guard.state = 'ALERT';
     guard.suspicion = 1;
     guard.icon = '!';
