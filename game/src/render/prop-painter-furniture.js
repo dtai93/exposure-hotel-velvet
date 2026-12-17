@@ -32,69 +32,221 @@ function backDirection(world, prop) {
   return best;
 }
 
-function paintSofaLocal(ctx, length, depth) {
-  groundShadow(ctx, 0, 0, length, depth, 0.4);
-  const shallow = depth < 40;
-  const velvet = ctx.createLinearGradient(0, 0, 0, depth);
-  velvet.addColorStop(0, '#06281c');
-  velvet.addColorStop(0.45, '#0e4a34');
-  velvet.addColorStop(1, '#083226');
-  traceRound(ctx, 1, 1, length - 2, depth - 2, 6);
-  ctx.fillStyle = velvet;
-  ctx.fill();
-  ctx.lineWidth = 2;
-  ctx.strokeStyle = '#1a120c';
+function tuft(ctx, x, y) {
+  ctx.strokeStyle = 'rgba(0, 20, 12, 0.45)';
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.moveTo(x - 3, y);
+  ctx.lineTo(x + 3, y);
+  ctx.moveTo(x, y - 2.2);
+  ctx.lineTo(x, y + 2.2);
   ctx.stroke();
-  ctx.lineWidth = 1.25;
-  ctx.strokeStyle = '#e6c56a';
-  ctx.stroke();
-  const backH = shallow ? Math.max(7, depth * 0.34) : Math.max(8, depth * 0.32);
-  ctx.fillStyle = '#041810';
-  traceRound(ctx, 3, 2, length - 6, backH, 3);
+  ctx.fillStyle = '#062016';
+  ctx.beginPath();
+  ctx.arc(x, y, 1.15, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.16)';
-  ctx.fillRect(8, 4, length * 0.28, 2);
-  const seatY = 3 + backH;
-  const seatH = depth - seatY - 4;
-  if (seatH > 3) {
-    const gap = 3;
-    const seatW = (length - 10 - gap) / 2;
-    ctx.fillStyle = shallow ? '#f4efe4' : '#1f8f62';
-    traceRound(ctx, 4, seatY, seatW, seatH, 3);
+}
+
+/** Chesterfield in local space: back along the top, arms at the sides. */
+function paintChesterfield(ctx, length, depth) {
+  groundShadow(ctx, 0, 1, length, depth, 0.36);
+  const arm = Math.max(6, Math.min(11, depth * 0.32));
+  const back = Math.max(7, depth * 0.36);
+  const cloth = ctx.createLinearGradient(0, 0, 0, depth);
+  cloth.addColorStop(0, '#187456');
+  cloth.addColorStop(0.45, '#0c4030');
+  cloth.addColorStop(1, '#071e16');
+  traceRound(ctx, 0, 0, length, depth, 4);
+  ctx.fillStyle = cloth;
+  ctx.fill();
+  ctx.lineWidth = 1.3;
+  ctx.strokeStyle = '#04140e';
+  ctx.stroke();
+
+  const roll = ctx.createLinearGradient(0, 0, 0, back);
+  roll.addColorStop(0, '#2a9470');
+  roll.addColorStop(0.55, '#0e4e36');
+  roll.addColorStop(1, '#083226');
+  traceRound(ctx, 1, 1, length - 2, back, 3);
+  ctx.fillStyle = roll;
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.18)';
+  traceRound(ctx, length * 0.18, 2, length * 0.46, 2.6, 1);
+  ctx.fill();
+
+  const drawArm = (ax) => {
+    const armG = ctx.createLinearGradient(ax, 0, ax + arm, 0);
+    armG.addColorStop(0, '#08281c');
+    armG.addColorStop(0.5, '#1a7050');
+    armG.addColorStop(1, '#08281c');
+    traceRound(ctx, ax, back - 3, arm, depth - back + 2, 3);
+    ctx.fillStyle = armG;
     ctx.fill();
-    traceRound(ctx, 6 + seatW + gap, seatY, seatW, seatH, 3);
+    ctx.fillStyle = 'rgba(255,255,255,0.14)';
+    ctx.fillRect(ax + 1.5, back, arm - 3, 2);
+  };
+  drawArm(1);
+  drawArm(length - arm - 1);
+
+  const cushions = length >= 70 ? 3 : 2;
+  const gap = 2;
+  const innerX = arm + 2;
+  const innerW = length - arm * 2 - 4;
+  const cw = (innerW - gap * (cushions - 1)) / cushions;
+  const cy = back + 1;
+  const ch = depth - cy - 2.5;
+  for (let i = 0; i < cushions; i += 1) {
+    const cx = innerX + i * (cw + gap);
+    ctx.fillStyle = i % 2 ? '#103c2c' : '#186044';
+    traceRound(ctx, cx, cy, cw, ch, 2.5);
     ctx.fill();
-    ctx.fillStyle = '#f7f1e4';
-    traceRound(ctx, 5, seatY + 1, Math.min(12, seatW * 0.62), Math.max(4, seatH * 0.7), 2);
-    ctx.fill();
-    ctx.fillStyle = '#d8c4a4';
-    traceRound(ctx, 7 + seatW + gap, seatY + 1, Math.min(10, seatW * 0.5), Math.max(4, seatH * 0.55), 2);
-    ctx.fill();
+    ctx.strokeStyle = 'rgba(230, 198, 120, 0.4)';
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+    tuft(ctx, cx + cw / 2, cy + ch / 2);
   }
+  const sheen = ctx.createLinearGradient(0, cy, length, cy + ch);
+  sheen.addColorStop(0, 'rgba(255,255,255,0)');
+  sheen.addColorStop(0.42, 'rgba(255,255,255,0.08)');
+  sheen.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = sheen;
+  ctx.fillRect(innerX, cy, innerW, ch);
+}
+
+/** One armchair, back along the top of the box. */
+function paintArmchairLocal(ctx, length, depth) {
+  groundShadow(ctx, 0, 1, length, depth, 0.34);
+  const back = Math.max(8, depth * 0.42);
+  const arm = Math.max(5, length * 0.22);
+  const cloth = ctx.createLinearGradient(0, 0, 0, depth);
+  cloth.addColorStop(0, '#1c7a58');
+  cloth.addColorStop(1, '#071e16');
+  traceRound(ctx, 0, 0, length, depth, 5);
+  ctx.fillStyle = cloth;
+  ctx.fill();
+  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = '#04140e';
+  ctx.stroke();
+  const roll = ctx.createLinearGradient(0, 0, 0, back);
+  roll.addColorStop(0, '#34a078');
+  roll.addColorStop(1, '#0c4030');
+  traceRound(ctx, 1, 1, length - 2, back, 4);
+  ctx.fillStyle = roll;
+  ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.2)';
+  ctx.fillRect(length * 0.22, 2.5, length * 0.4, 2.2);
+  ctx.fillStyle = '#0c3426';
+  traceRound(ctx, 1, back - 2, arm, depth - back, 3);
+  ctx.fill();
+  traceRound(ctx, length - arm - 1, back - 2, arm, depth - back, 3);
+  ctx.fill();
+  const sx = arm + 1;
+  const sw = length - arm * 2 - 2;
+  const sy = back;
+  const sh = depth - back - 2;
+  ctx.fillStyle = '#14543c';
+  traceRound(ctx, sx, sy, sw, sh, 3);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(230, 198, 120, 0.38)';
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+  tuft(ctx, sx + sw / 2, sy + sh / 2);
+}
+
+function orient(ctx, x, y, w, h, facing, draw) {
+  ctx.save();
+  if (facing === 'north') {
+    ctx.translate(x, y);
+    draw(w, h);
+  } else if (facing === 'south') {
+    ctx.translate(x, y + h);
+    ctx.scale(1, -1);
+    draw(w, h);
+  } else if (facing === 'west') {
+    ctx.transform(0, 1, 1, 0, x, y);
+    draw(h, w);
+  } else {
+    ctx.transform(0, 1, -1, 0, x + w, y);
+    draw(h, w);
+  }
+  ctx.restore();
+}
+
+function sofaPartner(world, prop) {
+  if (prop.w !== 2 || prop.h !== 2) return null;
+  for (const other of world.props) {
+    if (other === prop || other.char !== 'C' || other.w !== 2 || other.h !== 2) continue;
+    if (Math.abs(other.row - prop.row) > 1) continue;
+    const gapEast = other.col - (prop.col + prop.w);
+    const gapWest = prop.col - (other.col + other.w);
+    if ((gapEast > 0 && gapEast <= 6) || (gapWest > 0 && gapWest <= 6)) return other;
+  }
+  return null;
+}
+
+function paintArmchairPair(ctx, prop, partner) {
+  const faceEast = prop.col <= partner.col;
+  const back = faceEast ? 'west' : 'east';
+  const x = prop.col * TILE + 2;
+  const y = prop.row * TILE + 2;
+  const w = prop.w * TILE - 4;
+  const h = prop.h * TILE - 4;
+  const chairD = Math.min(30, w * 0.52);
+  const chairL = (h - 4) / 2;
+  const backX = faceEast ? x : x + w - chairD;
+  orient(ctx, backX, y, chairD, chairL, back, (L, D) => paintArmchairLocal(ctx, L, D));
+  orient(ctx, backX, y + chairL + 4, chairD, chairL, back, (L, D) => paintArmchairLocal(ctx, L, D));
+}
+
+function paintCoffeeTable(ctx, world, west, east) {
+  const left = (west.col + west.w) * TILE + 8;
+  const right = east.col * TILE - 8;
+  const tw = Math.max(28, Math.min(46, right - left));
+  let cx = (left + right) / 2;
+  let cy = (west.row + west.h / 2) * TILE;
+  for (const line of world.tiles) {
+    for (const cell of line) {
+      if (cell.char !== 'p') continue;
+      const px = (cell.col + 0.5) * TILE;
+      const py = (cell.row + 0.5) * TILE;
+      if (Math.abs(px - cx) < 36 && Math.abs(py - cy) < 40) cy -= 16;
+    }
+  }
+  const th = 22;
+  const x = cx - tw / 2;
+  const y = cy - th / 2;
+  groundShadow(ctx, x, y, tw, th, 0.32);
+  const top = ctx.createLinearGradient(x, y, x, y + th);
+  top.addColorStop(0, '#d8b88a');
+  top.addColorStop(1, '#7a5230');
+  traceRound(ctx, x, y, tw, th, 4);
+  ctx.fillStyle = top;
+  ctx.fill();
+  ctx.strokeStyle = '#3a2414';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  ctx.fillRect(x + 4, y + 3, tw * 0.4, 2);
+  ctx.fillStyle = '#6e2438';
+  traceRound(ctx, x + tw * 0.55, y + 5, 12, 9, 1);
+  ctx.fill();
+  ctx.fillStyle = '#f4efe4';
+  ctx.fillRect(x + tw * 0.55 + 1, y + 6, 10, 3);
 }
 
 function paintSofa(ctx, world, prop) {
+  const partner = sofaPartner(world, prop);
+  if (partner) {
+    paintArmchairPair(ctx, prop, partner);
+    if (prop.col < partner.col) paintCoffeeTable(ctx, world, prop, partner);
+    return;
+  }
   const back = backDirection(world, prop);
   const x = prop.col * TILE + 2;
   const y = prop.row * TILE + 2;
   const w = prop.w * TILE - 4;
   const h = prop.h * TILE - 4;
-  ctx.save();
-  if (back === 'north') {
-    ctx.translate(x, y);
-    paintSofaLocal(ctx, w, h);
-  } else if (back === 'south') {
-    ctx.translate(x, y + h);
-    ctx.scale(1, -1);
-    paintSofaLocal(ctx, w, h);
-  } else if (back === 'west') {
-    ctx.transform(0, 1, 1, 0, x, y);
-    paintSofaLocal(ctx, h, w);
-  } else {
-    ctx.transform(0, 1, -1, 0, x + w, y);
-    paintSofaLocal(ctx, h, w);
-  }
-  ctx.restore();
+  orient(ctx, x, y, w, h, back, (L, D) => paintChesterfield(ctx, L, D));
 }
 
 function paintPiano(ctx, prop) {
@@ -298,17 +450,41 @@ function paintBar(ctx, world, prop) {
   for (let col = prop.col + 1; col < prop.col + prop.w; col += 2) {
     const seat = at(world, col, prop.row + prop.h);
     if (!seat || seat.blocksMove) continue;
-    const sx = col * TILE + TILE / 2;
-    const sy = (prop.row + prop.h) * TILE + 10;
-    ctx.fillStyle = '#3a2418';
-    ctx.beginPath();
-    ctx.arc(sx, sy, 6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#6b4228';
-    ctx.beginPath();
-    ctx.arc(sx, sy, 3.5, 0, Math.PI * 2);
-    ctx.fill();
+    paintBarStool(ctx, col * TILE + TILE / 2, (prop.row + prop.h) * TILE + 12);
   }
+}
+
+function paintBarStool(ctx, sx, sy) {
+  ctx.fillStyle = 'rgba(0,0,0,0.38)';
+  ctx.beginPath();
+  ctx.ellipse(sx + 2, sy + 6, 10, 5.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#c6a15a';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.ellipse(sx, sy + 3, 6.5, 2.5, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = '#3a2416';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(sx, sy + 3);
+  ctx.lineTo(sx, sy - 1);
+  ctx.stroke();
+  const seat = ctx.createRadialGradient(sx - 2.5, sy - 4, 1, sx, sy - 1, 9);
+  seat.addColorStop(0, '#c48458');
+  seat.addColorStop(0.55, '#6e3c22');
+  seat.addColorStop(1, '#32180e');
+  ctx.fillStyle = seat;
+  ctx.beginPath();
+  ctx.arc(sx, sy - 1, 8.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#241208';
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,0.28)';
+  ctx.beginPath();
+  ctx.ellipse(sx - 2, sy - 3.5, 3.2, 1.6, -0.5, 0, Math.PI * 2);
+  ctx.fill();
 }
 
 function paintTrolley(ctx, prop) {
@@ -360,43 +536,99 @@ export function paintFurniture(ctx, world) {
   if (world.id === 3) paintDiningTables(ctx, world);
 }
 
-function paintDiningTables(ctx, world) {
-  const spots = [[5, 16], [12, 18], [9, 14], [16, 15]];
-  for (const [col, row] of spots) {
-    const cell = at(world, col, row);
-    if (!cell || cell.kind === 'wall' || cell.blocksMove) continue;
-    const cx = (col + 0.5) * TILE;
-    const cy = (row + 0.5) * TILE;
-    for (const [dx, dy] of [[0, -15], [15, 0], [0, 15], [-15, 0]]) {
-      ctx.fillStyle = '#3f2c22';
-      traceRound(ctx, cx + dx - 5, cy + dy - 4, 10, 9, 2);
-      ctx.fill();
-      ctx.fillStyle = '#8d6848';
-      ctx.fillRect(cx + dx - 3, cy + dy - 2, 6, 4);
-    }
-    ctx.fillStyle = 'rgba(0,0,0,0.28)';
-    ctx.beginPath();
-    ctx.ellipse(cx + 2, cy + 3, 12, 8, 0, 0, Math.PI * 2);
+function paintBanquetTable(ctx, col, row) {
+  const cx = col * TILE;
+  const cy = row * TILE;
+  const tableR = 30;
+  const chairOrbit = 44;
+  const count = 8;
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.beginPath();
+  ctx.ellipse(cx + 2, cy + 4, chairOrbit + 6, chairOrbit * 0.78, 0, 0, Math.PI * 2);
+  ctx.fill();
+  for (let i = 0; i < count; i += 1) {
+    const angle = -Math.PI / 2 + (i / count) * Math.PI * 2;
+    const x = cx + Math.cos(angle) * chairOrbit;
+    const y = cy + Math.sin(angle) * chairOrbit * 0.94;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle + Math.PI / 2);
+    ctx.fillStyle = '#2a1812';
+    traceRound(ctx, -7, -8, 14, 5, 2);
     ctx.fill();
-    const top = ctx.createRadialGradient(cx - 3, cy - 4, 2, cx, cy, 12);
-    top.addColorStop(0, '#f0e0c8');
-    top.addColorStop(1, '#a67c52');
-    ctx.fillStyle = top;
-    ctx.beginPath();
-    ctx.arc(cx, cy, 11, 0, Math.PI * 2);
+    ctx.fillStyle = '#4a3024';
+    traceRound(ctx, -6, -2, 12, 11, 2);
     ctx.fill();
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = '#5c3e28';
+    ctx.fillStyle = '#9a2840';
+    traceRound(ctx, -4.5, -0.5, 9, 7, 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  const cloth = ctx.createRadialGradient(cx - 7, cy - 8, 3, cx, cy, tableR + 2);
+  cloth.addColorStop(0, '#ffffff');
+  cloth.addColorStop(0.62, '#f6f1e8');
+  cloth.addColorStop(1, '#ddd4c6');
+  ctx.fillStyle = cloth;
+  ctx.beginPath();
+  ctx.arc(cx, cy, tableR, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(90, 70, 50, 0.28)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 6; i += 1) {
+    const a = i * 1.05 + 0.3;
+    ctx.beginPath();
+    ctx.arc(cx, cy, tableR - 3, a, a + 0.5);
     ctx.stroke();
-    ctx.fillStyle = '#f7f4ee';
+  }
+  ctx.strokeStyle = 'rgba(0,0,0,0.16)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(cx + 1, cy + 2, tableR - 1, 0.1, Math.PI * 0.9);
+  ctx.stroke();
+  for (let i = 0; i < count; i += 1) {
+    const angle = -Math.PI / 2 + (i / count) * Math.PI * 2;
+    const x = cx + Math.cos(angle) * (tableR - 9);
+    const y = cy + Math.sin(angle) * (tableR - 9);
+    ctx.fillStyle = '#fbfbfb';
     ctx.beginPath();
-    ctx.arc(cx, cy + 1, 4, 0, Math.PI * 2);
+    ctx.arc(x, y, 3.1, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#f2d48a';
-    ctx.fillRect(cx - 1, cy - 8, 2, 5);
-    ctx.fillStyle = '#ffb04a';
+    ctx.strokeStyle = '#d2cdc4';
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(160, 200, 210, 0.95)';
     ctx.beginPath();
-    ctx.arc(cx, cy - 9, 1.6, 0, Math.PI * 2);
+    ctx.arc(x + Math.cos(angle) * 4.5, y + Math.sin(angle) * 4.5, 1.5, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#1a6434';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + 1, 7, 4.5, 0.2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#d23a58';
+  ctx.beginPath();
+  ctx.arc(cx - 2, cy, 2.1, 0, Math.PI * 2);
+  ctx.arc(cx + 2.4, cy + 1.5, 1.7, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#f4efe2';
+  for (const dx of [-9, 9]) {
+    ctx.fillRect(cx + dx - 1, cy - 4, 2, 7);
+    ctx.fillStyle = '#ffb45a';
+    ctx.beginPath();
+    ctx.arc(cx + dx, cy - 5.5, 1.5, 0, Math.PI * 2);
     ctx.fill();
+    ctx.fillStyle = '#f4efe2';
+  }
+}
+
+function paintDiningTables(ctx, world) {
+  const spots = [
+    [4, 14.9], [10, 14.9], [16, 14.9],
+    [4, 18.85], [10, 18.85], [16, 18.85],
+  ];
+  for (const [col, row] of spots) {
+    const cell = at(world, Math.round(col), Math.round(row));
+    if (!cell || cell.kind === 'wall') continue;
+    paintBanquetTable(ctx, col, row);
   }
 }
