@@ -268,13 +268,11 @@ export function stageCameraShot(session, world) {
     actor.baseFacing = actor.facing;
   }
   for (const gag of session.story.gags) gag.active = false;
-  const gagLines = new Set(Object.values(GAG_LINE));
   for (const actor of session.cast) {
     actor.gag = null;
-    if (gagLines.has(actor.bark)) {
-      actor.bark = '';
-      actor.barkLife = 0;
-    }
+    if (actor.keyMoment === moment.id) continue;
+    actor.bark = '';
+    actor.barkLife = 0;
   }
 }
 
