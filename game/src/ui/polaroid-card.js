@@ -143,7 +143,14 @@ export function paintPolaroid(ctx, photo, x, y, w, h) {
   ctx.beginPath();
   ctx.rect(winX, winY, winW, winH);
   ctx.clip();
-  if (photo.image) ctx.drawImage(photo.image, winX, winY, winW, winH);
+  if (photo.image) {
+    const iw = photo.image.width || winW;
+    const ih = photo.image.height || winH;
+    const scale = Math.max(winW / iw, winH / ih);
+    const dw = iw * scale;
+    const dh = ih * scale;
+    ctx.drawImage(photo.image, winX + (winW - dw) / 2, winY + (winH - dh) / 2, dw, dh);
+  }
   else {
     ctx.fillStyle = FLOOR[photo.kind] || '#2c2826';
     ctx.fillRect(winX, winY, winW, winH);
@@ -157,7 +164,7 @@ export function paintPolaroid(ctx, photo, x, y, w, h) {
   }
   const vignette = ctx.createRadialGradient(winX + winW / 2, winY + winH / 2, winW * 0.2, winX + winW / 2, winY + winH / 2, winW * 0.72);
   vignette.addColorStop(0, 'rgba(0,0,0,0)');
-  vignette.addColorStop(1, 'rgba(0,0,0,0.38)');
+  vignette.addColorStop(1, photo.image ? 'rgba(0,0,0,0.2)' : 'rgba(0,0,0,0.38)');
   ctx.fillStyle = vignette;
   ctx.fillRect(winX, winY, winW, winH);
   ctx.restore();

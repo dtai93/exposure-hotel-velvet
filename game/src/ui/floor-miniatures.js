@@ -67,6 +67,20 @@ function frostCopy(source) {
   return canvas;
 }
 
+function fullCopy(stage) {
+  const sw = CONFIG.logicalWidth;
+  const sh = CONFIG.rows * CONFIG.tileSize;
+  const sy = CONFIG.hudTop;
+  const canvas = document.createElement('canvas');
+  canvas.width = 960;
+  canvas.height = Math.max(48, Math.round(960 * (sh / sw)));
+  const g = canvas.getContext('2d');
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(stage, 0, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+
 function bakeOne(world, stage, ctx, lighting) {
   const top = CONFIG.hudTop;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -89,7 +103,7 @@ function bakeOne(world, stage, ctx, lighting) {
   g.imageSmoothingEnabled = true;
   g.imageSmoothingQuality = 'high';
   g.drawImage(stage, 0, sy, sw, sh, 0, 0, canvas.width, canvas.height);
-  return { color: canvas, frost: frostCopy(canvas) };
+  return { color: canvas, frost: frostCopy(canvas), full: fullCopy(stage) };
 }
 
 /** Bake all six floors once. Later frames only blit. */
@@ -109,4 +123,17 @@ export function warmMiniatures() {
 export function miniatureFor(id) {
   warmMiniatures();
   return cache.get(id);
+}
+
+/** Whole floor, not the level-select slice. Bakes that one level if needed. */
+export function fullPlate(id) {
+  if (!cache.has(id)) {
+    const lighting = createLightingCompositor();
+    const stage = document.createElement('canvas');
+    stage.width = CONFIG.logicalWidth;
+    stage.height = CONFIG.hudTop + CONFIG.rows * CONFIG.tileSize;
+    const ctx = stage.getContext('2d');
+    cache.set(id, bakeOne(loadLevel(getLevel(id)), stage, ctx, lighting));
+  }
+  return cache.get(id)?.full || null;
 }

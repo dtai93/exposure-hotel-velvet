@@ -1,12 +1,19 @@
 /** Mini-map of one floor: Ruby's path, camera icons, and the exit she slipped. */
 
 import { CONFIG } from '../config.js';
+import { fullPlate } from './floor-miniatures.js';
 import { MONO, setFont } from './ui-draw.js';
 
 const HEAT = {
   clear: '#f7f4ee',
   sus: '#ffb020',
   seen: '#ff3348',
+};
+
+const FACE = {
+  east: 0, south: Math.PI / 2, west: Math.PI, north: -Math.PI / 2,
+  'south-east': Math.PI / 4, 'south-west': Math.PI * 0.75,
+  'north-east': -Math.PI / 4, 'north-west': -Math.PI * 0.75,
 };
 
 function floorColor(cell) {
@@ -24,6 +31,33 @@ function floorColor(cell) {
   if (floor === ':') return '#d9cbb6';
   if (floor === 'd') return '#2a2428';
   return '#4a4448';
+}
+
+function guardMark(ctx, x, y, facing) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(facing || 0);
+  ctx.fillStyle = 'rgba(255, 64, 84, 0.42)';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.arc(0, 0, 15, -0.42, 0.42);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = '#14284a';
+  ctx.beginPath();
+  ctx.arc(0, 0, 4.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#f4f1ea';
+  ctx.fillRect(-3.1, -4.4, 6.2, 2.3);
+  ctx.strokeStyle = '#f7f4ee';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(0, 0, 4.6, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
 }
 
 function cameraIcon(ctx, x, y) {
@@ -61,23 +95,49 @@ export function paintRouteReplay(ctx, world, route, x, y, w, h, unseen) {
   ctx.clip();
   ctx.fillStyle = '#120e10';
   ctx.fillRect(x, y, w, h);
-  const tiles = world?.tiles;
-  if (tiles) {
+  const plate = world?.id ? fullPlate(world.id) : null;
+  let mapX = x + pad;
+  let mapY = y + pad;
+  let mapW = w - pad * 2;
+  let mapH = h - pad * 2 - 8;
+  if (plate) {
+    const scale = Math.min(mapW / plate.width, mapH / plate.height);
+    const dw = plate.width * scale;
+    const dh = plate.height * scale;
+    mapX = x + (w - dw) / 2;
+    mapY = y + 18 + (mapH - dh) / 2;
+    mapW = dw;
+    mapH = dh;
+    ctx.save();
+    ctx.filter = 'brightness(0.7)';
+    ctx.drawImage(plate, mapX, mapY, mapW, mapH);
+    ctx.filter = 'none';
+    ctx.restore();
+  } else if (world?.tiles) {
     for (let row = 0; row < rows; row += 1) {
       for (let col = 0; col < cols; col += 1) {
-        ctx.fillStyle = floorColor(tiles[row][col]);
+        ctx.fillStyle = floorColor(world.tiles[row][col]);
         ctx.fillRect(x + pad + col * cw, y + pad + row * ch, cw + 0.4, ch + 0.4);
       }
     }
   }
-  const px = (col) => x + pad + col * cw;
-  const py = (row) => y + pad + row * ch;
+  const px = (col) => mapX + (col / cols) * mapW;
+  const py = (row) => mapY + (row / rows) * mapH;
   const points = route?.points || [];
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  ctx.lineWidth = Math.max(3, cw * 0.55);
-  ctx.shadowColor = 'rgba(0,0,0,0.65)';
-  ctx.shadowBlur = 3;
+  const thick = Math.max(4.5, cw * 0.42);
+  if (points.length > 1) {
+    ctx.beginPath();
+    ctx.moveTo(px(points[0].x), py(points[0].y));
+    for (let i = 1; i < points.length; i += 1) ctx.lineTo(px(points[i].x), py(points[i].y));
+    ctx.strokeStyle = 'rgba(8, 4, 8, 0.72)';
+    ctx.lineWidth = thick + 3.5;
+    ctx.stroke();
+  }
+  ctx.lineWidth = thick;
+  ctx.shadowColor = 'rgba(0,0,0,0.45)';
+  ctx.shadowBlur = 2;
   if (points.length) {
     let heat = points[0].heat || 'clear';
     ctx.beginPath();
@@ -95,6 +155,11 @@ export function paintRouteReplay(ctx, world, route, x, y, w, h, unseen) {
     strokeHeat(ctx, heat);
   }
   ctx.shadowBlur = 0;
+  for (const guard of world?.guards || []) {
+    if (guard.activeWhen || !guard.route?.length) continue;
+    const spot = guard.route[0];
+    guardMark(ctx, px(spot.col + 0.5), py(spot.row + 0.5), FACE[guard.facing] || 0);
+  }
   for (const shot of route?.photos || []) {
     if (shot.x == null) continue;
     cameraIcon(ctx, px(shot.x), py(shot.y));

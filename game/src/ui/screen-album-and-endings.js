@@ -3,6 +3,8 @@
 import { CONFIG } from '../config.js';
 import { unlockEnding } from '../core/save-progress.js';
 import { CREDITS_LINE, ENDINGS, SHOWCASE_ALBUM, endingAvailability, endingById } from '../story/endings.js';
+import { attachPrints } from '../player/photo-film.js';
+import { newsStill, stillsFor } from '../player/photo-stills.js';
 import { FONT, MONO, fillRound, strokeRound, setFont, hit, createPointerEdge } from './ui-draw.js';
 import { paintCork, paintPolaroid } from './polaroid-card.js';
 import { choiceHits, paintEndingChoice, paintEndingComic, paintTabloid } from './ending-pages.js';
@@ -67,7 +69,7 @@ export function createAlbumScreen({ ctx, input, save, onBack, onEndings }) {
   return {
     enter(params) {
       showcase = !!params?.showcase;
-      photos = showcase ? SHOWCASE_ALBUM : (save.album || []);
+      photos = showcase ? stillsFor(SHOWCASE_ALBUM) : attachPrints(save.album || []);
       pointer.arm();
     },
     update(dt) {
@@ -142,6 +144,7 @@ export function createEndingScreen({ ctx, input, save, onDone }) {
   let ending = ENDINGS[2];
   let beat = 0;
   let showcase = false;
+  let paperPhoto = null;
 
   function openMap() {
     if (showcase) return { paid: true, picture: true, snoop: true };
@@ -165,6 +168,7 @@ export function createEndingScreen({ ctx, input, save, onDone }) {
       ending = endingById('snoop');
       beat = 0;
       index = 2;
+      paperPhoto = newsStill(save, showcase);
       pointer.arm();
     },
     update(dt) {
@@ -192,7 +196,7 @@ export function createEndingScreen({ ctx, input, save, onDone }) {
       const dpr = ctx.canvas.width / CONFIG.logicalWidth;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (mode === 'paper') {
-        paintTabloid(ctx);
+        paintTabloid(ctx, paperPhoto);
         return;
       }
       if (mode === 'choice') {

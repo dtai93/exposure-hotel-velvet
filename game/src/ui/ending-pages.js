@@ -5,6 +5,7 @@ import { CREDITS_LINE, ENDINGS } from '../story/endings.js';
 import { FONT, MONO, fillRound, setFont, drawLock } from './ui-draw.js';
 import { paintPortrait } from './portrait-painter.js';
 import { paintPolaroid } from './polaroid-card.js';
+import { newsprintOf } from '../player/photo-film.js';
 
 const SERIF = '"Palatino Linotype", Georgia, "Times New Roman", serif';
 
@@ -132,7 +133,7 @@ function paintPuppy(ctx, x, y) {
   ctx.restore();
 }
 
-export function paintTabloid(ctx) {
+export function paintTabloid(ctx, photo) {
   ctx.fillStyle = '#2a1810';
   ctx.fillRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
   ctx.fillStyle = '#f3e6c8';
@@ -154,7 +155,7 @@ export function paintTabloid(ctx) {
   ctx.fillText('KIBBLE KING IN THE DOG HOUSE', 640, 204);
   setFont(ctx, 700, 18, SERIF);
   ctx.fillText('Fake countess. Real licence. The trench coat the cameras missed.', 640, 246);
-  paintSigningPhoto(ctx, 56, 270, 520, 280);
+  paintSigningPhoto(ctx, 56, 270, 520, 280, photo);
   setFont(ctx, 800, 12, MONO);
   ctx.fillStyle = '#f3e6c8';
   ctx.textAlign = 'left';
@@ -200,11 +201,19 @@ export function paintTabloid(ctx) {
   ctx.fillText(CREDITS_LINE, 640, 746);
 }
 
-function paintSigningPhoto(ctx, x, y, w, h) {
+function paintSigningPhoto(ctx, x, y, w, h, photo) {
+  const plate = photo ? newsprintOf(photo) : null;
   ctx.save();
   ctx.beginPath();
   ctx.rect(x, y, w, h);
   ctx.clip();
+  if (plate) {
+    ctx.drawImage(plate, x, y, w, h);
+    ctx.fillStyle = 'rgba(20, 12, 8, 0.78)';
+    ctx.fillRect(x, y + h - 36, w, 36);
+    ctx.restore();
+    return;
+  }
   const floor = ctx.createLinearGradient(x, y, x, y + h);
   floor.addColorStop(0, '#243044');
   floor.addColorStop(1, '#141820');

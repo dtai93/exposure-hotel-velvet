@@ -5,11 +5,13 @@ import { getLevel } from '../levels/level-index.js';
 import { loadLevel } from '../world/level-loader.js';
 import { recordLevelResult } from '../core/save-progress.js';
 import {
-  formatClock, photosFromSession, reportFromSession, routeFromSession,
-  showcasePhotos, showcaseReport, showcaseRoute,
+  formatClock, guardsFromSession, photosFromSession, reportFromSession, routeFromSession,
+  showcaseGuards, showcasePhotos, showcaseReport, showcaseRoute,
 } from '../core/score-and-grade.js';
+import { stillsFor } from '../player/photo-stills.js';
 import { FONT, MONO, fillRound, strokeRound, setFont, hit, drawGhostBadge, createPointerEdge } from './ui-draw.js';
 import { paintCork, paintPolaroid } from './polaroid-card.js';
+import { paintGuardReport } from './guard-report.js';
 import { paintRouteReplay } from './route-replay.js';
 
 const BUTTONS = [
@@ -82,7 +84,7 @@ function paintStats(ctx, report, time, showcase) {
     ['SCORE', Math.round(count(report.score)).toLocaleString('en-US')],
   ];
   rows.forEach((row, i) => {
-    const y = 400 + i * 28;
+    const y = 372 + i * 24;
     setFont(ctx, 700, 13, MONO);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
@@ -99,6 +101,7 @@ export function createResultsScreen({ ctx, input, save, onNext, onRetry, onAlbum
   let report = null;
   let photos = [];
   let route = null;
+  let guards = [];
   let world = null;
   let time = 0;
   let index = 0;
@@ -116,8 +119,9 @@ export function createResultsScreen({ ctx, input, save, onNext, onRetry, onAlbum
       const levelId = params?.levelId || params?.session?.levelId || 2;
       world = loadLevel(getLevel(levelId));
       report = showcase ? showcaseReport() : reportFromSession(params?.session, world);
-      photos = showcase ? showcasePhotos() : photosFromSession(params?.session, world);
+      photos = showcase ? stillsFor(showcasePhotos()) : photosFromSession(params?.session, world);
       route = showcase ? showcaseRoute() : routeFromSession(params?.session, world);
+      guards = showcase ? showcaseGuards() : guardsFromSession(params?.session, world);
       time = showcase ? 2.2 : 0;
       if (!showcase) recordLevelResult(save, { ...report, photos });
       index = 0;
@@ -170,6 +174,7 @@ export function createResultsScreen({ ctx, input, save, onNext, onRetry, onAlbum
         ctx.restore();
       }
       paintStats(ctx, report, time, showcase);
+      paintGuardReport(ctx, guards, 48, 572);
       paintCork(ctx, 478, 68, 766, 236);
       photos.slice(0, 3).forEach((photo, i) => {
         paintPolaroid(ctx, { ...photo, rot: [-0.06, 0.04, -0.02][i] }, 508 + i * 246, 84, 176, 206);

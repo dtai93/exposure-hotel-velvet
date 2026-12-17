@@ -158,6 +158,28 @@ const KIND = {
 };
 
 export function photosFromSession(session, world) {
+  const shots = (session?.photo?.shots || []).filter((shot) => shot.thumb || shot.image);
+  if (shots.length) {
+    const evidence = [];
+    let gag = null;
+    for (const shot of shots) {
+      if (shot.gag) {
+        if (!gag || (shot.stars || 0) >= (gag.stars || 0)) gag = shot;
+        continue;
+      }
+      const id = shot.qualified?.[0]?.subject?.evidenceId;
+      if (!id) continue;
+      const prev = evidence.findIndex((item) => item.evidenceId === id);
+      if (prev >= 0 && (evidence[prev].stars || 0) > (shot.stars || 0)) continue;
+      const record = shotRecord(shot, world);
+      record.evidenceId = id;
+      if (prev >= 0) evidence[prev] = record;
+      else evidence.push(record);
+    }
+    const list = evidence.slice(0, 3);
+    if (gag && list.length < 3) list.push(shotRecord(gag, world));
+    if (list.length) return list;
+  }
   const list = session?.photos || [];
   if (list.length) return list.map((photo) => ({ ...photo, levelId: photo.levelId || world.id }));
   const taken = takenEvidence(session, world).filter((item) => item.got);
@@ -172,8 +194,88 @@ export function photosFromSession(session, world) {
   }));
 }
 
+function guardLook(def, actor) {
+  if (actor?.look) return actor.look;
+  if (def.id === 'marge' || def.type === 'marge') return 'marge';
+  if (def.id === 'mouse' || def.name === 'Mouse') return 'mouse';
+  if (def.id === 'moose' || def.name === 'Moose') return 'moose';
+  if (def.id === 'gus') return 'gus';
+  if (def.type === 'staff') return 'staff';
+  if (def.type === 'bodyguard') return 'moose';
+  return 'security';
+}
+
+function tagFor(row) {
+  if (row?.alerted) return 'ALERTED';
+  if ((row?.suspicious || 0) > 0) return `SUSPICIOUS x${row.suspicious}`;
+  if (row?.coin) return 'FOOLED BY COIN';
+  return 'NEVER SAW YOU';
+}
+
+/** Sample each guard once a frame. Suspicion counts edges, not seconds. */
+export function noteGuards(session) {
+  if (!session?.cast) return;
+  if (!session.guardLedger) session.guardLedger = {};
+  for (const guard of session.cast) {
+    if (guard.role !== 'guard') continue;
+    const row = session.guardLedger[guard.id] || {
+      suspicious: 0, alerted: false, coin: false, hot: false,
+    };
+    row.name = guard.name || row.name;
+    row.look = guard.look || row.look;
+    const sus = guard.state === 'SUSPICIOUS' || guard.state === 'INVESTIGATE' || guard.state === 'SHOUT';
+    if (sus && !row.hot) row.suspicious += 1;
+    row.hot = sus;
+    if (guard.state === 'ALERT' || (guard.state === 'SEARCH' && (guard.suspicion || 0) >= 1)) row.alerted = true;
+    if ((guard.distractUntil || 0) > 0.2) row.coin = true;
+    session.guardLedger[guard.id] = row;
+  }
+}
+
+export function guardsFromSession(session, world) {
+  const ledger = session?.guardLedger || {};
+  return (world?.guards || []).filter((def) => !def.activeWhen).slice(0, 6).map((def) => {
+    const row = ledger[def.id];
+    const actor = session?.cast?.find((item) => item.id === def.id);
+    return {
+      id: def.id,
+      name: row?.name || def.name || def.id,
+      look: guardLook(def, actor || row),
+      tag: tagFor(row),
+    };
+  });
+}
+
+/** The S-rank lobby night: one near miss, one coin, nobody made the call. */
+export function showcaseGuards() {
+  return [
+    { id: 'marge', name: 'Marge', look: 'marge', tag: 'NEVER SAW YOU' },
+    { id: 'g2', name: 'Guard', look: 'security', tag: 'SUSPICIOUS x1' },
+    { id: 'mouse', name: 'Mouse', look: 'mouse', tag: 'NEVER SAW YOU' },
+    { id: 'receptionist', name: 'Receptionist', look: 'staff', tag: 'FOOLED BY COIN' },
+  ];
+}
+
+function shotRecord(shot, world) {
+  const evidenceId = shot.evidenceId || shot.qualified?.[0]?.subject?.evidenceId || (shot.gag ? 'gag' : '');
+  return {
+    levelId: shot.levelId || world.id,
+    evidenceId,
+    label: shot.label,
+    caption: shot.caption || shot.label,
+    stars: shot.stars || 1,
+    kind: shot.kind,
+    gag: !!shot.gag,
+    image: shot.image || shot.thumb || null,
+    jpeg: shot.jpeg || null,
+    x: shot.x,
+    y: shot.y,
+  };
+}
+
 /** Drop a breadcrumb when Ruby actually moves. Heat follows the floor alert. */
 export function recordTrail(session, dt) {
+  noteGuards(session);
   const ruby = session?.ruby;
   if (!ruby || session.busted) return;
   session.trailGap = (session.trailGap || 0) + dt;
@@ -193,7 +295,7 @@ export function routeFromSession(session, world) {
   if (session?.trail?.length > 3) {
     return {
       points: session.trail,
-      photos: (session.photos || []).map((photo) => ({ x: photo.x, y: photo.y })).filter((photo) => photo.x != null),
+      photos: (session.photo?.shots || session.photos || []).map((photo) => ({ x: photo.x, y: photo.y })).filter((photo) => photo.x != null),
     };
   }
   const points = [];
