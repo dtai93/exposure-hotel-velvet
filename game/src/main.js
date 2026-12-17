@@ -49,6 +49,7 @@ const renderer = createDebugRenderer(ctx, canvas);
 const session = createPlaySession(world, save, pose, view);
 const audio = createHotelAudio(save, { levelId, screen });
 window.__EXPOSURE__.audio = audio;
+window.__EXPOSURE__.session = session;
 const frameState = { simTime: 0, review, debug, seed, pose, rng, save, input, session };
 
 const paint = (alpha) => {
