@@ -2,7 +2,7 @@
 
 import { bindDifficulty } from '../core/difficulty.js';
 import { getLevel } from './level-index.js';
-import { applyShift } from './shift-variants.js';
+import { wingMissionLevel } from './wing-layouts.js';
 import { ghostRouteSteps } from './ghost-routes.js';
 import { worldToScreen } from '../render/follow-camera.js';
 import { segmentHitsBlocker, updateCameraCone } from '../ai/vision-cone.js';
@@ -17,8 +17,8 @@ const MOVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight', 'S
 
 /** One mission: evidence, an unseen exit, suspicion under 0.50, no alerts. */
 export function runGhostRoute(levelId, shiftId = 'evening', opts = {}) {
-  const state = openGhost(levelId, shiftId);
-  const steps = opts.steps || ghostRouteSteps(levelId, shiftId);
+  const state = openGhost(levelId, shiftId, opts.wingId);
+  const steps = opts.steps || ghostRouteSteps(levelId, shiftId, opts.wingId || 'main');
   let failReason = '';
   for (const step of steps) {
     const why = runStep(state, step);
@@ -35,9 +35,9 @@ export function runGhostRoute(levelId, shiftId = 'evening', opts = {}) {
 }
 
 /** Fresh Standard-difficulty session plus a scripted keyboard. */
-export function openGhost(levelId, shiftId = 'evening') {
+export function openGhost(levelId, shiftId = 'evening', wingId = 'main') {
   bindDifficulty({ settings: { difficulty: 'standard' } });
-  const world = loadLevel(applyShift(getLevel(levelId), shiftId));
+  const world = loadLevel(wingMissionLevel(getLevel(levelId), wingId, shiftId));
   const save = {
     settings: { difficulty: 'standard', hints: false },
     grades: {},

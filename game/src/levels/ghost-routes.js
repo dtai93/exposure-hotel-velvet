@@ -168,5 +168,36 @@ export function ghostRouteSteps(levelId, shiftId = 'evening', wingId = 'main') {
   const variant = SHIFT_VARIANTS[`${id}:${shiftId}`];
   const steps = variant ? variant(base) : base;
   if (wingId === 'main') return steps;
-  return steps.map((s) => wingStep(s, wingId));
+  const wingSteps = steps.map((s) => wingStep(s, wingId));
+  const wingVariant = WING_VARIANTS[`${id}:${wingId}`];
+  return typeof wingVariant === 'function' ? wingVariant(wingSteps) : wingSteps;
 }
+
+// Wing route overrides found by checker search (evening-proven, all hours
+// re-verified by tools/ghost-route-check.mjs). Functions receive the
+// wing-transformed steps for the requested hour.
+const preWait = (s) => (steps) => [{ do: 'wait', s }, ...steps];
+WING_VARIANTS['1:suite'] = preWait(1.25);
+WING_VARIANTS['3:service'] = preWait(2.5);
+WING_VARIANTS['3:suite'] = preWait(3.75);
+WING_VARIANTS['6:east'] = preWait(2.5);
+WING_VARIANTS['6:service'] = preWait(55);
+WING_VARIANTS['2:service'] = (steps) => steps.map((s, i) => (i === 0 ? { ...s, s: 117.5 } : s));
+WING_VARIANTS['2:east'] = (steps) => [
+  steps[0], steps[1],
+  { do: 'move', to: [27.5, 12.5], stance: 'sneak', limitS: 90 },
+  steps[3], steps[4], ...steps.slice(5),
+];
+WING_VARIANTS['5:service'] = () => [
+  { do: 'move', to: [19.5, 9.5], stance: 'walk', limitS: 90 },
+  { do: 'aim', at: [23.5, 13.5], zoomMm: 50 },
+  { do: 'shootWhenKey', evidence: 'E1', timeoutS: 60 },
+  { do: 'wait', s: 5 }, { do: 'exit' },
+];
+WING_VARIANTS['5:suite'] = () => [
+  { do: 'wait', s: 45 },
+  { do: 'move', to: [10.5, 9.5], stance: 'sneak', limitS: 90 },
+  { do: 'aim', at: [16.5, 13.5], zoomMm: 50 },
+  { do: 'shootWhenKey', evidence: 'E1', timeoutS: 60 },
+  { do: 'wait', s: 5 }, { do: 'exit' },
+];
