@@ -327,7 +327,8 @@ function gatherWorldLabels(state) {
   if (exit) {
     const read = exitReadout(session, world);
     const door = screenOf(camera, exit.col + 0.5, exit.row + 0.5);
-    const off = !camera || door.x < 8 || door.x > CONFIG.logicalWidth - 8 || door.y < TOP || door.y > CONFIG.logicalHeight - CONFIG.hudBottom;
+    const rightLimit = session.watchOn !== false && (camera?.blend || 0) <= 0.2 ? 1004 : CONFIG.logicalWidth - 8;
+    const off = !camera || door.x < 8 || door.x > rightLimit || door.y < TOP || door.y > CONFIG.logicalHeight - CONFIG.hudBottom;
     if (off) {
       const metres = Math.round(Math.hypot(exit.col + 0.5 - ruby.x, exit.row + 0.5 - ruby.y));
       labels.push({
