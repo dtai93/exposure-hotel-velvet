@@ -343,7 +343,41 @@ export function drawHearingFloor(ctx, session) {
       ctx.lineWidth = 1;
       ctx.stroke();
     }
+    if (ring.kind === 'coin') drawCoinCue(ctx, session, ring, fade);
   }
+  ctx.restore();
+}
+
+/** The landed coin plus its sound caption: heard, not seen. */
+function drawCoinCue(ctx, session, ring, fade) {
+  const x = px(ring.x);
+  const y = py(ring.y);
+  const zoom = Math.max(0.75, session.camera?.zoom || 1);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1 / zoom, 1 / zoom);
+  ctx.translate(-x, -y);
+  ctx.globalAlpha = Math.min(1, 0.35 + fade);
+  ctx.fillStyle = '#ffd56a';
+  ctx.strokeStyle = 'rgba(90, 60, 10, 0.9)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.arc(x, y, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.font = '800 12px Segoe UI, sans-serif';
+  const text = '♪ coin clink · heard, not seen';
+  const width = ctx.measureText(text).width + 20;
+  ctx.fillStyle = 'rgba(14, 10, 12, 0.88)';
+  ctx.beginPath();
+  ctx.roundRect(x - width / 2, y + 12, width, 22, 11);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255, 213, 106, 0.9)';
+  ctx.stroke();
+  ctx.fillStyle = '#ffe7a8';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, x, y + 23);
   ctx.restore();
 }
 

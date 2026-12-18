@@ -1,8 +1,8 @@
-import { noteEvidencePhoto, restoreCheckpoint, syncAlertLevel, tickAlertJuice } from '../ai/alert-network.js';
+import { noteEvidencePhoto, registerNearMiss, restoreCheckpoint, syncAlertLevel, tickAlertJuice } from '../ai/alert-network.js';
 import { createCameras, updateCameras } from '../ai/cctv-camera.js';
 import { refreshGuardVision, updateGuardMinds } from '../ai/guard-brain.js';
 import { profileFor } from '../ai/guard-types.js';
-import { createHearing, emitFlashBurst, updateHearing } from '../ai/hearing-and-noise.js';
+import { createHearing, emitCoinClink, emitFlashBurst, updateHearing } from '../ai/hearing-and-noise.js';
 import { tickPatrol, findPath } from '../ai/patrol-routes.js';
 import { refreshForecastCache } from '../ai/patrol-forecast.js';
 import { castCone, sightOnRuby, updateCameraCone } from '../ai/vision-cone.js';
@@ -419,6 +419,11 @@ function stageFlashGambit(session, world) {
   session.vignette = 0;
   session.nearMiss = 0;
   session.shake = 0;
+  // Visible sound cue: a real coin clink west of Ruby. updateHearing
+  // resolves the ring through the normal path, so the nearest guard
+  // (Receptionist) genuinely turns to investigate the noise.
+  emitCoinClink(session, 6.2, 13.8);
+  updateHearing(session, world, 0.3);
   refreshForecastCache(session, world, 1);
   refreshNextMoves(session, world, 1);
 }
@@ -552,7 +557,21 @@ function poseSneak(session, world) {
   calm(mouse);
   calm(marge);
   if (mouse) {
-    mouse.suspicion = 0.46;
+    // Authentic recoverable near miss: Mouse's suspicion peaked past the
+    // near-miss threshold while Ruby was in the cone, she slipped into
+    // shadow, and the meter is now cooling. registerNearMiss is the same
+    // call guard-brain makes on losing sight at high suspicion; the
+    // 0.32s of decay since (0.25/s) matches the banner's remaining life.
+    mouse.suspicion = 0.62;
+    mouse.exposed = true;
+    session.nearMiss = 0;
+    registerNearMiss(session, mouse);
+    mouse.exposed = false;
+    mouse.wasInCone = true;
+    mouse.suspicion = 0.62 - CONFIG.suspicion.decayPerSec * 0.32;
+    session.nearMiss = 1.15 - 0.32;
+    session.slow = 0;
+    session.heartbeat = 0;
     mouse.icon = '?';
     mouse.iconPop = 1;
     mouse.gaugePulse = 0;

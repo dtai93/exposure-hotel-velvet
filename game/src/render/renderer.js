@@ -13,6 +13,7 @@ import { drawCameraHud, drawViewfinderChrome } from '../ui/hud-camera-overlay.js
 import { drawTacticalDim, drawTacticalOverlay } from '../ui/tactical-view.js';
 import { drawFloorIntroBanner } from '../ui/floor-intro-banner.js';
 import { drawLegendStrip } from '../ui/legend-strip.js';
+import { drawSignatureHook } from '../ui/signature-hook.js';
 import { drawWatchPanel } from '../ui/watch-panel.js';
 import { drawEtaPills, drawPatrolOverlays } from '../ui/patrol-overlays.js';
 import { drawEventTicker } from '../ui/event-ticker.js';
@@ -216,6 +217,7 @@ export function createDebugRenderer(ctx, canvas) {
         drawEventTicker(ctx, session);
         drawDetectionRecoveryUi(ctx, session, world, (wx, wy) => worldToScreen(session.camera, wx, wy), time);
         if (!session.busted) drawDetectionHud(ctx, session);
+        drawSignatureHook(ctx, session);
         drawLegendStrip(ctx, { session, save: frame.save });
         const bannerMinX = session.ruby?.aiming ? 332 : 0;
         const stagedMap = (session.camera?.blend || 0) > 0.45 || session.sneakRoute || session.coverPose;
