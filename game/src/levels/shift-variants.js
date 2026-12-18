@@ -3,7 +3,7 @@
 export const SHIFTS = [
   { id: 'evening', name: 'EVENING', tagline: 'As designed.' },
   { id: 'midnight', name: 'MIDNIGHT', tagline: 'Lights out, one more guard.' },
-  { id: 'lastcall', name: 'LAST CALL', tagline: 'Lockdown pace, targets on the move.' },
+  { id: 'lastcall', name: 'LAST CALL', tagline: 'Lockdown pace, torch on patrol.' },
 ];
 
 function clone(value) {
@@ -18,7 +18,7 @@ export function applyShift(baseLevel, shiftId = 'evening') {
   const guards = level.guards || level.cast || [];
   if (shiftId === 'midnight') {
     if (Array.isArray(level.lights)) {
-      level.lights = level.lights.map((light, i) => (i % 3 === 2 ? { ...light, intensity: (light.intensity ?? 1) * 0.35 } : light));
+      level.lights = level.lights.map((light, i) => (i % 3 === 2 ? { ...light, dim: true } : light));
     }
     for (const guard of guards) {
       if (Array.isArray(guard.route)) {
@@ -42,7 +42,12 @@ export function applyShift(baseLevel, shiftId = 'evening') {
       }
     }
     const torch = guards.find((g) => g.type === 'security');
-    if (torch) torch.torch = { coneDeg: 60, range: 9, sweepDeg: 35 };
+    if (torch) {
+      torch.torch = { coneDeg: 60, range: 9, sweepDeg: 35 };
+      torch.cone = 60;
+      torch.range = 9;
+      torch.scan = 35;
+    }
   }
   return level;
 }

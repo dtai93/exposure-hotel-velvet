@@ -34,6 +34,8 @@ export const CONFIG = {
     flashNoise: 6,
     flashSightTiles: 10,
     flashSuspicion: 0.5,
+    flashDazzleSeconds: 2.2,
+    flashCooldownSeconds: 6,
   },
 
   scoring: {

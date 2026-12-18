@@ -47,7 +47,7 @@ export function watchTickerEvents(session, world) {
   if (!session?.cast) return;
   const seen = session.tickerSeen || (session.tickerSeen = {
     states: new Map(), maskers: new Map(), hidden: false,
-    nearMisses: 0, evidence: new Set(), dropped: 0, loops: null, flash: false,
+    nearMisses: 0, evidence: new Set(), dropped: 0, loops: null, flash: false, dazzled: new Set(), intel: {},
   });
   for (const guard of session.cast) {
     if (guard.mind !== 'guard') continue;
@@ -62,6 +62,14 @@ export function watchTickerEvents(session, world) {
       else if (state === 'DISTRACTED') pushTickerEvent(session, 'distract', `${name} takes the bait.`, COLORS.hidden);
     }
     seen.states.set(guard.id, state);
+    const isDazzled = guard.dazzled > 0;
+    if (isDazzled && !seen.dazzled.has(guard.id)) {
+      pushTickerEvent(session, 'flash',
+        `FLASH GAMBIT ✦ ${guard.name || guard.id} dazzled ${guard.dazzled.toFixed(1)}s — move now.`,
+        '#fff3b0');
+    }
+    if (isDazzled) seen.dazzled.add(guard.id);
+    else seen.dazzled.delete(guard.id);
   }
   for (const masker of session.hearing?.maskers || []) {
     const prev = seen.maskers.get(masker.id);
@@ -84,6 +92,16 @@ export function watchTickerEvents(session, world) {
     pushTickerEvent(session, 'near-miss', `NEAR MISS — ${worst?.name || 'A guard'} hit ${pct}%.`, COLORS.gold);
   }
   seen.nearMisses = nearMisses;
+  for (const kind of ['patrol', 'break']) {
+    if (session.intel?.[kind] && !seen.intel[kind]) {
+      seen.intel[kind] = true;
+      pushTickerEvent(session, 'intel',
+        kind === 'patrol'
+          ? 'Developed: patrol loops deduced — THE WATCH knows more.'
+          : 'Developed: break schedule deduced.',
+        COLORS.camera || COLORS.gold);
+    }
+  }
   for (const item of session.story?.evidence || []) {
     if (item.got && !seen.evidence.has(item.id)) {
       seen.evidence.add(item.id);

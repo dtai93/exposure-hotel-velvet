@@ -138,6 +138,7 @@ function applyRing(session, ring) {
     if (ring.heard.has(guard.id)) continue;
     if (Math.hypot(guard.x - ring.x, guard.y - ring.y) > shown) continue;
     ring.heard.add(guard.id);
+    if (ring.kind === 'flash' && guard.dazzled > 0) continue;
     disturb(guard, ring.x, ring.y, ring.kind);
   }
 }
@@ -222,21 +223,45 @@ export function emitShutter(session, x, y) {
   });
 }
 
+function angleDiff(a, b) {
+  let d = a - b;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return Math.abs(d);
+}
+
 /**
- * Flash is a loud ring plus a light burst.
- * Guards who can see the burst gain suspicion and turn toward it.
- * The lighting-pass lamp is filled in with the camera; this is the hook.
+ * FLASH GAMBIT. A flash shot dazzles guards/guests who are inside the
+ * camera cone AND looking into the lens: their vision collapses for
+ * flashDazzleSeconds. Everyone else who can see the burst gains
+ * suspicion and turns toward the flash point, as before.
+ * aim: { angle, halfRad, range } of the camera cone at the shutter.
+ * Returns the names dazzled.
  */
-export function emitFlashBurst(session, world, x, y) {
+export function emitFlashBurst(session, world, x, y, aim = null) {
   emitNoise(session, x, y, CONFIG.camera.flashNoise, 'flash', { loud: 2.6, color: '#fffaf2' });
   session.flash = 0.25;
   const col = Math.floor(x);
   const row = Math.floor(y);
+  const dazzled = [];
   for (const guard of guardsOf(session)) {
     if (guard.reports === false) continue;
     const dist = Math.hypot(guard.x - x, guard.y - y);
     if (dist > CONFIG.camera.flashSightTiles) continue;
     if (!sightIsClear(world.tiles, Math.floor(guard.x), Math.floor(guard.y), col, row)) continue;
+    const inCone = aim
+      && dist <= (aim.range || CONFIG.camera.flashSightTiles)
+      && angleDiff(Math.atan2(guard.y - y, guard.x - x), aim.angle) <= (aim.halfRad || 0.45);
+    const lookingAtLens = angleDiff(guard.facing || 0, Math.atan2(y - guard.y, x - guard.x)) <= Math.PI / 3;
+    if (inCone && lookingAtLens && guard.state !== 'ALERT') {
+      guard.dazzled = CONFIG.camera.flashDazzleSeconds;
+      guard.icon = '✦';
+      guard.iconAnim = 0.18;
+      guard.bark = 'My eyes! The flash—';
+      guard.barkLife = 1.8;
+      dazzled.push(guard.name || guard.id);
+      continue;
+    }
     guard.suspicion = Math.min(1, (guard.suspicion || 0) + CONFIG.camera.flashSuspicion);
     guard.stimulus = { x, y };
     guard.grace = CONFIG.suspicion.graceSeconds;
@@ -247,6 +272,12 @@ export function emitFlashBurst(session, world, x, y) {
       guard.iconAnim = 0.18;
     }
   }
+  if (dazzled.length) {
+    session.flashGambit = { names: dazzled, until: (session.time || 0) + CONFIG.camera.flashDazzleSeconds };
+    session.stats = session.stats || {};
+    session.stats.dazzled = (session.stats.dazzled || 0) + dazzled.length;
+  }
+  return dazzled;
 }
 
 function rubyMasked(hearing, ruby) {

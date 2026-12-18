@@ -39,6 +39,8 @@ Also passing: floor 1 LAST CALL and floor 5 MIDNIGHT. The other twelve missions 
 Your camera has a cone too — shoot the scandal, never be seen.
 
 - WASD move, Shift sneak, Space sprint, mouse aim, hold right mouse to raise the camera, click to shoot.
+- FLASH GAMBIT: press F to arm the flash. A flash shot dazzles guards in your cone who are looking into the lens (vision collapses for 2.2s, shown on THE WATCH); everyone else who sees the burst turns suspicious toward you. 6s cooldown. Proof: `node tools/flash-gambit-test.mjs`.
+- DEVELOP & DEDUCE: evidence prints develop into intel. First required shot deduces patrol loops (THE WATCH shows loop time + posts, forecast horizon 6s → 10s); the full set deduces break posts. Proof: `node tools/intel-schedule-test.mjs`.
 - Tab: tactical map with patrol routes. V: THE WATCH panel. H: NEXT MOVE advisor. L: legend. G: ghost route.
 - E hide, 1 coin, 2 bug, 3 keycard. Break line of sight when a guard's meter fills; a near miss makes the watch wary.
 - Six floors, three shifts each (EVENING / MIDNIGHT / LAST CALL): pick a shift on the hotel screen with ←/→ or a click; clearing a shift unlocks the next. Four medals per mission (GHOST / UNDER PAR / NO GADGETS / PERFECT ★5), saved per floor+shift. Three endings.

@@ -21,6 +21,7 @@ export function createPhotography() {
   return {
     raise: 0,
     flashOn: false,
+    flashCooldown: 0,
     film: CONFIG.camera.filmPerLevel,
     filmMax: CONFIG.camera.filmPerLevel,
     latch: false,
@@ -78,7 +79,18 @@ function takeShot(session, world, input) {
   session.stats.photos = (session.stats.photos || 0) + 1;
   emitShutter(session, ruby.x, ruby.y);
   if (photo.flashOn) {
-    emitFlashBurst(session, world, ruby.x, ruby.y);
+    const t = session.lens?.t || 0;
+    const coneDeg = CONFIG.camera.coneDegWide + (CONFIG.camera.coneDegTight - CONFIG.camera.coneDegWide) * t;
+    const range = CONFIG.camera.rangeTilesWide
+      + (CONFIG.camera.rangeTilesTight - CONFIG.camera.rangeTilesWide) * t;
+    const dazzled = emitFlashBurst(session, world, ruby.x, ruby.y, {
+      angle: ruby.facing || 0,
+      halfRad: (coneDeg * Math.PI) / 360,
+      range,
+    });
+    photo.flashCooldown = CONFIG.camera.flashCooldownSeconds;
+    photo.flashOn = false;
+    if (dazzled.length) queuePopup(photo, `FLASH GAMBIT ✦ ${dazzled.join(', ')} dazzled`, '#fff3b0');
     photo.lamp = 0.15;
     session.stats.flashes = (session.stats.flashes || 0) + 1;
     setFlashLamp({
@@ -122,7 +134,8 @@ export function updatePhotography(session, input, world, dt) {
   if (photo.edge > 0) photo.edge = Math.max(0, photo.edge - dt);
   if (photo.zoomKick > 0) photo.zoomKick = Math.max(0, photo.zoomKick - dt);
   if (photo.lamp > 0) photo.lamp = Math.max(0, photo.lamp - dt);
-  if (input.pressed('KeyF')) photo.flashOn = !photo.flashOn;
+  if (photo.flashCooldown > 0) photo.flashCooldown = Math.max(0, photo.flashCooldown - dt);
+  if (input.pressed('KeyF') && photo.flashCooldown <= 0) photo.flashOn = !photo.flashOn;
   if (photo.lamp > 0) {
     setFlashLamp({
       x: ruby.x * CONFIG.tileSize,

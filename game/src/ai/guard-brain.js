@@ -140,8 +140,9 @@ function refreshCone(guard, world, profile, draw) {
     guard.cone = null;
     return;
   }
-  const range = coneRange(guard, profile);
-  const angle = (profile.cone * Math.PI) / 180;
+  const dazzleScale = guard.dazzled > 0 ? 0.45 : 1;
+  const range = coneRange(guard, profile) * dazzleScale;
+  const angle = (profile.cone * Math.PI) / 180 * (guard.dazzled > 0 ? 0.6 : 1);
   guard.cone = castCone(world.tiles, guard.x, guard.y, guard.facing || 0, angle, range);
   guard.cone.kind = 'vision';
   guard.cone.range = range;
@@ -243,14 +244,19 @@ function updateSudoku(guard, profile, dt) {
 
 function sense(guard, guards, session, world, profile, dt) {
   const ruby = session.ruby;
-  const range = coneRange(guard, profile);
-  const angle = (profile.cone * Math.PI) / 180;
+  if (guard.dazzled > 0) {
+    guard.dazzled = Math.max(0, guard.dazzled - dt);
+    if (guard.dazzled === 0 && guard.icon === '✦') setIcon(guard, guard.suspicion > 0.08 ? '?' : null);
+  }
+  const dazzled = guard.dazzled > 0;
+  const range = coneRange(guard, profile) * (dazzled ? 0.45 : 1);
+  const angle = (profile.cone * Math.PI) / 180 * (dazzled ? 0.6 : 1);
   const seen = guard.looking
     ? sightOnRuby(world.tiles, guard, ruby, angle, range)
     : { hit: false, distance: 99, inner: false };
   if (seen.hit) {
     const fill = suspicionFill(guard, ruby, profile, seen.distance, seen.inner, lightAtRuby(world, ruby));
-    guard.suspicion = Math.min(1, guard.suspicion + fill * dt);
+    guard.suspicion = Math.min(1, guard.suspicion + fill * (dazzled ? 0.15 : 1) * dt);
     guard.grace = CONFIG.suspicion.graceSeconds;
     remember(guard, ruby);
     if (!guard.wasInCone) {

@@ -676,7 +676,8 @@ export function createLightingCompositor() {
     ctx.globalCompositeOperation = 'destination-out';
     ctx.drawImage(punch.canvas, 0, 0, MAP_W, MAP_H);
     ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = 'rgba(6, 8, 22, 0.55)';
+    // S5: deeper, cooler shadow so lit pools read at a glance.
+    ctx.fillStyle = 'rgba(4, 6, 20, 0.63)';
     for (const cell of data.shadows) {
       ctx.fillRect(cell.col * TILE, cell.row * TILE, TILE, TILE);
     }
@@ -705,7 +706,7 @@ export function createLightingCompositor() {
       ctx.globalAlpha = 1;
       ctx.drawImage(overlay.canvas, 0, top);
       ctx.globalCompositeOperation = 'screen';
-      ctx.globalAlpha = world.id === 6 ? 0.28 : 0.1;
+      ctx.globalAlpha = world.id === 6 ? 0.32 : 0.14;
       ctx.drawImage(punch.canvas, 0, top, MAP_W, MAP_H);
       ctx.globalCompositeOperation = 'soft-light';
       ctx.globalAlpha = world.id === 2 ? 0.5 : 0.82;

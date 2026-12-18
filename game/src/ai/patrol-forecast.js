@@ -142,6 +142,54 @@ const STATE_WORD = {
   SHOUT: 'shouting',
 };
 
+/** DEVELOP & DEDUCE: patrol loop length from the real route + waits. */
+export function loopSeconds(guard) {
+  const profile = profileFor(guard);
+  if (guard.type === 'seated') return profile.lookEvery + profile.lookFor;
+  const route = guard.route || [];
+  if (route.length < 2) return 0;
+  const speed = guard.walkSpeed || guard.speed || profile.walk || 1.6;
+  let total = 0;
+  for (let i = 0; i < route.length; i += 1) {
+    const a = route[i];
+    const b = route[(i + 1) % route.length];
+    total += Math.hypot(b.col - a.col, b.row - a.row) / speed + (a.wait || 0);
+  }
+  return total;
+}
+
+/** Longest scheduled pause on the route: the guard's break post. */
+export function breakInfo(guard) {
+  const profile = profileFor(guard);
+  if (guard.type === 'seated') {
+    return { seconds: profile.lookEvery, post: 1, seated: true };
+  }
+  const route = guard.route || [];
+  let best = null;
+  route.forEach((point, i) => {
+    if (!best || (point.wait || 0) > best.seconds) {
+      best = { seconds: point.wait || 0, post: i + 1 };
+    }
+  });
+  return best && best.seconds > 0 ? best : null;
+}
+
+/** Intel line for THE WATCH once evidence has developed. */
+export function intelLine(guard, session) {
+  const intel = session?.intel;
+  if (!intel?.patrol || guard.state !== 'PATROL') return '';
+  if (intel.break) {
+    const brk = breakInfo(guard);
+    if (brk) return brk.seated
+      ? `break: reads ${brk.seconds.toFixed(0)}s at post`
+      : `break ${brk.seconds.toFixed(0)}s at post ${brk.post}`;
+    return 'no break on this loop';
+  }
+  const loop = loopSeconds(guard);
+  const posts = (guard.route || []).length;
+  return loop > 0 ? `loop ${loop.toFixed(0)}s · ${posts} posts` : 'holds one post';
+}
+
 export function guardStateWord(guard) {
   return STATE_WORD[guard.state] || 'patrolling';
 }
@@ -186,7 +234,7 @@ export function refreshForecastCache(session, world, dt) {
   const byId = new Map();
   for (const guard of session.cast) {
     if (guard.mind !== 'guard') continue;
-    byId.set(guard.id, forecastGuardTimeline(guard, world));
+    byId.set(guard.id, forecastGuardTimeline(guard, world, session.intel?.patrol ? 10 : 6));
   }
   session.forecast = byId;
   if (!session.headless) session.forecastMs = performance.now() - started;

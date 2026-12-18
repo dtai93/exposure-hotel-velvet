@@ -95,6 +95,9 @@ function guardSpoken(guard, session) {
   }
   if (guard.type === 'seated' && guard.looking === false) return { text: 'reading', color: COLORS.reading, calm: false };
   const pct = Math.round((guard.suspicion || 0) * 100);
+  if (guard.dazzled > 0) {
+    return { text: `✦ DAZZLED ${guard.dazzled.toFixed(1)}s`, color: '#fff3b0', calm: false };
+  }
   const state = guard.state || 'PATROL';
   if (state === 'ALERT') return { text: '! ALERT', color: COLORS.alert, calm: false };
   if (state === 'SUSPICIOUS' || state === 'SHOUT') {
@@ -239,7 +242,7 @@ function gatherWorldLabels(state) {
     if (!onScreen(camera, guard.x, guard.y, 64)) continue;
     const spoken = guardSpoken(guard, session);
     const d = Math.hypot(guard.x - ruby.x, guard.y - ruby.y);
-    const far = spoken.calm && d > 9;
+    const far = spoken.calm && d > 7;
     const hot = guard.state === 'ALERT' || guard.state === 'SUSPICIOUS' || guard.state === 'INVESTIGATE';
     const name = guard.name || 'Guard';
     labels.push({
@@ -254,8 +257,8 @@ function gatherWorldLabels(state) {
         : [{ text: `${name} · `, color: COLORS.text }, { text: spoken.text, color: spoken.color }],
       size: 16,
       icon: iconKind(guard),
-      alpha: far ? 0.45 : 1,
-      pin: !far && d <= 9,
+      alpha: far ? 0.35 : 1,
+      pin: !far && d <= 7,
       dist: d,
     });
   }

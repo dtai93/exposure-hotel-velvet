@@ -1,7 +1,7 @@
 import { noteEvidencePhoto, restoreCheckpoint, syncAlertLevel, tickAlertJuice } from '../ai/alert-network.js';
 import { createCameras, updateCameras } from '../ai/cctv-camera.js';
 import { refreshGuardVision, updateGuardMinds } from '../ai/guard-brain.js';
-import { createHearing, updateHearing } from '../ai/hearing-and-noise.js';
+import { createHearing, emitFlashBurst, updateHearing } from '../ai/hearing-and-noise.js';
 import { tickPatrol, findPath } from '../ai/patrol-routes.js';
 import { refreshForecastCache } from '../ai/patrol-forecast.js';
 import { updateCameraCone } from '../ai/vision-cone.js';
@@ -254,6 +254,15 @@ export function updatePlaySession(session, input, world, save, dt) {
   updateRoutes(session.cast, world, dt);
   updateCameras(session, world, dt);
   updatePhotography(session, input, world, dt);
+  if (session.intelPending?.length && !session.busted) {
+    const ready = session.intelPending.filter((p) => (session.time || 0) >= p.at);
+    if (ready.length) {
+      session.intel = session.intel || {};
+      for (const p of ready) session.intel[p.kind] = true;
+      session.intelPending = session.intelPending.filter((p) => (session.time || 0) < p.at);
+      session.forecast = null;
+    }
+  }
   updateGuardMinds(session, world, dt);
   refreshForecastCache(session, world, dt);
   refreshNextMoves(session, world, dt);
@@ -316,7 +325,7 @@ function advancePatrols(session, world, x, y) {
   }
 }
 
-function poseLobby(session, tactical) {
+function poseLobby(session, tactical, world) {
   const ruby = session.ruby;
   showFloorIntroBanner(session.levelId || 2, 999, 0, null);
   holdFloorIntro(false);
@@ -332,6 +341,33 @@ function poseLobby(session, tactical) {
   session.shotScene = false;
   if (tactical) {
     placeFollowCamera(session.camera, 20 * CONFIG.tileSize, CONFIG.hudTop + 11 * CONFIG.tileSize, 1, 1);
+    // FLASH GAMBIT, staged on the real sim: Ruby flashes Marge head-on.
+    // Marge is dazzled; everyone else who sees the burst turns suspicious.
+    const marge = session.cast.find((actor) => actor.id === 'marge');
+    if (marge && world) {
+      placeRuby(session, 10.5, 9.5);
+      ruby.facing = 0;
+      ruby.aiming = true;
+      ruby.stance = 'aim';
+      park(marge, 14.5, 9.5, Math.PI, false);
+      marge.mind = 'guard';
+      if (session.photo) {
+        session.photo.raise = 1;
+        session.photo.flashOn = false;
+        session.photo.flashCooldown = CONFIG.camera.flashCooldownSeconds;
+        session.photo.lamp = 0.15;
+      }
+      emitFlashBurst(session, world, ruby.x, ruby.y, {
+        angle: 0,
+        halfRad: (CONFIG.camera.coneDegWide * Math.PI) / 360,
+        range: CONFIG.camera.rangeTilesWide,
+      });
+      session.flash = 0.25;
+      updateCameraCone(ruby, world.tiles, 0);
+      refreshGuardVision(session, world);
+      refreshForecastCache(session, world, 1);
+      refreshNextMoves(session, world, 1);
+    }
   } else snapFollowCamera(session.camera, session);
 }
 
@@ -486,8 +522,8 @@ function poseSneak(session, world) {
 
 /** Review frames: lobby sneak, rooftop cover, or the Tab map. */
 export function applyReadableScene(session, world, scene) {
-  if (scene === 'lobby') poseLobby(session, false);
-  else if (scene === 'tactical') poseLobby(session, true);
+  if (scene === 'lobby') poseLobby(session, false, world);
+  else if (scene === 'tactical') poseLobby(session, true, world);
   else if (scene === 'cover') poseCover(session, world);
   else if (scene === 'sneak') poseSneak(session, world);
 }

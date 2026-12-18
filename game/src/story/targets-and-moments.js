@@ -139,6 +139,22 @@ export function acceptShot(session, shot) {
     session.evidence = session.evidence || {};
     session.evidence[item.id] = true;
   }
+  if (gained) {
+    // DEVELOP & DEDUCE: the print develops for 1.3s, then the routine
+    // it caught becomes intel. First evidence: patrol loops. Full set:
+    // break posts too.
+    const required = story.evidence.filter((item) => item.required);
+    const got = required.filter((item) => item.got).length;
+    session.intelPending = session.intelPending || [];
+    if (got >= 1 && !session.intel?.patrol
+      && !session.intelPending.some((p) => p.kind === 'patrol')) {
+      session.intelPending.push({ kind: 'patrol', at: (session.time || 0) + 1.3 });
+    }
+    if (got >= required.length && !session.intel?.break
+      && !session.intelPending.some((p) => p.kind === 'break')) {
+      session.intelPending.push({ kind: 'break', at: (session.time || 0) + 1.3 });
+    }
+  }
   if (gained && session.noteEvidence) session.noteEvidence(shot.qualified[0].subject.evidenceId);
   if (gained && evidenceComplete(session) && !story.announced) {
     story.announced = true;

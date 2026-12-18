@@ -41,7 +41,7 @@ function resolveLook(person) {
 function speedFor(person, role) {
   if (person.type === 'seated' || person.kind === 'pianist') return 0;
   const guard = CONFIG.guards[person.type];
-  if (guard) return guard.walk;
+  if (guard) return guard.walk * (person.walkScale || 1);
   if (person.kind === 'sleepwalker') return 0.85;
   if (person.kind === 'bachelorette') return 0.55;
   if (role === 'target') return 1.25;

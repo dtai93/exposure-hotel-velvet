@@ -1,7 +1,7 @@
 /** THE WATCH: right-side guard forecast panel. Key V toggles it. */
 
 import { ALERT_NAMES } from '../ai/alert-network.js';
-import { forecastFor, forecastLine, guardStateWord } from '../ai/patrol-forecast.js';
+import { forecastFor, forecastLine, guardStateWord, intelLine } from '../ai/patrol-forecast.js';
 import { difficultyNow } from '../core/difficulty.js';
 import { COLORS, LAYOUT, UI_FONT, UI_MONO, drawTextOutlined } from './ui-theme.js';
 import { drawNextMoveBox } from './next-move-advisor.js';
@@ -50,7 +50,9 @@ function drawGuardRow(ctx, session, world, guard, x, y, w, hideNumbers) {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   drawTextOutlined(ctx, guard.name || guard.id, x, y + 9, UI_FONT(16, 800), COLORS.text);
-  const word = fooled ? 'FOOLED' : guardStateWord(guard);
+  const word = guard.dazzled > 0
+    ? `DAZZLED ${guard.dazzled.toFixed(1)}s`
+    : fooled ? 'FOOLED' : guardStateWord(guard);
   ctx.textAlign = 'right';
   drawTextOutlined(
     ctx,
@@ -58,7 +60,7 @@ function drawGuardRow(ctx, session, world, guard, x, y, w, hideNumbers) {
     x + w,
     y + 9,
     UI_FONT(13, 700),
-    fooled ? COLORS.disguised : stateColor(guard),
+    guard.dazzled > 0 ? '#fff3b0' : fooled ? COLORS.disguised : stateColor(guard),
   );
   ctx.textAlign = 'left';
   const barY = y + 20;
@@ -74,7 +76,8 @@ function drawGuardRow(ctx, session, world, guard, x, y, w, hideNumbers) {
     ctx.fill();
   }
   const timeline = forecastFor(session, guard);
-  const line = timeline ? forecastLine(guard, timeline, world, ruby, hideNumbers) : '';
+  const intel = intelLine(guard, session);
+  const line = intel || (timeline ? forecastLine(guard, timeline, world, ruby, hideNumbers) : '');
   drawTextOutlined(ctx, line, x, y + 38, UI_MONO(13, 700), COLORS.secondary);
 }
 
