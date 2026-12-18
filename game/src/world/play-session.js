@@ -422,7 +422,7 @@ function stageFlashGambit(session, world) {
   // Visible sound cue: a real coin clink west of Ruby. updateHearing
   // resolves the ring through the normal path, so the nearest guard
   // (Receptionist) genuinely turns to investigate the noise.
-  emitCoinClink(session, 6.2, 13.8);
+  emitCoinClink(session, 4.95, 13.8);
   updateHearing(session, world, 0.3);
   refreshForecastCache(session, world, 1);
   refreshNextMoves(session, world, 1);

@@ -195,22 +195,34 @@ export function computeNextMoves(session, world) {
       cost: { travelSec: secs, waitSec: 0, peakSeenPct: 0, exposedSec: 0 },
     });
   } else {
-    let wait = null;
+    // Best wait by predicted peak suspicion: a clean wait when one
+    // exists inside the forecast horizon, else the least-bad timed wait
+    // with its computed cost. Either way the triad stays honest.
+    let bestWait = null;
     for (let delay = 0.5; delay <= 5.5; delay += 0.5) {
-      if (!firstExposure(session, world, points, sneakSpeed, delay)) {
-        wait = delay;
-        break;
-      }
+      const profile = exposureProfile(session, world, points, sneakSpeed, delay, 'sneak');
+      const candidate = { delay, profile };
+      if (!bestWait || profile.peakSeenPct < bestWait.profile.peakSeenPct) bestWait = candidate;
+      if (profile.peakSeenPct === 0) break;
     }
-    if (wait != null) {
+    if (bestWait && (bestWait.profile.peak ?? 0) < 1) {
+      const seen = bestWait.profile.peakSeenPct;
       options.push({
         verb: 'WAIT',
-        text: `${wait.toFixed(1)}s — ${sneakHit.guard.name || 'the guard'} turns away`,
-        detail: `SAFE · ${(legTiles / sneakSpeed).toFixed(1)}s sneak · seen +0%`,
-        risk: 'SAFE',
+        text: seen === 0
+          ? `${bestWait.delay.toFixed(1)}s — ${sneakHit.guard.name || 'the guard'} turns away`
+          : `${bestWait.delay.toFixed(1)}s — then sneak`,
+        detail: seen === 0
+          ? `SAFE · ${(legTiles / sneakSpeed).toFixed(1)}s sneak · seen +0%`
+          : `RISKY · ${bestWait.profile.guard?.name || 'guard'} seen +${seen}%`,
+        risk: seen === 0 ? 'SAFE' : 'RISKY',
         score: 85,
-        dest, points, delay: wait,
-        cost: { travelSec: legTiles / sneakSpeed, waitSec: wait, peakSeenPct: 0, exposedSec: 0 },
+        dest, points, delay: bestWait.delay,
+        cost: {
+          travelSec: legTiles / sneakSpeed, waitSec: bestWait.delay,
+          peakSeenPct: seen, exposedSec: bestWait.profile.exposedSec,
+          guardName: bestWait.profile.guard?.name || null,
+        },
       });
     }
     const dash = exposureProfile(session, world, points, walkSpeed, 0, 'walk');

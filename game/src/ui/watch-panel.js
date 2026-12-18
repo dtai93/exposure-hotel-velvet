@@ -38,6 +38,7 @@ export function rankedGuards(session) {
 function stateColor(guard) {
   if (guard.state === 'ALERT') return COLORS.alert;
   if (guard.suspicion >= 0.35 || guard.state === 'SEARCH') return COLORS.suspicious;
+  if ((guard.suspicion || 0) > 0.05 && !guard.exposed) return COLORS.suspicious;
   if (guard.state === 'DISTRACTED') return COLORS.hidden;
   return COLORS.safe;
 }
@@ -50,9 +51,11 @@ function drawGuardRow(ctx, session, world, guard, x, y, w, hideNumbers) {
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   drawTextOutlined(ctx, guard.name || guard.id, x, y + 9, UI_FONT(16, 800), COLORS.text);
+  const wary = (guard.suspicion || 0) > 0.05 && !guard.exposed
+    && (guard.state === 'PATROL' || guard.state === 'RETURN');
   const word = guard.dazzled > 0
     ? `DAZZLED ${guard.dazzled.toFixed(1)}s`
-    : fooled ? 'FOOLED' : guardStateWord(guard);
+    : fooled ? 'FOOLED' : wary ? 'wary' : guardStateWord(guard);
   ctx.textAlign = 'right';
   drawTextOutlined(
     ctx,

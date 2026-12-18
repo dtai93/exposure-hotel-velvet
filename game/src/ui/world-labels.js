@@ -236,7 +236,7 @@ function gatherWorldLabels(state) {
     size: 17,
     pips: status.pips,
     pipColor: status.color,
-    extraW: status.pips ? 26 : 0,
+    extraW: status.pips ? 36 : 0,
     alpha: 1,
     pin: true,
     dist: 0,
@@ -694,6 +694,19 @@ export function labelSafe(session) {
   }
   const banner = floorIntroBlock(session?.ui?.time || 0);
   if (banner) safe.obstacles.push(banner);
+  if ((session?.nearMiss || 0) > 0) {
+    // NEAR MISS title + subtitle block (alert-overlay, centred 506,232).
+    safe.obstacles.push({ x: 336, y: 196, w: 340, h: 82 });
+  }
+  if (camera) {
+    for (const guard of session?.cast || []) {
+      if (guard.mind !== 'guard' || guard.x == null) continue;
+      const point = screenOf(camera, guard.x, guard.y);
+      safe.obstacles.push({
+        x: point.x - 20, y: point.y - 34, w: 40, h: 44, except: `guard-${guard.id}`,
+      });
+    }
+  }
   const count = (session?.story?.evidence || []).length;
   const watchOn = !session?.coverPose && session?.watchOn !== false && (session?.camera?.blend || 0) <= 0.2 && !session?.busted;
   if (watchOn) safe.obstacles.push({ ...LAYOUT.watch });
@@ -906,7 +919,7 @@ export function drawWorldLabels(ctx, placed, time) {
         border: label.border,
         alpha: 1,
       });
-      if (label.pips) drawPips(ctx, rect.x + rect.w - 24, rect.y + (rect.h - 10) / 2, label.pips, label.pipColor);
+      if (label.pips) drawPips(ctx, rect.x + rect.w - 28, rect.y + (rect.h - 10) / 2, label.pips, label.pipColor);
     } else drawPanel(ctx, label);
     ctx.restore();
   }
