@@ -21,6 +21,7 @@ function emptyProgress() {
       difficulty: 'standard',
       hints: true,
       legend: true,
+      watch: true,
     },
   };
 }
@@ -31,6 +32,7 @@ function cleanSettings(raw) {
   settings.difficulty = normalizeDifficulty(settings.difficulty);
   settings.hints = settings.hints !== false;
   settings.legend = settings.legend !== false;
+  settings.watch = settings.watch !== false;
   return settings;
 }
 

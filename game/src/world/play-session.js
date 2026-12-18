@@ -3,6 +3,7 @@ import { createCameras, updateCameras } from '../ai/cctv-camera.js';
 import { refreshGuardVision, updateGuardMinds } from '../ai/guard-brain.js';
 import { createHearing, updateHearing } from '../ai/hearing-and-noise.js';
 import { tickPatrol, findPath } from '../ai/patrol-routes.js';
+import { refreshForecastCache } from '../ai/patrol-forecast.js';
 import { updateCameraCone } from '../ai/vision-cone.js';
 import { createPhotography, pinAim, updatePhotography } from '../player/camera-photography.js';
 import { refreshPreview } from '../player/photo-scoring.js';
@@ -250,6 +251,7 @@ export function updatePlaySession(session, input, world, save, dt) {
   updateCameras(session, world, dt);
   updatePhotography(session, input, world, dt);
   updateGuardMinds(session, world, dt);
+  refreshForecastCache(session, world, dt);
   updateHearing(session, world, dt);
   updateNpcGags(session, world, dt);
   updateEarpiece(session, world, input, dt);
@@ -406,9 +408,12 @@ function poseSneak(session, world) {
   }
   session.reviewHold = null;
 
-  const centerX = rx * CONFIG.tileSize;
+  const centerX = rx * CONFIG.tileSize + 132;
   const centerY = CONFIG.hudTop + ry * CONFIG.tileSize;
   placeFollowCamera(session.camera, centerX, centerY, 2, 0);
+  session.watchOn = true;
+  session.forecast = null;
+  refreshForecastCache(session, world, 1);
   refreshGuardVision(session, world);
 
   const calm = (guard) => {

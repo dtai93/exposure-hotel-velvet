@@ -596,9 +596,12 @@ export function labelSafe(session) {
   const banner = floorIntroBlock(session?.ui?.time || 0);
   if (banner) safe.obstacles.push(banner);
   const count = (session?.story?.evidence || []).length;
+  const watchOn = session?.watchOn !== false && (session?.camera?.blend || 0) <= 0.2 && !session?.busted;
+  if (watchOn) safe.obstacles.push({ ...LAYOUT.watch });
   if (count) {
     const w = count * 72 + (count - 1) * 8;
-    safe.obstacles.push({ x: CONFIG.logicalWidth - 22 - w, y: TOP + 34, w, h: 86 });
+    const rightEdge = watchOn ? 1000 : CONFIG.logicalWidth - 22;
+    safe.obstacles.push({ x: rightEdge - w, y: TOP + 34, w, h: 86 });
   }
   if (ruby?.aiming) safe.obstacles.push({ x: 16, y: TOP + 40, w: 300, h: 74 });
   const ear = session?.earpiece?.box;
@@ -840,6 +843,13 @@ export function tickReadableUi(session, input, world, save, realDt) {
   if (input?.pressed?.('KeyL') && save) {
     if (!save.settings) save.settings = {};
     save.settings.legend = !(save.settings.legend !== false);
+    saveProgress(save);
+  }
+  if (save) session.watchOn = save.settings?.watch !== false;
+  if (input?.pressed?.('KeyV') && save) {
+    if (!save.settings) save.settings = {};
+    save.settings.watch = !(save.settings.watch !== false);
+    session.watchOn = save.settings.watch;
     saveProgress(save);
   }
   if (session.ruby?.aiming && !ui.aimSeen) {

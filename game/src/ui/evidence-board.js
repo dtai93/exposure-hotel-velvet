@@ -32,7 +32,9 @@ export function shortEvidenceLabel(label) {
 export function evidenceSlots(session) {
   const items = session?.story?.evidence || [];
   const total = items.length * CARD_W + Math.max(0, items.length - 1) * GAP;
-  let x = CONFIG.logicalWidth - 22 - total;
+  const watchOn = session?.watchOn !== false && (session?.camera?.blend || 0) <= 0.2 && !session?.busted;
+  const rightEdge = watchOn ? 1000 : CONFIG.logicalWidth - 22;
+  let x = rightEdge - total;
   const y = CONFIG.hudTop + 34;
   return items.map((item) => {
     const slot = { item, x, y, w: CARD_W, h: CARD_H };

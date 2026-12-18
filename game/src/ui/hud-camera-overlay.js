@@ -526,6 +526,9 @@ export function hudBlockRects(session) {
   for (const slot of evidenceSlots(session)) {
     rects.push({ x: slot.x - 6, y: slot.y - 4, w: slot.w + 12, h: slot.h + 10 });
   }
+  if (session?.watchOn !== false && (session?.camera?.blend || 0) <= 0.2 && !session?.busted) {
+    rects.push({ x: 1012, y: 52, w: 268, h: 668 });
+  }
   const raise = session?.photo?.raise || 0;
   if (session?.ruby?.aiming && raise > 0.2) {
     rects.push({ x: FINDER.x - 4, y: FINDER.y - 4, w: FINDER.w + 8, h: FINDER.h + 8 });

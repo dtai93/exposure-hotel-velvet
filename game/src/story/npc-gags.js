@@ -324,6 +324,24 @@ function chipRects(session) {
   return rects;
 }
 
+/** Character bodies are solid: a bubble never sits on Ruby, a target, or its speaker. */
+function bodyRects(session) {
+  const zoom = session.camera?.zoom || 1;
+  const rects = [];
+  const people = [session.ruby, ...(session.cast || [])];
+  for (const actor of people) {
+    if (!actor || actor.px == null) continue;
+    const head = toScreen(session.camera, actor.px, actor.py);
+    rects.push({
+      x: head.x - 20 * zoom,
+      y: head.y - 30 * zoom,
+      w: 40 * zoom,
+      h: 52 * zoom,
+    });
+  }
+  return rects;
+}
+
 function clampBubble(box) {
   const minX = 16;
   const maxX = CONFIG.logicalWidth - 28 - box.w;
@@ -390,6 +408,7 @@ export function drawSpeechBubbles(ctx, session) {
   const ear = layoutEarpiece(ctx, session);
   if (ear) blockers.push(ear);
   blockers.push(...chipRects(session));
+  blockers.push(...bodyRects(session));
   const talkers = session.cast
     .filter((actor) => actor.bark && actor.barkLife > 0 && actor.px != null)
     .sort((a, b) => bubbleRank(a, session) - bubbleRank(b, session) || (b.barkLife - a.barkLife));
