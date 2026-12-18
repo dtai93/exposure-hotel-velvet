@@ -1,7 +1,10 @@
 /** NEXT MOVE advisor: WAIT / SNEAK / DASH / COIN / HIDE, scored from the forecast. */
 
 import { CONFIG } from '../config.js';
-import { forecastFor, isPointInConeAt } from '../ai/patrol-forecast.js';
+import { forecastFor, isPointInConeAt, sampleAt } from '../ai/patrol-forecast.js';
+import { suspicionFill } from '../ai/guard-types.js';
+import { getLightLevelAt } from '../render/lighting-compositor.js';
+import { cellAt } from '../world/tile-grid.js';
 import { findPath } from '../ai/patrol-routes.js';
 import { evidenceComplete, subjectPoint } from '../story/targets-and-moments.js';
 import { COLORS, UI_FONT, drawTextOutlined } from './ui-theme.js';
@@ -37,7 +40,7 @@ function destination(session, world, path, goal) {
     const sx = spot.col + 0.5;
     const sy = spot.row + 0.5;
     const fromRuby = Math.hypot(sx - ruby.x, sy - ruby.y);
-    if (fromRuby < 1.2 || fromRuby > 9) continue;
+    if (fromRuby < 2.2 || fromRuby > 9) continue;
     let nearPath = Infinity;
     for (const point of path) nearPath = Math.min(nearPath, Math.hypot(point.x - sx, point.y - sy));
     if (nearPath > 2.2) continue;
@@ -94,6 +97,60 @@ function firstExposure(session, world, points, speed, startDelay = 0) {
   return null;
 }
 
+/**
+ * Predicted peak suspicion along a leg, integrating the same fill/decay
+ * math guard-brain runs, over the forecast timelines. Returns the worst
+ * guard, how many points their suspicion climbs, and seconds exposed.
+ * Forecast caveat: non-PATROL guards hold position in the timeline and
+ * dazzle cone shrink is not modelled, so this is a forecast, not a promise.
+ */
+function exposureProfile(session, world, points, speed, startDelay = 0, stance = 'walk') {
+  const total = pathLength(points);
+  const travel = total / speed;
+  const guards = (session.cast || []).filter((actor) => actor.mind === 'guard');
+  let worst = { guard: null, peakSeenPct: 0, exposedSec: 0 };
+  for (const guard of guards) {
+    const timeline = forecastFor(session, guard);
+    if (!timeline) continue;
+    const start = guard.suspicion || 0;
+    let suspicion = start;
+    let peak = start;
+    let exposed = 0;
+    let grace = guard.grace || 0;
+    for (let t = 0; t <= Math.min(travel, 10); t += 0.1) {
+      const at = pointAlong(points, Math.min(total, speed * t));
+      const tAbs = startDelay + t;
+      if (isPointInConeAt(timeline, world, at, tAbs)) {
+        const sample = sampleAt(timeline, tAbs);
+        const distance = Math.hypot(at.x - sample.x, at.y - sample.y);
+        const inner = distance <= timeline.profile.range * 0.4;
+        const cell = cellAt(world.tiles, Math.floor(at.x), Math.floor(at.y));
+        let light = getLightLevelAt(at.x * CONFIG.tileSize, at.y * CONFIG.tileSize);
+        if (cell?.kind === 'shadow') light = Math.min(light, CONFIG.light.deepShadowCap);
+        const fakeRuby = {
+          ...session.ruby, x: at.x, y: at.y, hidden: false, stance,
+          inShadow: cell?.kind === 'shadow',
+        };
+        suspicion = Math.min(1, suspicion
+          + suspicionFill(guard, fakeRuby, timeline.profile, distance, inner, light) * 0.1);
+        exposed += 0.1;
+        grace = CONFIG.suspicion.graceSeconds;
+      } else if (grace > 0) {
+        grace -= 0.1;
+      } else {
+        const floor = guard.raised ? 0.2 : 0;
+        suspicion = Math.max(floor, suspicion - CONFIG.suspicion.decayPerSec * 0.1);
+      }
+      if (suspicion > peak) peak = suspicion;
+    }
+    const peakSeenPct = Math.max(0, Math.round((peak - start) * 100));
+    if (peakSeenPct > worst.peakSeenPct || (peakSeenPct === worst.peakSeenPct && exposed > worst.exposedSec)) {
+      worst = { guard, peakSeenPct, exposedSec: exposed, peak };
+    }
+  }
+  return { ...worst, travelSec: travel };
+}
+
 /** Up to three scored options. Pure read of session + forecast cache. */
 export function computeNextMoves(session, world) {
   const ruby = session?.ruby;
@@ -130,11 +187,12 @@ export function computeNextMoves(session, world) {
     const secs = legTiles / sneakSpeed;
     options.push({
       verb: 'SNEAK',
-      text: `to ${dest.label} — clear for ${Math.max(1, Math.round(secs + 2))}s`,
+      text: `to ${dest.label} — ${secs.toFixed(1)}s sneak`,
       detail: 'SAFE · seen +0%',
       risk: 'SAFE',
       score: 80,
       dest, points, delay: 0,
+      cost: { travelSec: secs, waitSec: 0, peakSeenPct: 0, exposedSec: 0 },
     });
   } else {
     let wait = null;
@@ -148,21 +206,31 @@ export function computeNextMoves(session, world) {
       options.push({
         verb: 'WAIT',
         text: `${wait.toFixed(1)}s — ${sneakHit.guard.name || 'the guard'} turns away`,
-        detail: `SAFE · then sneak to ${dest.label}`,
+        detail: `SAFE · ${(legTiles / sneakSpeed).toFixed(1)}s sneak · seen +0%`,
         risk: 'SAFE',
         score: 85,
         dest, points, delay: wait,
+        cost: { travelSec: legTiles / sneakSpeed, waitSec: wait, peakSeenPct: 0, exposedSec: 0 },
       });
     }
-    if (!walkHit || (walkHit.t > legTiles / walkSpeed)) {
-      const window = walkHit ? walkHit.t : legTiles / walkSpeed + 2;
+    const dash = exposureProfile(session, world, points, walkSpeed, 0, 'walk');
+    if (legTiles >= 1.2 && (dash.peak ?? 0) < 1) {
+      const window = walkHit ? walkHit.t : dash.travelSec;
+      const seen = dash.peakSeenPct;
       options.push({
         verb: 'DASH NOW',
-        text: `${window.toFixed(1)}s window to ${dest.label}`,
-        detail: 'RISKY · seen +35%',
-        risk: 'RISKY',
+        text: `${dash.travelSec.toFixed(1)}s to ${dest.label}`,
+        detail: seen > 0
+          ? `RISKY · ${dash.guard?.name || 'guard'} seen +${seen}%`
+          : 'SAFE · seen +0%',
+        risk: seen > 0 ? 'RISKY' : 'SAFE',
         score: 60,
         dest, points, delay: 0,
+        cost: {
+          travelSec: dash.travelSec, waitSec: 0, windowSec: window,
+          peakSeenPct: seen, exposedSec: dash.exposedSec,
+          guardName: dash.guard?.name || null,
+        },
       });
     }
     if ((session.gadgets?.coins || 0) > 0) {
@@ -170,21 +238,23 @@ export function computeNextMoves(session, world) {
       options.push({
         verb: 'COIN →',
         text: `past ${blocker.name || 'the guard'}, then sneak`,
-        detail: `LOUD · ${blocker.name || 'guard'} investigates`,
+        detail: `LOUD · noise ${CONFIG.noise.coin} tiles`,
         risk: 'LOUD',
         score: 50,
+        cost: { noiseTiles: CONFIG.noise.coin, guardName: blocker.name || null },
       });
     }
   }
 
   if ((hot || searching) && !ruby.hidden && dest.spot) {
-    const secs = Math.hypot(dest.x - ruby.x, dest.y - ruby.y) / walkSpeed;
+    const secs = legTiles / walkSpeed;
     options.push({
       verb: 'HIDE',
       text: `in ${dest.label} — ${secs.toFixed(1)}s away`,
       detail: 'SAFE · breaks the search',
       risk: 'SAFE',
       score: 90,
+      cost: { travelSec: secs },
     });
   }
 
@@ -202,7 +272,10 @@ export function computeNextMoves(session, world) {
     }
   }
 
-  return options.sort((a, b) => b.score - a.score).slice(0, 3);
+  const top = options.sort((a, b) => b.score - a.score).slice(0, 3);
+  const recommended = top.find((option) => option.risk === 'SAFE');
+  if (recommended) recommended.recommended = true;
+  return top;
 }
 
 /** Recompute at 4 Hz with hysteresis so the box does not flicker. */
@@ -233,15 +306,36 @@ export function drawNextMoveBox(ctx, rect, options) {
     ctx.restore();
     return;
   }
+  const fit = (text, size) => {
+    let fontSize = size;
+    ctx.font = UI_FONT(fontSize, 700);
+    while (ctx.measureText(text).width > rect.w - 34 && fontSize > 9) {
+      fontSize -= 1;
+      ctx.font = UI_FONT(fontSize, 700);
+    }
+    return UI_FONT(fontSize, 700);
+  };
   options.slice(0, 3).forEach((option, index) => {
     const y = rect.y + 34 + index * 52;
+    if (option.recommended) {
+      ctx.fillStyle = 'rgba(232, 197, 107, 0.14)';
+      ctx.beginPath();
+      ctx.roundRect(rect.x + 6, y - 2, rect.w - 12, 48, 8);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(232, 197, 107, 0.55)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
     ctx.fillStyle = RISK_COLOR[option.risk] || COLORS.safe;
     ctx.fillRect(rect.x + 10, y, 4, 44);
     drawTextOutlined(ctx, option.verb, rect.x + 22, y + 11, UI_FONT(16, 800), COLORS.text);
-    const verbW = ctx.measureText(option.verb).width;
-    void verbW;
-    drawTextOutlined(ctx, option.text, rect.x + 22, y + 28, UI_FONT(13, 700), COLORS.text);
-    drawTextOutlined(ctx, option.detail, rect.x + 22, y + 42, UI_FONT(12, 700), RISK_COLOR[option.risk]);
+    if (option.recommended) {
+      ctx.textAlign = 'right';
+      drawTextOutlined(ctx, '★', rect.x + rect.w - 12, y + 11, UI_FONT(15, 800), COLORS.gold);
+      ctx.textAlign = 'left';
+    }
+    drawTextOutlined(ctx, option.text, rect.x + 22, y + 28, fit(option.text, 13), COLORS.text);
+    drawTextOutlined(ctx, option.detail, rect.x + 22, y + 42, fit(option.detail, 12), RISK_COLOR[option.risk]);
   });
   ctx.restore();
 }

@@ -90,13 +90,16 @@ for (const levelId of [2, 4]) {
     refreshForecastCache(session, world, 1);
     const options = computeNextMoves(session, world);
     const lead = options.find((option) => option.points);
-    const label = options.map((option) => `${option.verb} ${option.text}`).join(' | ') || 'none';
+    const label = options.map((option) => `${option.verb} ${option.text} [${option.detail}]`).join(' | ') || 'none';
     if (!lead) {
       console.log(`L${levelId} sample ${sample + 1}: ${label} -> SKIP (no walk option)`);
       continue;
     }
     const maxHeld = walkOption(session, world, lead);
-    const ok = maxHeld < 0.6;
+    const costed = options.every((option) => !option.detail.includes('+35%'))
+      && options.some((option) => option.recommended)
+      && lead.cost && typeof lead.cost.peakSeenPct === 'number';
+    const ok = maxHeld < 0.6 && costed;
     checked += 1;
     if (ok) passed += 1;
     console.log(`L${levelId} sample ${sample + 1}: ${label} -> ${ok ? 'PASS' : 'FAIL'} maxHeldInCone=${maxHeld.toFixed(1)}s`);

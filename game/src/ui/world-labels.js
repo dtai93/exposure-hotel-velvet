@@ -10,6 +10,7 @@ import { cellAt } from '../world/tile-grid.js';
 import { COLORS, HUD_CHROME, LAYOUT, UI_FONT, drawChip, drawTextOutlined, finderRect, measureLabel } from './ui-theme.js';
 import { floorIntroBlock, holdFloorIntro, showFloorIntroBanner } from './floor-intro-banner.js';
 import { ghostChipWorld } from './ghost-route-overlay.js';
+import { forecastFor, forecastLine } from '../ai/patrol-forecast.js';
 
 /** Every label the floor wants this frame, before the cap and the collision pass. */
 export function collectWorldLabels(state) {
@@ -249,7 +250,20 @@ function gatherWorldLabels(state) {
     const far = spoken.calm && d > 7;
     const hot = guard.state === 'ALERT' || guard.state === 'SUSPICIOUS' || guard.state === 'INVESTIGATE';
     const name = guard.name || 'Guard';
-    const nameOnly = far || (spoken.calm && spoken.text === 'patrolling');
+    // Predictive label for calm nearby guards: what the forecast says
+    // this guard does next, with the real seconds. Informative states
+    // (DAZZLED, ALERT, checking, lost you) keep their own wording.
+    let spokenText = spoken.text;
+    let spokenColor = spoken.color;
+    if (spoken.calm && d <= 7) {
+      const timeline = forecastFor(session, guard);
+      const line = timeline ? forecastLine(guard, timeline, world, ruby) : '';
+      if (/in [\d.]+s/.test(line)) {
+        spokenText = line;
+        spokenColor = COLORS.conePatrol;
+      }
+    }
+    const nameOnly = far || (spoken.calm && spokenText === 'patrolling');
     labels.push({
       id: `guard-${guard.id}`,
       kind: 'guard',
@@ -259,7 +273,7 @@ function gatherWorldLabels(state) {
       offsetY: -1.1,
       segments: nameOnly
         ? [{ text: name, color: COLORS.text }]
-        : [{ text: `${name} · `, color: COLORS.text }, { text: spoken.text, color: spoken.color }],
+        : [{ text: `${name} · `, color: COLORS.text }, { text: spokenText, color: spokenColor }],
       size: 16,
       icon: iconKind(guard),
       alpha: far ? 0.35 : 1,
