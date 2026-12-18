@@ -80,7 +80,7 @@ function paintStats(ctx, report, time, showcase) {
     ['SPOTTED', String(Math.round(count(report.spotted)))],
     ['NEAR MISSES', String(Math.round(count(report.nearMisses)))],
     ['CLOSEST CALL', report.closestCall
-      ? `${report.closestCall.tiles.toFixed(1)} tiles · ${report.closestCall.guard}`
+      ? `${report.closestCall.tiles.toFixed(1)} tiles · ${report.closestCall.guard}'s sight`
       : '—'],
     ['ALERTS', String(Math.round(count(report.alerts)))],
     ['PHOTOS', String(Math.round(count(report.photos)))],

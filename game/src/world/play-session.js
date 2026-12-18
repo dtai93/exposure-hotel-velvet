@@ -228,22 +228,46 @@ export function restartPlaySession(session, world, save) {
 }
 
 /**
- * Closest call: nearest Ruby ever got to a guard with a clear sight
- * line between them (tiles), tracked every tick. Walls excluded, so a
- * guard on the other side of a wall never counts as a close call.
+ * Closest call: the nearest Ruby skirted a guard's vision-cone edge
+ * while moving unseen. Only sustained outside-cone proximity counts
+ * (outside that cone continuously for at least a second), so the
+ * entry/exit crossing itself never reads as 0.0; walls excluded.
  */
 function trackClosestCall(session, world) {
   const ruby = session.ruby;
   if (!ruby || ruby.hidden || session.busted) return;
   if (!session.stats) session.stats = { nearMisses: 0, alerts: 0, closestCall: null };
+  const outsideTicks = session.stats._outsideTicks || (session.stats._outsideTicks = {});
   for (const guard of session.cast || []) {
     if (guard.mind !== 'guard' || guard.x == null) continue;
-    const dist = Math.hypot(ruby.x - guard.x, ruby.y - guard.y);
+    const profile = profileFor(guard);
+    const dazzled = guard.dazzled > 0;
+    const range = profile.range * (guard.raised > 0 ? 1.1 : 1) * (dazzled ? 0.45 : 1);
+    const dx = ruby.x - guard.x;
+    const dy = ruby.y - guard.y;
+    const dist = Math.hypot(dx, dy);
+    let diff = Math.atan2(dy, dx) - (guard.facing || 0);
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    const half = ((profile.cone * Math.PI) / 180) * (dazzled ? 0.6 : 1) / 2;
+    const adiff = Math.abs(diff);
+    const outside = adiff > half || dist > range;
+    if (!outside || dist < 0.08 || dist > range + 1.5) {
+      outsideTicks[guard.id] = 0;
+      continue;
+    }
+    outsideTicks[guard.id] = (outsideTicks[guard.id] || 0) + 1;
+    if (outsideTicks[guard.id] < 60 || !ruby.moving) continue;
+    const along = dist * Math.cos(adiff - half);
+    const edge = adiff > half
+      ? (along <= range ? dist * Math.sin(adiff - half)
+        : Math.hypot(dist - range, dist * Math.sin(adiff - half)))
+      : dist - range;
     const prev = session.stats.closestCall;
-    if (prev && dist >= prev.tiles) continue;
+    if (prev && edge >= prev.tiles) continue;
     if (segmentHitsBlocker(world.tiles, guard.x, guard.y, ruby.x, ruby.y)) continue;
     session.stats.closestCall = {
-      tiles: Math.round(dist * 100) / 100,
+      tiles: Math.round(edge * 100) / 100,
       guard: guard.name || guard.id,
     };
   }

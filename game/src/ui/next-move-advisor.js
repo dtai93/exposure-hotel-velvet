@@ -340,7 +340,7 @@ export function drawNextMoveBox(ctx, rect, options) {
     if (option.recommended) {
       ctx.fillStyle = 'rgba(232, 197, 107, 0.14)';
       ctx.beginPath();
-      ctx.roundRect(rect.x + 6, y - 2, rect.w - 12, 48, 8);
+      ctx.roundRect(rect.x + 6, y - 3, rect.w - 12, 50, 8);
       ctx.fill();
       ctx.strokeStyle = 'rgba(232, 197, 107, 0.55)';
       ctx.lineWidth = 1;

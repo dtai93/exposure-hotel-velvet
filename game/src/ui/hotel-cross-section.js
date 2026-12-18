@@ -349,10 +349,10 @@ export function paintHotelSection(ctx, rows, index, time, infoFor) {
   ctx.fillText('TITLE', 36 + back, 31);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  setFont(ctx, 800, 23, FONT);
+  setFont(ctx, 800, 21, FONT);
   ctx.fillStyle = '#F4EDE0';
-  ctx.fillText(contentStatLine(), 640, 764);
-  setFont(ctx, 800, 18, FONT);
+  ctx.fillText(contentStatLine(), 640, 770);
+  setFont(ctx, 800, 17, FONT);
   ctx.fillStyle = '#39E07A';
-  ctx.fillText(contentProofLine(), 640, 786);
+  ctx.fillText(contentProofLine(), 640, 790);
 }

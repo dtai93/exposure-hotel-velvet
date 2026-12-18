@@ -6,8 +6,8 @@ export const GHOST_PROOF = {
   "timeSec": 39.73,
   "maxSuspicion": 0.03,
   "closestCall": {
-   "tiles": 1.98,
-   "guard": "Sal"
+   "tiles": 0.62,
+   "guard": "Moose"
   },
   "path": [
    [
@@ -631,8 +631,8 @@ export const GHOST_PROOF = {
   "timeSec": 40.87,
   "maxSuspicion": 0.02,
   "closestCall": {
-   "tiles": 1.96,
-   "guard": "Sal"
+   "tiles": 0.01,
+   "guard": "Night Owl"
   },
   "path": [
    [
@@ -1256,8 +1256,8 @@ export const GHOST_PROOF = {
   "timeSec": 39.8,
   "maxSuspicion": 0,
   "closestCall": {
-   "tiles": 2.02,
-   "guard": "Sal"
+   "tiles": 0.71,
+   "guard": "Moose"
   },
   "path": [
    [
@@ -1881,8 +1881,8 @@ export const GHOST_PROOF = {
   "timeSec": 150.58,
   "maxSuspicion": 0.47,
   "closestCall": {
-   "tiles": 0.08,
-   "guard": "Sal"
+   "tiles": 0.32,
+   "guard": "Mouse"
   },
   "path": [
    [
@@ -2506,8 +2506,8 @@ export const GHOST_PROOF = {
   "timeSec": 150.57,
   "maxSuspicion": 0.42,
   "closestCall": {
-   "tiles": 1.04,
-   "guard": "Mouse"
+   "tiles": 0.01,
+   "guard": "Marge"
   },
   "path": [
    [
@@ -3131,7 +3131,7 @@ export const GHOST_PROOF = {
   "timeSec": 150.63,
   "maxSuspicion": 0.42,
   "closestCall": {
-   "tiles": 1.03,
+   "tiles": 0.32,
    "guard": "Mouse"
   },
   "path": [
@@ -3756,8 +3756,8 @@ export const GHOST_PROOF = {
   "timeSec": 132.52,
   "maxSuspicion": 0.19,
   "closestCall": {
-   "tiles": 0.02,
-   "guard": "Chef Anton"
+   "tiles": 0.72,
+   "guard": "Maid"
   },
   "path": [
    [
@@ -4381,8 +4381,8 @@ export const GHOST_PROOF = {
   "timeSec": 86.28,
   "maxSuspicion": 0.42,
   "closestCall": {
-   "tiles": 0.01,
-   "guard": "Sal"
+   "tiles": 0.26,
+   "guard": "Maid"
   },
   "path": [
    [
@@ -5006,8 +5006,8 @@ export const GHOST_PROOF = {
   "timeSec": 174.67,
   "maxSuspicion": 0.2,
   "closestCall": {
-   "tiles": 1,
-   "guard": "Dee"
+   "tiles": 0.02,
+   "guard": "Chef Anton"
   },
   "path": [
    [
@@ -5631,7 +5631,7 @@ export const GHOST_PROOF = {
   "timeSec": 28.33,
   "maxSuspicion": 0,
   "closestCall": {
-   "tiles": 3.88,
+   "tiles": 3,
    "guard": "Sal"
   },
   "path": [
@@ -6226,7 +6226,7 @@ export const GHOST_PROOF = {
   "timeSec": 28.92,
   "maxSuspicion": 0.08,
   "closestCall": {
-   "tiles": 2.02,
+   "tiles": 0.46,
    "guard": "Night Owl"
   },
   "path": [
@@ -6831,7 +6831,7 @@ export const GHOST_PROOF = {
   "timeSec": 28.33,
   "maxSuspicion": 0,
   "closestCall": {
-   "tiles": 3.88,
+   "tiles": 2.77,
    "guard": "Sal"
   },
   "path": [
@@ -7426,8 +7426,8 @@ export const GHOST_PROOF = {
   "timeSec": 79.28,
   "maxSuspicion": 0.4,
   "closestCall": {
-   "tiles": 1.98,
-   "guard": "Marge"
+   "tiles": 0.8,
+   "guard": "Mouse"
   },
   "path": [
    [
@@ -8045,7 +8045,7 @@ export const GHOST_PROOF = {
   "timeSec": 82.32,
   "maxSuspicion": 0.46,
   "closestCall": {
-   "tiles": 2.52,
+   "tiles": 1.96,
    "guard": "Marge"
   },
   "path": [
@@ -8664,7 +8664,7 @@ export const GHOST_PROOF = {
   "timeSec": 71.12,
   "maxSuspicion": 0.19,
   "closestCall": {
-   "tiles": 0.99,
+   "tiles": 0.82,
    "guard": "Sal"
   },
   "path": [
@@ -9284,7 +9284,7 @@ export const GHOST_PROOF = {
   "maxSuspicion": 0.44,
   "closestCall": {
    "tiles": 0.01,
-   "guard": "Moose"
+   "guard": "Sal"
   },
   "path": [
    [
@@ -9908,8 +9908,8 @@ export const GHOST_PROOF = {
   "timeSec": 133.4,
   "maxSuspicion": 0.46,
   "closestCall": {
-   "tiles": 0.6,
-   "guard": "Moose"
+   "tiles": 0.01,
+   "guard": "Night Owl"
   },
   "path": [
    [
@@ -10533,8 +10533,8 @@ export const GHOST_PROOF = {
   "timeSec": 99.88,
   "maxSuspicion": 0.42,
   "closestCall": {
-   "tiles": 0.6,
-   "guard": "Moose"
+   "tiles": 0.02,
+   "guard": "Sal"
   },
   "path": [
    [
