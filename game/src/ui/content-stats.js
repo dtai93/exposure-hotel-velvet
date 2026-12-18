@@ -40,8 +40,6 @@ export function contentStatLine(stats = computeContentStats()) {
 }
 
 export function contentProofLine(stats = computeContentStats()) {
-  if (!stats.provenMissions) return '';
-  return stats.provenMissions === stats.missions
-    ? 'EVERY SHIFT PROVEN GHOSTABLE'
-    : `${stats.provenMissions}/${stats.missions} SHIFTS PROVEN GHOSTABLE`;
+  if (!stats.provenMissions || stats.provenMissions !== stats.missions) return '';
+  return 'EVERY SHIFT PROVEN GHOSTABLE';
 }
