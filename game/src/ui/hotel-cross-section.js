@@ -4,6 +4,7 @@ import { CONFIG } from '../config.js';
 import { FLOORS } from './cutscene-script.js';
 import { miniatureFor } from './floor-miniatures.js';
 import { proofFor } from '../levels/ghost-proof.js';
+import { contentProofLine, contentStatLine } from './content-stats.js';
 import { FONT, MONO, fillRound, strokeRound, setFont, drawStars, drawLock, drawGhostBadge, drawKeycap } from './ui-draw.js';
 
 export const BUILDING = { x: 36, y: 118, w: 1208, h: 640 };
@@ -294,8 +295,12 @@ export function paintHotelSection(ctx, rows, index, time, infoFor) {
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#f6f1e8';
   ctx.fillText('TITLE', 36 + back, 31);
-  setFont(ctx, 600, 14, FONT);
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#d9d0c4';
-  ctx.fillText('↑↓  choose     Enter  play', 640, 784);
+  ctx.textBaseline = 'middle';
+  setFont(ctx, 800, 26, FONT);
+  ctx.fillStyle = '#F4EDE0';
+  ctx.fillText(contentStatLine(), 640, 768);
+  setFont(ctx, 800, 20, FONT);
+  ctx.fillStyle = '#39E07A';
+  ctx.fillText(contentProofLine(), 640, 792);
 }

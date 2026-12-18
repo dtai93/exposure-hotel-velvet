@@ -30,3 +30,20 @@ FLOOR 1 · EVENING · PASS · 0:39 (par 2:30) · max suspicion 3% · alerts 0 ·
 ```
 
 The other five routes are in `game/src/levels/ghost-routes.js` and still fail the checker; they are not claimed as proven.
+
+## How to play
+
+Your camera has a cone too — shoot the scandal, never be seen.
+
+- WASD move, Shift sneak, Space sprint, mouse aim, hold right mouse to raise the camera, click to shoot.
+- Tab: tactical map with patrol routes. V: THE WATCH panel. H: NEXT MOVE advisor. L: legend. G: ghost route.
+- E hide, 1 coin, 2 bug, 3 keycard. Break line of sight when a guard's meter fills; a near miss makes the watch wary.
+- Six floors, three shifts each (EVENING / MIDNIGHT / LAST CALL), four medals per mission, three endings.
+
+## Features
+
+Dual vision cones (guards and your camera), patrol forecasts with turn timers, NEXT MOVE advisor, event ticker, detection stages with last-seen search, near-miss recovery, photo scoring with star previews, disguises, noise maskers, CCTV loops, comic cutscenes, results with route replay and Guard Report, corkboard album, procedural night lighting and WebAudio jazz. No network requests; everything is procedural Canvas 2D.
+
+Screenshots are deterministic renders of the real simulation (`shots.json` scenes captured by `tools/capture-shots.mjs --shots`, checked by `tools/validate-shots.mjs`).
+
+MIT license. Built with Grok Build and Muse.
