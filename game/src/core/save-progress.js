@@ -7,6 +7,7 @@ const STORAGE_KEY = 'exposure-hotel-velvet';
 function emptyProgress() {
   return {
     grades: {},
+    shifts: {},
     album: [],
     endings: {},
     ending: null,
@@ -46,6 +47,7 @@ export function loadProgress() {
       ...emptyProgress(),
       ...data,
       grades: data.grades && typeof data.grades === 'object' ? data.grades : {},
+      shifts: data.shifts && typeof data.shifts === 'object' ? data.shifts : {},
       album: Array.isArray(data.album) ? data.album : [],
       endings: data.endings && typeof data.endings === 'object' ? data.endings : {},
       cleared: data.cleared && typeof data.cleared === 'object' ? data.cleared : {},
@@ -115,6 +117,20 @@ export function recordLevelResult(save, result) {
     || (card.grade === prev.grade && card.score >= (prev.score || 0));
   if (better) save.grades[id] = card;
   else if (card.ghost && prev) prev.ghost = true;
+  // Per floor+shift best grade and medals. Medals stick once earned.
+  if (!save.shifts || typeof save.shifts !== 'object') save.shifts = {};
+  const shiftKey = `${id}:${result.shiftId || 'evening'}`;
+  const prevShift = save.shifts[shiftKey];
+  const medals = { ...(prevShift?.medals || {}) };
+  for (const [key, earned] of Object.entries(result.medals || {})) {
+    if (earned) medals[key] = true;
+  }
+  const shiftBetter = !prevShift
+    || rankValue(card.grade) > rankValue(prevShift.grade)
+    || (card.grade === prevShift.grade && card.score >= (prevShift.score || 0));
+  save.shifts[shiftKey] = shiftBetter
+    ? { ...card, medals }
+    : { ...prevShift, ghost: prevShift.ghost || card.ghost, medals };
   save.cleared[id] = true;
   for (const photo of result.photos || []) recordPhoto(save, photo);
   saveProgress(save);

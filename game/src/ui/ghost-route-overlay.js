@@ -9,7 +9,7 @@ const TOP = CONFIG.hudTop;
 
 /** White dashed proven route with travelling dot and photo marks. World space. */
 export function drawGhostRouteOverlay(ctx, session, world, time = 0) {
-  const proof = proofFor(session?.levelId || world?.id);
+  const proof = proofFor(session?.levelId || world?.id, session?.shiftId || world?.shiftId || 'evening');
   if (!proof?.path?.length) return false;
   const zoom = session?.camera?.zoom || 1;
   ctx.save();
@@ -47,13 +47,14 @@ export function drawGhostRouteOverlay(ctx, session, world, time = 0) {
 
 /** Screen-space chips for the route midpoint and the exit end. */
 export function drawGhostRouteChips(ctx, session, world, toScreen) {
-  const proof = proofFor(session?.levelId || world?.id);
+  const proof = proofFor(session?.levelId || world?.id, session?.shiftId || world?.shiftId || 'evening');
   if (!proof?.path?.length) return;
-  const mid = proof.path[Math.floor(proof.path.length / 2)];
+  // Anchor on an early mid-route point, clamped clear of the top-right
+  // evidence Polaroids and the HUD.
+  const mid = proof.path[Math.floor(proof.path.length * 0.35)];
   const midScreen = toScreen(mid[0] * TILE, TOP + mid[1] * TILE);
-  drawChip(ctx, midScreen.x, midScreen.y - 30, 'GHOST ROUTE (proven)', {
-    size: 15, color: '#FFFFFF', align: 'center',
-  });
+  drawChip(ctx, Math.max(170, Math.min(600, midScreen.x)), Math.max(150, midScreen.y - 30),
+    'GHOST ROUTE (proven)', { size: 15, color: '#FFFFFF', align: 'center' });
   const end = proof.path[proof.path.length - 1];
   const endScreen = toScreen(end[0] * TILE, TOP + end[1] * TILE);
   drawChip(ctx, Math.min(endScreen.x, 940), endScreen.y - 34, 'EXIT · UNSEEN', {
@@ -63,7 +64,7 @@ export function drawGhostRouteChips(ctx, session, world, toScreen) {
 
 /** Compact tactical headline. Sits between the detection HUD and the polaroids. */
 export function drawTacticalHeader(ctx, session, world) {
-  const proof = proofFor(session?.levelId || world?.id);
+  const proof = proofFor(session?.levelId || world?.id, session?.shiftId || world?.shiftId || 'evening');
   const x = 430;
   const y = 86;
   const w = 620;

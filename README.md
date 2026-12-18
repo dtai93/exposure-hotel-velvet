@@ -22,17 +22,17 @@ Open http://localhost:8080. Add `?level=1` through `?level=6` to open a floor di
 
 ## Proven unseen
 
-`node tools/ghost-route-check.mjs` replays a scripted route per floor on the real simulation (evidence at 3 stars or better, exit reached, max suspicion under 50%, zero alerts) and regenerates `game/src/levels/ghost-proof.js`. Only floors that pass get the PROVEN GHOSTABLE badge and the white route in Tab view.
+`node tools/ghost-route-check.mjs` replays a scripted route per floor on the real simulation (evidence at 3 stars or better, exit reached, max suspicion under 50%, zero alerts) and regenerates `game/src/levels/ghost-proof.js`. Only floor+shift pairs that pass get the PROVEN GHOSTABLE badge and the white route in Tab view.
 
 ```
 FLOOR 1 · EVENING · PASS · 0:39 (par 2:30) · max suspicion 3% · alerts 0 · evidence ★5 ★5
 FLOOR 2 · EVENING · PASS · 2:30 (par 3:00) · max suspicion 47% · alerts 0 · evidence ★5 ★4
 FLOOR 3 · EVENING · PASS · 2:12 (par 3:30) · max suspicion 19% · alerts 0 · evidence ★5 ★5
 FLOOR 5 · EVENING · PASS · 1:19 (par 4:00) · max suspicion 40% · alerts 0 · evidence ★5
-4/6 FLOORS PROVEN GHOSTABLE
+6/18 MISSIONS PROVEN GHOSTABLE
 ```
 
-Floors 4 and 6 still fail the checker (Dee and Moose raise suspicion past the limit); their routes are in `game/src/levels/ghost-routes.js` and are not claimed as proven.
+Also passing: floor 1 LAST CALL and floor 5 MIDNIGHT. The other twelve missions still fail the checker; their routes are in `game/src/levels/ghost-routes.js` and are not claimed as proven.
 
 ## How to play
 
@@ -41,7 +41,7 @@ Your camera has a cone too — shoot the scandal, never be seen.
 - WASD move, Shift sneak, Space sprint, mouse aim, hold right mouse to raise the camera, click to shoot.
 - Tab: tactical map with patrol routes. V: THE WATCH panel. H: NEXT MOVE advisor. L: legend. G: ghost route.
 - E hide, 1 coin, 2 bug, 3 keycard. Break line of sight when a guard's meter fills; a near miss makes the watch wary.
-- Six floors, three shifts each (EVENING / MIDNIGHT / LAST CALL), four medals per mission, three endings.
+- Six floors, three shifts each (EVENING / MIDNIGHT / LAST CALL): pick a shift on the hotel screen with ←/→ or a click; clearing a shift unlocks the next. Four medals per mission (GHOST / UNDER PAR / NO GADGETS / PERFECT ★5), saved per floor+shift. Three endings.
 
 ## Features
 

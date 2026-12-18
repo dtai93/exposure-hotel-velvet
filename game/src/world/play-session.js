@@ -198,6 +198,7 @@ export function createPlaySession(world, save, pose, view) {
     busted: null,
     clickLatch: false,
     levelId: world.id,
+    shiftId: world.shiftId || 'evening',
     time: 0,
     hearing: createHearing(world),
     cameras: createCameras(world),

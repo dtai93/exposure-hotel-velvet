@@ -4,6 +4,7 @@ import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runGhostRoute } from '../game/src/levels/ghost-route-runner.js';
+import { SHIFTS } from '../game/src/levels/shift-variants.js';
 
 const args = process.argv.slice(2);
 const levelArg = args.indexOf('--level');
@@ -17,26 +18,30 @@ function clock(seconds) {
 
 const proof = {};
 let passed = 0;
+let total = 0;
 for (const id of levels) {
-  const result = runGhostRoute(id, 'evening');
-  const stars = result.evidenceStars.map((n) => `★${n}`).join(' ');
-  console.log(
-    `FLOOR ${id} · EVENING · ${result.pass ? 'PASS' : 'FAIL'} · ${clock(result.timeSec)} (par ${clock(result.parSeconds)})`
-    + ` · max suspicion ${Math.round(result.maxSuspicion * 100)}% · alerts ${result.alerts} · evidence ${stars}`
-    + (result.pass ? '' : ` · ${result.failReason}`),
-  );
-  if (result.pass) {
-    passed += 1;
-    proof[`${id}:evening`] = {
-      pass: true,
-      timeSec: result.timeSec,
-      maxSuspicion: result.maxSuspicion,
-      path: result.path,
-      photos: result.photos,
-    };
+  for (const shift of SHIFTS) {
+    total += 1;
+    const result = runGhostRoute(id, shift.id);
+    const stars = result.evidenceStars.map((n) => `★${n}`).join(' ');
+    console.log(
+      `FLOOR ${id} · ${shift.name} · ${result.pass ? 'PASS' : 'FAIL'} · ${clock(result.timeSec)} (par ${clock(result.parSeconds)})`
+      + ` · max suspicion ${Math.round(result.maxSuspicion * 100)}% · alerts ${result.alerts} · evidence ${stars}`
+      + (result.pass ? '' : ` · ${result.failReason}`),
+    );
+    if (result.pass) {
+      passed += 1;
+      proof[`${id}:${shift.id}`] = {
+        pass: true,
+        timeSec: result.timeSec,
+        maxSuspicion: result.maxSuspicion,
+        path: result.path,
+        photos: result.photos,
+      };
+    }
   }
 }
-console.log(`${passed}/${levels.length} FLOORS PROVEN GHOSTABLE`);
+console.log(`${passed}/${total} MISSIONS PROVEN GHOSTABLE`);
 
 if (levels.length === 6) {
   const out = join(dirname(fileURLToPath(import.meta.url)), '..', 'game', 'src', 'levels', 'ghost-proof.js');
@@ -52,4 +57,4 @@ if (levels.length === 6) {
   writeFileSync(out, body);
   console.log(`wrote ${out}`);
 }
-if (passed < levels.length) process.exit(1);
+if (passed < total) process.exit(1);

@@ -2,6 +2,8 @@
 
 import { CONFIG } from '../config.js';
 import { getLevel } from '../levels/level-index.js';
+import { applyShift, SHIFTS } from '../levels/shift-variants.js';
+import { MEDALS } from '../core/medals.js';
 import { loadLevel } from '../world/level-loader.js';
 import { recordLevelResult } from '../core/save-progress.js';
 import {
@@ -84,7 +86,7 @@ function paintStats(ctx, report, time, showcase) {
     ['SCORE', Math.round(count(report.score)).toLocaleString('en-US')],
   ];
   rows.forEach((row, i) => {
-    const y = 372 + i * 24;
+    const y = 360 + i * 21;
     setFont(ctx, 700, 13, MONO);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
@@ -93,6 +95,27 @@ function paintStats(ctx, report, time, showcase) {
     ctx.textAlign = 'right';
     ctx.fillStyle = i === rows.length - 1 ? '#f0c14a' : '#f7f3ea';
     ctx.fillText(row[1], 436, y);
+  });
+}
+
+
+function paintMedals(ctx, report) {
+  const shift = SHIFTS.find((item) => item.id === report.shiftId);
+  setFont(ctx, 800, 13, MONO);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#e4c27a';
+  ctx.fillText(`${shift ? shift.name : 'EVENING'} SHIFT · MEDALS`, 48, 530);
+  MEDALS.forEach((medal, i) => {
+    const earned = !!report.medals?.[medal.id];
+    const x = 48 + i * 98;
+    const y = 544;
+    fillRound(ctx, x, y, 90, 26, 13, earned ? 'rgba(20,26,18,0.92)' : 'rgba(255,255,255,0.05)');
+    strokeRound(ctx, x, y, 90, 26, 13, earned ? medal.color : 'rgba(255,255,255,0.18)', 1);
+    setFont(ctx, 800, 10, MONO);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = earned ? medal.color : '#8a8078';
+    ctx.fillText(medal.name, x + 45, y + 13);
   });
 }
 
@@ -117,7 +140,7 @@ export function createResultsScreen({ ctx, input, save, onNext, onRetry, onAlbum
     enter(params) {
       showcase = !!params?.showcase;
       const levelId = params?.levelId || params?.session?.levelId || 2;
-      world = loadLevel(getLevel(levelId));
+      world = loadLevel(applyShift(getLevel(levelId), params?.session?.shiftId || params?.shiftId || 'evening'));
       report = showcase ? showcaseReport() : reportFromSession(params?.session, world);
       photos = showcase ? stillsFor(showcasePhotos()) : photosFromSession(params?.session, world);
       route = showcase ? showcaseRoute() : routeFromSession(params?.session, world);
@@ -175,7 +198,8 @@ export function createResultsScreen({ ctx, input, save, onNext, onRetry, onAlbum
         ctx.restore();
       }
       paintStats(ctx, report, time, showcase);
-      paintGuardReport(ctx, guards, 48, 572);
+      paintMedals(ctx, report);
+      paintGuardReport(ctx, guards, 48, 592);
       paintCork(ctx, 478, 68, 766, 236);
       photos.slice(0, 3).forEach((photo, i) => {
         paintPolaroid(ctx, { ...photo, rot: [-0.06, 0.04, -0.02][i] }, 508 + i * 246, 84, 176, 206);

@@ -1,5 +1,7 @@
 /** Level score, letter grade and the GHOST rule from spec 4.13. */
 
+import { medalsForRun } from './medals.js';
+
 const RANK = { C: 1, B: 2, A: 3, S: 4 };
 
 export function formatClock(seconds) {
@@ -75,8 +77,11 @@ export function reportFromSession(session, world) {
     ? got.reduce((sum, item) => sum + (item.stars || 0), 0) / got.length
     : 0;
   const stats = session?.stats || {};
-  return finish({
+  const report = finish({
     levelId: world?.id || 1,
+    shiftId: world?.shiftId || session?.shiftId || 'evening',
+    evidenceStars: got.map((item) => item.stars || 0),
+    gadgetsUsed: stats.gadgetsUsed || 0,
     name: world?.name || 'Hotel Velvet',
     parSeconds: world?.parSeconds || 180,
     timeSeconds: session?.time || 0,
@@ -92,12 +97,20 @@ export function reportFromSession(session, world) {
     evidenceNeed: required.length,
     avgStars: avg,
   });
+  report.medals = medalsForRun({
+    alerts: report.alerts, spotted: report.spotted, timeSec: report.timeSeconds,
+    gadgetsUsed: report.gadgetsUsed, evidenceStars: report.evidenceStars,
+  }, world);
+  return report;
 }
 
 /** The night the results screenshot is allowed to brag about. */
 export function showcaseReport() {
-  return finish({
+  const report = finish({
     levelId: 2,
+    shiftId: 'evening',
+    evidenceStars: [5, 4],
+    gadgetsUsed: 1,
     name: 'The Lobby — Velvet Welcome',
     parSeconds: 180,
     timeSeconds: 134,
@@ -113,6 +126,11 @@ export function showcaseReport() {
     evidenceNeed: 2,
     avgStars: 4.5,
   });
+  report.medals = medalsForRun({
+    alerts: report.alerts, spotted: report.spotted, timeSec: report.timeSeconds,
+    gadgetsUsed: report.gadgetsUsed, evidenceStars: report.evidenceStars,
+  }, { parSeconds: report.parSeconds, shiftId: report.shiftId });
+  return report;
 }
 
 export function showcaseRoute() {

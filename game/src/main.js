@@ -7,6 +7,7 @@ import { bindDifficulty } from './core/difficulty.js';
 import { loadProgress, saveProgress } from './core/save-progress.js';
 import { recordTrail } from './core/score-and-grade.js';
 import { getLevel } from './levels/level-index.js';
+import { applyShift, SHIFTS } from './levels/shift-variants.js';
 import { createDebugRenderer } from './render/renderer.js';
 import { loadLevel } from './world/level-loader.js';
 import { runSmokeDrill } from './core/smoke-drill.js';
@@ -55,6 +56,8 @@ const scene = params.get('scene') || '';
 const audit = params.get('audit') === '1';
 const seed = Number(params.get('seed') ?? '1') || 1;
 const screen = params.get('screen') || '';
+const shiftParam = params.get('shift') || 'evening';
+const shiftId = SHIFTS.some((s) => s.id === shiftParam) ? shiftParam : 'evening';
 
 window.__EXPOSURE__ = {
   ready: false,
@@ -70,7 +73,7 @@ const input = createInputControls(canvas, CONFIG.logicalWidth, CONFIG.logicalHei
 const scenes = createSceneManager();
 const renderer = createDebugRenderer(ctx, canvas);
 const live = {
-  world: loadLevel(getLevel(levelId)),
+  world: loadLevel(applyShift(getLevel(levelId), shiftId)),
   session: null,
 };
 live.session = createPlaySession(live.world, save, pose, view);
@@ -85,8 +88,8 @@ function remember(next) {
   window.__EXPOSURE__.level = live.world.id;
 }
 
-function playLevel(id) {
-  live.world = loadLevel(getLevel(id));
+function playLevel(id, shift = 'evening') {
+  live.world = loadLevel(applyShift(getLevel(id), shift));
   live.session = createPlaySession(live.world, save, '', '');
   remember(live.session);
   scenes.go('level');
@@ -157,7 +160,7 @@ scenes.register('levels', createLevelSelect({
   input,
   save,
   showcase: review && screen === 'level-select',
-  onPick(id) { scenes.go('cutscene', { scene: 'intro', levelId: id, then: 'play' }); },
+  onPick(id, shift) { scenes.go('cutscene', { scene: 'intro', levelId: id, shiftId: shift || 'evening', then: 'play' }); },
   onBack() { scenes.go('title'); },
 }));
 
@@ -171,7 +174,7 @@ scenes.register('cutscene', createCutsceneScreen({
       saveProgress(save);
     }
     if (done?.then === 'play') {
-      playLevel(done.levelId || 1);
+      playLevel(done.levelId || 1, done.shiftId || 'evening');
       return;
     }
     if (done?.then === 'cleared') noteClear(done.levelId || live.world.id);

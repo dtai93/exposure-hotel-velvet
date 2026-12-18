@@ -70,8 +70,9 @@ export const GHOST_ROUTES = {
   ],
 };
 
-/** Steps for one floor. Only the evening shift is proven. */
+/** Steps for one floor. The same route is replayed on every shift;
+ *  only shifts the checker passes earn a proof badge. */
 export function ghostRouteSteps(levelId, shiftId = 'evening') {
-  if (shiftId !== 'evening') return [];
+  void shiftId;
   return GHOST_ROUTES[Number(levelId)] || [];
 }

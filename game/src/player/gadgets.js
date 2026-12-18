@@ -135,6 +135,7 @@ function throwCoin(session, world, input) {
     }
   }
   kit.coins -= 1;
+  session.stats.gadgetsUsed = (session.stats.gadgetsUsed || 0) + 1;
   kit.flights.push({
     fromX: session.ruby.x, fromY: session.ruby.y,
     x: session.ruby.x, y: session.ruby.y,
@@ -149,6 +150,7 @@ function plantBug(session, door) {
   if (kit.bugs <= 0) return;
   if (kit.planted.some((bug) => bug.col === door.col && bug.row === door.row && bug.life > 0)) return;
   kit.bugs -= 1;
+  session.stats.gadgetsUsed = (session.stats.gadgetsUsed || 0) + 1;
   const bug = {
     col: door.col, row: door.row, life: CONFIG.gadgets.bugSeconds,
     audio: isAudioDoor(kit, door), ghost: [],
@@ -169,6 +171,7 @@ function pullAlarm(session, station) {
   kit.alarmAt = station;
   kit.gradePenalty = 1;
   session.stats.alarms = (session.stats.alarms || 0) + 1;
+  session.stats.gadgetsUsed = (session.stats.gadgetsUsed || 0) + 1;
   session.stats.loud = true;
   session.interact.used = true;
 }
@@ -196,7 +199,7 @@ function clickCamera(session, input) {
   }
   if (!best) return;
   const frozen = loopCamera(session, best.id);
-  if (frozen) kit.loops -= 1;
+  if (frozen) { kit.loops -= 1; session.stats.gadgetsUsed = (session.stats.gadgetsUsed || 0) + 1; }
 }
 
 function landCoin(session, coin) {

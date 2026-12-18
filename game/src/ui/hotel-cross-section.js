@@ -4,6 +4,8 @@ import { CONFIG } from '../config.js';
 import { FLOORS } from './cutscene-script.js';
 import { miniatureFor } from './floor-miniatures.js';
 import { proofFor } from '../levels/ghost-proof.js';
+import { SHIFTS } from '../levels/shift-variants.js';
+import { MEDALS } from '../core/medals.js';
 import { contentProofLine, contentStatLine } from './content-stats.js';
 import { FONT, MONO, fillRound, strokeRound, setFont, drawStars, drawLock, drawGhostBadge, drawKeycap } from './ui-draw.js';
 
@@ -46,6 +48,60 @@ function layout() {
 
 export function hotelRows() {
   return layout();
+}
+
+/** Shift selector chips drawn on the selected floor row. */
+export function shiftChipRects(row) {
+  return SHIFTS.map((shift, i) => ({
+    shift,
+    x: row.room.x + 470 + i * 158,
+    y: row.room.y + row.room.h / 2 - 20,
+    w: 150,
+    h: 40,
+  }));
+}
+
+function paintMedalDots(ctx, medals, x, y) {
+  MEDALS.forEach((medal, i) => {
+    const earned = !!medals?.[medal.id];
+    ctx.beginPath();
+    ctx.arc(x + i * 16, y, 5, 0, Math.PI * 2);
+    ctx.fillStyle = earned ? medal.color : 'rgba(255,255,255,0.14)';
+    ctx.fill();
+    ctx.strokeStyle = earned ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.25)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  });
+}
+
+function paintShiftChips(ctx, row, shifts) {
+  for (const chip of shiftChipRects(row)) {
+    const info = shifts?.find((item) => item.shift.id === chip.shift.id) || {};
+    fillRound(ctx, chip.x, chip.y, chip.w, chip.h, 8,
+      info.selected ? 'rgba(255,79,154,0.28)' : 'rgba(8,6,10,0.82)');
+    strokeRound(ctx, chip.x, chip.y, chip.w, chip.h, 8,
+      info.selected ? '#f0c14a' : 'rgba(228,194,122,0.4)', info.selected ? 2 : 1);
+    setFont(ctx, 800, 12, MONO);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = info.open ? '#f7f3ea' : '#9a9186';
+    ctx.fillText(chip.shift.name, chip.x + 10, chip.y + 13);
+    ctx.textAlign = 'right';
+    if (!info.open) {
+      drawLock(ctx, chip.x + chip.w - 16, chip.y + 13, 13, '#d9d2c8');
+    } else if (info.grade?.grade) {
+      setFont(ctx, 800, 16, FONT);
+      ctx.fillStyle = info.grade.grade === 'S' ? '#f0c14a' : '#f7f3ea';
+      ctx.fillText(info.grade.grade, chip.x + chip.w - 10, chip.y + 13);
+    }
+    paintMedalDots(ctx, info.grade?.medals, chip.x + 15, chip.y + 29);
+    if (info.proven) {
+      setFont(ctx, 800, 9, MONO);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#39E07A';
+      ctx.fillText('PROVEN ✓', chip.x + chip.w - 8, chip.y + 29);
+    }
+  }
 }
 
 function sky(ctx) {
@@ -139,7 +195,7 @@ function cover(ctx, img, x, y, w, h, zoom) {
   ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
 }
 
-function paintRoom(ctx, row, on, open, grade) {
+function paintRoom(ctx, row, on, open, grade, info) {
   const { x, y, w, h } = row.room;
   const mini = miniatureFor(row.floor.id);
   ctx.save();
@@ -188,7 +244,7 @@ function paintRoom(ctx, row, on, open, grade) {
   setFont(ctx, 500, 13, FONT);
   ctx.fillStyle = open ? '#e6d8c6' : '#b7aea4';
   ctx.fillText(sub || row.floor.blurb, x + 14, y + h * 0.66);
-  if (proofFor(row.floor.id)) {
+  if (proofFor(row.floor.id, on ? (info?.shiftId || 'evening') : 'evening')) {
     setFont(ctx, 800, 12, FONT);
     ctx.textAlign = 'left';
     const label = 'PROVEN GHOSTABLE ✓';
@@ -197,6 +253,7 @@ function paintRoom(ctx, row, on, open, grade) {
     ctx.fillStyle = '#39E07A';
     ctx.fillText(label, x + 271, y + h / 2 + 0.5);
   }
+  if (on && open) paintShiftChips(ctx, row, info?.shifts);
   if (!open) {
     drawLock(ctx, x + w - 54, y + h / 2, 28, '#f7f4ee');
     return;
@@ -209,6 +266,7 @@ function paintRoom(ctx, row, on, open, grade) {
     ctx.fillText(grade.grade, x + w - 16, y + h * 0.4);
     drawStars(ctx, x + w - 118, y + h * 0.74, grade.stars || 0, 7);
     if (grade.ghost) drawGhostBadge(ctx, x + w - 214, y + 8);
+    paintMedalDots(ctx, grade.medals, x + w - 196, y + h * 0.74);
   } else {
     setFont(ctx, 700, 13, MONO);
     ctx.textAlign = 'right';
@@ -270,7 +328,7 @@ export function paintHotelSection(ctx, rows, index, time, infoFor) {
   const selected = rows[index] || rows[0];
   rows.forEach((row, i) => {
     const info = infoFor(row.floor.id);
-    paintRoom(ctx, row, i === index, info.open, info.grade);
+    paintRoom(ctx, row, i === index, info.open, info.grade, info);
     paintPlate(ctx, row, i === index);
   });
   paintShaft(ctx, rows[0].shaft, selected);
