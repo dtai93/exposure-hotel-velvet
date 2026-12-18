@@ -156,9 +156,10 @@ export function createResultsScreen({ ctx, input, save, onNext, onRetry, onAlbum
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#e4c27a';
       ctx.fillText(`0${report.levelId}   ${report.name.toUpperCase()}`, 40, 32);
-      ctx.textAlign = 'right';
-      ctx.fillStyle = '#f6f1e8';
-      ctx.fillText('NIGHT COMPLETE', 1240, 32);
+      ctx.textAlign = 'center';
+      setFont(ctx, 800, 40, FONT);
+      ctx.fillStyle = '#F4EDE0';
+      ctx.fillText('GOT THE SHOT. NEVER SEEN.', 720, 30);
       ctx.strokeStyle = 'rgba(240,193,74,0.45)';
       ctx.beginPath();
       ctx.moveTo(36, 52);

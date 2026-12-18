@@ -78,7 +78,7 @@ export function drawTacticalHeader(ctx, session, world) {
   ctx.textAlign = 'right';
   drawTextOutlined(ctx, 'G ghost route', 996, 68, UI_FONT(13, 700), COLORS.secondary);
   ctx.textAlign = 'center';
-  drawTextOutlined(ctx, 'LEARN THE PATROLS', 506, 98, UI_FONT(44, 800), COLORS.text);
+  drawTextOutlined(ctx, 'LEARN THE PATROLS', 506, 100, UI_FONT(52, 800), COLORS.text);
   const line = proof
     ? 'this floor has a proven unseen route'
     : `find the unseen route to the EXIT · ${provenFloorCount()}/6 floors proven ghostable`;
