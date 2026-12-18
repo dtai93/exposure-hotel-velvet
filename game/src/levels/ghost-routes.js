@@ -94,6 +94,28 @@ export const GHOST_ROUTES = {
  * (MIDNIGHT waits run long and a Night Owl joins; LAST CALL guards
  * walk faster with a torch on the first security guard).
  */
+/** Floors 7-12 are 180-degree layouts; their routes rotate with them. */
+const FLOOR_MODE = { 10: 'mirrorH', 11: 'mirrorH', 12: 'mirrorH' };
+function rotStep(step, mode = 'rot') {
+  const out = { ...step };
+  const y = (v) => (mode === 'rot' ? 22 - v : v);
+  if (step.to) out.to = [40 - step.to[0], y(step.to[1])];
+  if (step.at) out.at = [40 - step.at[0], y(step.at[1])];
+  return out;
+}
+for (let id = 7; id <= 12; id += 1) {
+  GHOST_ROUTES[id] = GHOST_ROUTES[id - 6].map((s) => rotStep(s, FLOOR_MODE[id]));
+}
+GHOST_ROUTES[7] = [{ do: 'wait', s: 2.5 }, ...GHOST_ROUTES[7]];
+GHOST_ROUTES[9] = [{ do: 'wait', s: 20 }, ...GHOST_ROUTES[9]];
+GHOST_ROUTES[11] = GHOST_ROUTES[11].map((s, i) => (i === 1 ? { ...s, to: [13.8, 6.5] } : s));
+GHOST_ROUTES[12] = [{ do: 'wait', s: 5 }, ...GHOST_ROUTES[12]];
+// Helipad needs both required shots from the same vantage.
+GHOST_ROUTES[11] = GHOST_ROUTES[11].flatMap((step) => (
+  step.do === 'shootWhenKey' && step.evidence === 'E1'
+    ? [step, { do: 'shootWhenKey', evidence: 'E2', timeoutS: 90 }] : [step]
+));
+
 const SHIFT_VARIANTS = {
   '1:midnight': (base) => [{ do: 'wait', s: 4 }, ...base],
   // Night Owl re-phases the lobby: shorter first wait, coin south-west,
@@ -132,6 +154,30 @@ const SHIFT_VARIANTS = {
   '6:midnight': (base) => [{ do: 'wait', s: 30 }, ...base],
   '6:lastcall': (base) => [{ do: 'wait', s: 4 }, ...base],
 };
+
+for (let id = 7; id <= 12; id += 1) {
+  for (const shift of ['midnight', 'lastcall']) {
+    const src = SHIFT_VARIANTS[`${id - 6}:${shift}`];
+    if (src) {
+      const steps = src(GHOST_ROUTES[id - 6]).map((s) => rotStep(s, FLOOR_MODE[id]));
+      SHIFT_VARIANTS[`${id}:${shift}`] = () => (id === 11
+        ? steps.flatMap((step) => (step.do === 'shootWhenKey' && step.evidence === 'E1'
+          ? [step, { do: 'shootWhenKey', evidence: 'E2', timeoutS: 90 }] : [step]))
+        : steps);
+    }
+  }
+}
+
+// Searched variants for the new floors' harder shifts.
+const wrapVariant = (key, fn) => {
+  const prev = SHIFT_VARIANTS[key] ? SHIFT_VARIANTS[key]() : GHOST_ROUTES[Number(key.split(':')[0])];
+  SHIFT_VARIANTS[key] = () => fn(prev);
+};
+wrapVariant('9:midnight', (steps) => [{ do: 'coin', to: [5.5, 5.5] }, { do: 'wait', s: 2 }, ...steps]);
+wrapVariant('9:lastcall', (steps) => [{ do: 'wait', s: 7.5 }, ...steps]);
+wrapVariant('10:midnight', (steps) => [{ do: 'wait', s: 0.5 }, ...steps]);
+wrapVariant('11:lastcall', (steps) => steps.map((s, i) => (i === 0 ? { do: 'wait', s: 42.5 } : i === 1 ? { ...s, to: [13.8, 6.5] } : s)));
+wrapVariant('12:midnight', (steps) => [{ do: 'wait', s: 5 }, ...steps]);
 
 /** Steps for one floor on one shift. */
 export function ghostRouteSteps(levelId, shiftId = 'evening') {

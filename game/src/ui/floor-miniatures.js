@@ -114,7 +114,7 @@ export function warmMiniatures() {
   stage.width = CONFIG.logicalWidth;
   stage.height = CONFIG.hudTop + CONFIG.rows * CONFIG.tileSize;
   const ctx = stage.getContext('2d');
-  for (let id = 1; id <= 6; id += 1) {
+  for (let id = 1; id <= 12; id += 1) {
     cache.set(id, bakeOne(loadLevel(getLevel(id)), stage, ctx, lighting));
   }
   built = true;

@@ -202,4 +202,10 @@ export const FLOORS = [
   { id: 4, code: 'RF', name: 'Rooftop Pool — Neon & Chlorine', blurb: 'A hostage DJ booth and a glowing pool.' },
   { id: 5, code: 'VIP', name: 'VIP Corridor — The Velvet Mile', blurb: 'Brass sconces. Room 1207. Geese.' },
   { id: 6, code: 'PH', name: 'The Presidential Suite — Final Exposure', blurb: 'Aquarium glass and a very large pen.' },
+  { id: 7, code: 'WC', name: 'Wine Cellar — Vintage Secrets', blurb: 'Barrel racks, shadow rows, dripping pipes.' },
+  { id: 8, code: 'CS', name: 'Velvet Casino — High Rollers', blurb: 'Gaming tables and a slot-machine chorus.' },
+  { id: 9, code: 'SP', name: 'Spa & Sauna — Steam & Silence', blurb: 'Steam vents, glass walls, wet tile.' },
+  { id: 10, code: 'GB', name: 'Grand Ballroom — The Midnight Waltz', blurb: 'Columns, orchestra cover, two cameras.' },
+  { id: 11, code: 'HP', name: 'Helipad Deck — Rooftop Departure', blurb: 'Open sightlines and an idling rotor.' },
+  { id: 12, code: 'PV', name: 'Penthouse Vault — Final Ledger', blurb: 'A keycard, a keydoor, the final ledger.' },
 ];

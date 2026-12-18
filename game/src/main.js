@@ -46,7 +46,7 @@ function fitCanvas() {
 }
 
 const levelRaw = Number(params.get('level') ?? '1');
-const levelId = Number.isInteger(levelRaw) && levelRaw >= 1 && levelRaw <= 6 ? levelRaw : 1;
+const levelId = Number.isInteger(levelRaw) && levelRaw >= 1 && levelRaw <= 12 ? levelRaw : 1;
 const review = params.get('review') === '1';
 const debug = params.get('debug') === '1';
 const pose = params.get('pose') || '';
