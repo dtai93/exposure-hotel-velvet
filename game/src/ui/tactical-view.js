@@ -19,7 +19,7 @@ function zoomOf(session) {
 export function drawTacticalDim(ctx, session) {
   const blend = tacticalBlend(session);
   if (blend < 0.04) return;
-  ctx.fillStyle = `rgba(5, 3, 10, ${0.34 * blend})`;
+  ctx.fillStyle = `rgba(5, 3, 10, ${0.16 * blend})`;
   ctx.fillRect(0, TOP, CONFIG.logicalWidth, CONFIG.rows * TILE);
 }
 

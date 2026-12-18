@@ -37,15 +37,32 @@ export function paintScarfKnot(ctx, look, light) {
 }
 
 function paintCap(ctx, look, light) {
-  fillEllipse(ctx, 0, HEAD_Y - 5.4, 7.8, 2.35, light, shadeHex(look.cap, 0.06), shadeHex(look.cap, 0.25), 0.5);
-  fillEllipse(ctx, 0, HEAD_Y - 0.2, 6.2, 4.7, light, look.cap, shadeHex(look.cap, 0.18), 0.55);
-  ctx.fillStyle = look.badge ? look.top : shadeHex(look.cap, 0.12);
+  const peaked = !!look.badge;
+  fillEllipse(ctx, 0, HEAD_Y - (peaked ? 0.6 : 0.2), peaked ? 6.5 : 6.2, peaked ? 5.15 : 4.7, light, look.cap, shadeHex(look.cap, 0.2), 0.55);
+  ctx.fillStyle = shadeHex(look.cap, 0.38);
   ctx.beginPath();
-  ctx.ellipse(0, HEAD_Y + 1.5, 6.4, 1.45, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, HEAD_Y + 1.35, 6.45, 1.3, 0, 0, Math.PI * 2);
   ctx.fill();
-  if (!look.badge) return;
+  if (!peaked) {
+    fillEllipse(ctx, 0, HEAD_Y - 5.2, 7.4, 2.1, light, shadeHex(look.cap, 0.08), shadeHex(look.cap, 0.25), 0.45);
+    return;
+  }
+  ctx.beginPath();
+  ctx.ellipse(0, HEAD_Y - 5.55, 7.7, 2.35, 0, 0, Math.PI * 2);
+  litFill(ctx, 0, HEAD_Y - 5.55, 8, 2.4, light, shadeHex(look.cap, 0.02), shadeHex(look.cap, 0.42));
+  ctx.fill();
+  ink(ctx, 0.55);
+  ctx.strokeStyle = 'rgba(255, 248, 230, 0.8)';
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.ellipse(0, HEAD_Y - 6.15, 6.2, 1.05, 0, Math.PI * 1.08, Math.PI * 1.92);
+  ctx.stroke();
   ctx.fillStyle = '#e6c56a';
-  ctx.fillRect(-0.7, HEAD_Y + 0.9, 1.4, 1.3);
+  ctx.beginPath();
+  ctx.arc(0, HEAD_Y - 2.35, 1.15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = look.top || '#1a3264';
+  ctx.fillRect(-0.35, HEAD_Y - 2.75, 0.7, 0.85);
 }
 
 function paintPillbox(ctx, look, light) {
@@ -112,8 +129,6 @@ export function paintCamera(ctx, actor, time) {
   const aim = !!actor.aiming;
   const x = aim ? 0.2 : 5.4;
   const y = aim ? -7.4 : 2.6;
-  ctx.strokeStyle = '#2a211c';
-  ctx.lineWidth = 1.15;
   ctx.lineCap = 'round';
   ctx.beginPath();
   if (aim) {
@@ -123,6 +138,19 @@ export function paintCamera(ctx, actor, time) {
     ctx.moveTo(-7.6, -3.4);
     ctx.quadraticCurveTo(-1.5, -0.4, x - 2.2, y);
   }
+  ctx.strokeStyle = '#2a211c';
+  ctx.lineWidth = 1.7;
+  ctx.stroke();
+  ctx.beginPath();
+  if (aim) {
+    ctx.moveTo(-6.5, -3.5);
+    ctx.quadraticCurveTo(-3.1, -10.2, x - 1.4, y + 0.4);
+  } else {
+    ctx.moveTo(-6.8, -3.8);
+    ctx.quadraticCurveTo(-1.2, -1.1, x - 2.6, y - 0.6);
+  }
+  ctx.strokeStyle = 'rgba(255, 236, 196, 0.55)';
+  ctx.lineWidth = 0.55;
   ctx.stroke();
   ctx.beginPath();
   ctx.roundRect(x - 4.3, y - 2.7, 8.6, 5.4, 1.1);
@@ -141,6 +169,11 @@ export function paintCamera(ctx, actor, time) {
   ctx.arc(lx, y + 0.2, aim ? 1.15 : 0.85, 0, Math.PI * 2);
   ctx.fillStyle = '#121418';
   ctx.fill();
+  ctx.strokeStyle = '#e6c56a';
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  ctx.arc(lx, y + 0.2, aim ? 2.15 : 1.7, 0, Math.PI * 2);
+  ctx.stroke();
   const glint = 0.55 + 0.45 * Math.abs(Math.sin((time || 0) * 4));
   ctx.fillStyle = `rgba(255,255,255,${glint})`;
   ctx.fillRect(lx - 0.45, y - 0.85, 1.15, 1.15);

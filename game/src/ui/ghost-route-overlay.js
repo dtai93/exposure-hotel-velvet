@@ -2,7 +2,7 @@
 
 import { CONFIG } from '../config.js';
 import { proofFor } from '../levels/ghost-proof.js';
-import { COLORS, UI_FONT, drawChip, drawTextOutlined } from './ui-theme.js';
+import { COLORS, HUD_CHROME, UI_FONT, drawChip, drawTextOutlined } from './ui-theme.js';
 
 const TILE = CONFIG.tileSize;
 const TOP = CONFIG.hudTop;
@@ -45,33 +45,53 @@ export function drawGhostRouteOverlay(ctx, session, world, time = 0) {
   return true;
 }
 
+/** Open marble above-left of a fountain, or null when the floor has none. */
+export function ghostChipWorld(source) {
+  const maskers = source?.maskers || source?.hearing?.maskers || [];
+  const fountain = maskers.find((masker) => masker.id === 'fountain' || masker.kind === 'fountain');
+  if (!fountain) return null;
+  const col = fountain.col ?? (fountain.x - 0.5);
+  const row = fountain.row ?? (fountain.y - 0.5);
+  return { x: col + 0.5 - 5.6, y: row + 0.5 - 3.1 };
+}
+
 /** Screen-space chips for the route midpoint and the exit end. */
 export function drawGhostRouteChips(ctx, session, world, toScreen) {
   const proof = proofFor(session?.levelId || world?.id, session?.shiftId || world?.shiftId || 'evening');
   if (!proof?.path?.length) return;
-  // Prefer a route point on open floor in the center band (lobby fountain /
-  // center-top). Keep the chip off the receptionist label and the polaroids.
-  const chipW = 200;
-  let best = null;
-  for (const point of proof.path) {
-    const screen = toScreen(point[0] * TILE, TOP + point[1] * TILE);
-    if (screen.x < 420 || screen.x > 900 - chipW / 2 || screen.y < 188 || screen.y > 460) continue;
-    const score = Math.hypot(screen.x - 660, screen.y - 320);
-    if (!best || score < best.score) best = { screen, score };
+  const pinned = ghostChipWorld(world) || ghostChipWorld(session);
+  let chipX;
+  let chipY;
+  if (pinned) {
+    const screen = toScreen(pinned.x * TILE, TOP + pinned.y * TILE);
+    chipX = screen.x;
+    chipY = screen.y;
+  } else {
+    const chipW = 200;
+    let best = null;
+    for (const point of proof.path) {
+      const screen = toScreen(point[0] * TILE, TOP + point[1] * TILE);
+      if (screen.x < 420 || screen.x > 900 - chipW / 2 || screen.y < 188 || screen.y > 460) continue;
+      const score = Math.hypot(screen.x - 660, screen.y - 320);
+      if (!best || score < best.score) best = { screen, score };
+    }
+    const mid = best?.screen || toScreen(
+      proof.path[Math.floor(proof.path.length * 0.5)][0] * TILE,
+      TOP + proof.path[Math.floor(proof.path.length * 0.5)][1] * TILE,
+    );
+    chipX = Math.max(260, Math.min(900 - chipW / 2, mid.x));
+    chipY = Math.max(168, mid.y - 34);
   }
-  const mid = best?.screen || toScreen(
-    proof.path[Math.floor(proof.path.length * 0.5)][0] * TILE,
-    TOP + proof.path[Math.floor(proof.path.length * 0.5)][1] * TILE,
-  );
-  drawChip(
-    ctx,
-    Math.max(260, Math.min(900 - chipW / 2, mid.x)),
-    Math.max(168, mid.y - 34),
-    'GHOST ROUTE (proven)',
-    { size: 15, color: '#FFFFFF', align: 'center' },
-  );
+  chipX = Math.max(250, Math.min(860, chipX));
+  chipY = Math.max(156, Math.min(360, chipY));
+  drawChip(ctx, chipX, chipY, 'GHOST ROUTE (proven)', {
+    size: 15, color: '#FFFFFF', align: 'center',
+  });
   const end = proof.path[proof.path.length - 1];
   const endScreen = toScreen(end[0] * TILE, TOP + end[1] * TILE);
+  const exitVisible = endScreen.x > 8 && endScreen.x < CONFIG.logicalWidth - 8
+    && endScreen.y > TOP && endScreen.y < CONFIG.logicalHeight - CONFIG.hudBottom;
+  if (exitVisible) return;
   drawChip(ctx, Math.min(endScreen.x, 940), endScreen.y - 34, 'EXIT · UNSEEN', {
     size: 15, color: COLORS.gold, align: 'center',
   });
@@ -80,24 +100,21 @@ export function drawGhostRouteChips(ctx, session, world, toScreen) {
 /** Compact tactical headline. Sits between the detection HUD and the polaroids. */
 export function drawTacticalHeader(ctx, session, world) {
   const proof = proofFor(session?.levelId || world?.id, session?.shiftId || world?.shiftId || 'evening');
-  const x = 430;
-  const y = 86;
-  const w = 620;
-  const h = 52;
+  const { x, y, w, h } = HUD_CHROME.header;
   ctx.save();
-  ctx.fillStyle = 'rgba(10,8,14,0.92)';
+  ctx.fillStyle = 'rgba(10,8,14,0.9)';
   ctx.beginPath();
-  ctx.roundRect(x, y, w, h, 10);
+  ctx.roundRect(x, y, w, h, 9);
   ctx.fill();
   ctx.strokeStyle = COLORS.border;
   ctx.lineWidth = 1;
   ctx.stroke();
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  drawTextOutlined(ctx, 'LEARN THE PATROLS', x + w / 2, y + 20, UI_FONT(32, 800), COLORS.text);
+  drawTextOutlined(ctx, 'LEARN THE PATROLS', x + w / 2, y + 16, UI_FONT(22, 800), COLORS.text);
   const line = proof
     ? 'this floor has a proven unseen route'
     : 'find the unseen route to the EXIT';
-  drawTextOutlined(ctx, line, x + w / 2, y + 42, UI_FONT(15, 700), proof ? COLORS.safe : COLORS.camera);
+  drawTextOutlined(ctx, line, x + w / 2, y + 34, UI_FONT(13, 700), proof ? COLORS.safe : COLORS.camera);
   ctx.restore();
 }

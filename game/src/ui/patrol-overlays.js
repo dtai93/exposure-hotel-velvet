@@ -28,9 +28,10 @@ export function drawPatrolOverlays(ctx, session, world) {
     if (!preview || !preview.looking) continue;
     const cone = castCone(world.tiles, preview.x, preview.y, preview.facing, preview.angle, preview.range);
     if (!cone.points?.length) continue;
-    ctx.strokeStyle = 'rgba(255,178,62,0.32)';
-    ctx.lineWidth = 1 / (session.camera?.zoom || 1);
-    ctx.setLineDash([6 / (session.camera?.zoom || 1), 5 / (session.camera?.zoom || 1)]);
+    const zoom = session.camera?.zoom || 1;
+    ctx.strokeStyle = 'rgba(255, 196, 110, 0.72)';
+    ctx.lineWidth = 1.2 / zoom;
+    ctx.setLineDash([7 / zoom, 5 / zoom]);
     ctx.beginPath();
     const origin = tileToWorldPx(preview.x, preview.y);
     ctx.moveTo(origin.x, origin.y);

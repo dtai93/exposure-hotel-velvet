@@ -1,4 +1,5 @@
 import { CONFIG } from '../config.js';
+import { worldToScreen } from './follow-camera.js';
 
 const LINES = ['Smile for MY camera.', 'Gotcha, shutterbug.'];
 
@@ -14,14 +15,75 @@ export function drawAlertOverlay(ctx, session, time) {
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
   }
-  if (session.flash > 0) {
-    ctx.fillStyle = `rgba(255, 252, 246, ${0.35 * (session.flash / 0.25)})`;
-    ctx.fillRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
-  }
+  if (session.flash > 0) drawLensFlash(ctx, session);
   if (session.nearMiss > 0) drawNearMiss(ctx, session);
   if (session.checkpointPulse > 0) drawCheckpoint(ctx, session.checkpointPulse);
   if (session.radioBannerLife > 0) drawRadioBanner(ctx, session);
   if (session.busted) drawBusted(ctx, session, time);
+}
+
+/** Warm burst at the lens and a short arc along the aim. Never a full-screen veil. */
+function drawLensFlash(ctx, session) {
+  const ruby = session.ruby;
+  if (!ruby || ruby.x == null || !session.camera) return;
+  const strength = Math.max(0, Math.min(1, session.flash / 0.25));
+  if (strength < 0.02) return;
+  const tile = CONFIG.tileSize;
+  const zoom = session.camera.zoom || 1;
+  const facing = ruby.aimCone?.facing ?? ruby.facing ?? 0;
+  const half = Math.min(0.62, ((ruby.aimCone?.angle || (50 * Math.PI) / 180) * 0.5));
+  const origin = worldToScreen(session.camera, ruby.x * tile, CONFIG.hudTop + ruby.y * tile);
+  const lens = {
+    x: origin.x + Math.cos(facing) * 14 * zoom,
+    y: origin.y + Math.sin(facing) * 14 * zoom,
+  };
+  const reach = Math.min(250, ((ruby.aimCone?.range || 6) * tile * zoom) * 0.82);
+  const core = 34 + 10 * Math.min(zoom, 1.6);
+  ctx.save();
+  const burst = ctx.createRadialGradient(lens.x, lens.y, 1, lens.x, lens.y, core);
+  burst.addColorStop(0, `rgba(255, 252, 242, ${(0.96 * strength).toFixed(3)})`);
+  burst.addColorStop(0.28, `rgba(255, 236, 180, ${(0.72 * strength).toFixed(3)})`);
+  burst.addColorStop(0.62, `rgba(255, 206, 110, ${(0.18 * strength).toFixed(3)})`);
+  burst.addColorStop(1, 'rgba(255, 206, 110, 0)');
+  ctx.fillStyle = burst;
+  ctx.beginPath();
+  ctx.arc(lens.x, lens.y, core, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.translate(lens.x, lens.y);
+  ctx.rotate(facing);
+  const arc = ctx.createRadialGradient(0, 0, 4, 0, 0, Math.max(12, reach));
+  arc.addColorStop(0, `rgba(255, 250, 230, ${(0.7 * strength).toFixed(3)})`);
+  arc.addColorStop(0.28, `rgba(255, 226, 150, ${(0.32 * strength).toFixed(3)})`);
+  arc.addColorStop(0.62, `rgba(255, 200, 90, ${(0.1 * strength).toFixed(3)})`);
+  arc.addColorStop(1, 'rgba(255, 200, 90, 0)');
+  ctx.fillStyle = arc;
+  ctx.beginPath();
+  ctx.moveTo(8, 0);
+  ctx.arc(0, 0, reach, -half, half);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = `rgba(255, 248, 220, ${(0.9 * strength).toFixed(3)})`;
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.arc(0, 0, reach * 0.94, -half * 0.9, half * 0.9);
+  ctx.stroke();
+  ctx.strokeStyle = `rgba(255, 252, 236, ${(0.85 * strength).toFixed(3)})`;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(12, 0);
+  ctx.lineTo(Math.min(reach * 0.78, 150 * zoom), 0);
+  ctx.stroke();
+  ctx.restore();
+  // Edge bloom only on the decay, and only in the extreme corners.
+  if (strength < 0.86 && strength > 0.22) {
+    const edge = Math.sin(((strength - 0.22) / 0.64) * Math.PI) * 0.06;
+    const vignette = ctx.createRadialGradient(640, 400, 540, 640, 400, 900);
+    vignette.addColorStop(0, 'rgba(255, 248, 230, 0)');
+    vignette.addColorStop(0.84, 'rgba(255, 248, 230, 0)');
+    vignette.addColorStop(1, `rgba(255, 244, 214, ${edge.toFixed(3)})`);
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
+  }
 }
 
 function drawNearMiss(ctx, session) {

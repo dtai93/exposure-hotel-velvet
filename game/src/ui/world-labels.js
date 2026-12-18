@@ -7,8 +7,9 @@ import { getLightLevelAt } from '../render/lighting-compositor.js';
 import { starText, wrapAngle } from '../player/photo-scoring.js';
 import { evidenceComplete } from '../story/targets-and-moments.js';
 import { cellAt } from '../world/tile-grid.js';
-import { COLORS, LAYOUT, UI_FONT, drawChip, drawTextOutlined, measureLabel } from './ui-theme.js';
+import { COLORS, HUD_CHROME, LAYOUT, UI_FONT, drawChip, drawTextOutlined, finderRect, measureLabel } from './ui-theme.js';
 import { floorIntroBlock, holdFloorIntro, showFloorIntroBanner } from './floor-intro-banner.js';
+import { ghostChipWorld } from './ghost-route-overlay.js';
 
 /** Every label the floor wants this frame, before the cap and the collision pass. */
 export function collectWorldLabels(state) {
@@ -65,6 +66,8 @@ export function rubyStateWord(session, world) {
   if (seen) return { word: 'SEEN!', color: COLORS.alert, pips: light < 0.3 ? 1 : light < 0.6 ? 2 : 3, light };
   if (ruby.hidden) return { word: 'HIDDEN', color: COLORS.hidden, pips: 1, light };
   if (ruby.disguised) return { word: 'DISGUISED', color: COLORS.disguised, pips: light < 0.3 ? 1 : light < 0.6 ? 2 : 3, light };
+  const gambit = (session.cast || []).some((actor) => actor.mind === 'guard' && actor.dazzled > 0);
+  if (gambit) return { word: 'FLASH GAMBIT', color: '#FFE7A3', pips: 0, light };
   if (light < 0.3 || (cell?.kind === 'shadow' && sneaking)) return { word: 'IN SHADOW', color: COLORS.safe, pips: 1, light };
   if (light < 0.6) return { word: 'DIM', color: COLORS.dim, pips: 2, light };
   return { word: 'LIT', color: COLORS.suspicious, pips: 3, light };
@@ -222,7 +225,8 @@ function gatherWorldLabels(state) {
     priority: 100,
     worldX: ruby.x,
     worldY: ruby.y,
-    offsetY: -1,
+    offsetY: tactical ? 0.85 : -1,
+    prefer: tactical ? ['below', 'right', 'above-right', 'above'] : null,
     lines: [line(`YOU · ${status.word}`, status.color, 17)],
     segments: [
       { text: 'YOU · ', color: COLORS.text },
@@ -231,7 +235,7 @@ function gatherWorldLabels(state) {
     size: 17,
     pips: status.pips,
     pipColor: status.color,
-    extraW: 26,
+    extraW: status.pips ? 26 : 0,
     alpha: 1,
     pin: true,
     dist: 0,
@@ -274,10 +278,12 @@ function gatherWorldLabels(state) {
     labels.push({
       id: `cam-${cam.id || index}`,
       kind: 'guard',
-      priority: 78 - d * 2 + (pct > 0 ? 30 : 0),
+      priority: (tactical ? 97 : 78) - d * 0.4 + (pct > 0 ? 30 : 0),
       worldX: cam.x,
       worldY: cam.y,
-      offsetY: -1.15,
+      offsetY: tactical ? -2.05 : -1.15,
+      prefer: tactical ? ['above', 'above-left', 'below'] : null,
+      pin: tactical || undefined,
       segments: [{ text: `CAM ${index + 1} · `, color: COLORS.text }, { text, color }],
       size: 16,
       icon: 'cam',
@@ -412,7 +418,14 @@ function gatherWorldLabels(state) {
 
   if (showCameraChip(session, shotScene) && ruby.aimCone?.range) {
     const facing = ruby.aimCone.facing ?? ruby.facing ?? 0;
-    const spot = coneLabelPoint(camera, ruby, facing, ruby.aimCone.range);
+    const along = tactical ? Math.min(ruby.aimCone.range * 0.36, 3.1) : ruby.aimCone.range;
+    const side = tactical ? 0.85 : 0;
+    const spot = tactical
+      ? {
+        x: ruby.x + Math.cos(facing) * along + Math.cos(facing + Math.PI / 2) * side,
+        y: ruby.y + Math.sin(facing) * along + Math.sin(facing + Math.PI / 2) * side,
+      }
+      : coneLabelPoint(camera, ruby, facing, along);
     labels.push({
       id: 'camera',
       kind: 'camera',
@@ -427,10 +440,25 @@ function gatherWorldLabels(state) {
       alpha: Math.max(0.35, session.photo?.raise || (ruby.aiming ? 1 : 0)),
       pin: true,
       dist: 0,
+      prefer: tactical ? ['below', 'right', 'above'] : null,
     });
   }
 
-  return labels;
+  return dedupeClusters(dedupeClusters(labels, 'hide', 2.4), 'cover', 3.2);
+}
+
+/** One pill per tight cluster. Keeps the highest priority. */
+function dedupeClusters(labels, kind, radius) {
+  const drop = new Set();
+  const kept = [];
+  const items = labels.filter((item) => item.kind === kind).sort((a, b) => b.priority - a.priority);
+  for (const item of items) {
+    const near = kept.some((other) => Math.hypot(other.worldX - item.worldX, other.worldY - item.worldY) < radius);
+    if (near) drop.add(item.id);
+    else kept.push(item);
+  }
+  if (!drop.size) return labels;
+  return labels.filter((item) => !drop.has(item.id));
 }
 
 function rowWidth(label) {
@@ -444,12 +472,12 @@ function rowWidth(label) {
 
 function labelBox(label) {
   const size = label.size || 16;
-  let height = label.segments ? size + 8 : 8;
+  let height = label.segments ? size + 4 : 8;
   if (!label.segments) {
     for (const item of label.lines || []) height += (item.size || size) + 3;
   }
-  let width = rowWidth(label) + 12;
-  if (label.icon) width += 18;
+  let width = rowWidth(label) + (label.segments ? 10 : 12);
+  if (label.icon) width += label.segments ? 20 : 18;
   if (label.extraW) width += label.extraW;
   if (label.pill) width += measureLabel(UI_FONT(13, 700), label.pill) + 16;
   if (label.edge) width += 30;
@@ -481,8 +509,8 @@ function prefer(labels, tactical) {
     if (picked.length >= cap) break;
     take(item);
   }
-  const head = picked.filter((item) => item.kind === 'ruby' || item.kind === 'exit');
-  const tail = picked.filter((item) => item.kind !== 'ruby' && item.kind !== 'exit');
+  const head = picked.filter((item) => item.kind === 'ruby' || item.kind === 'exit' || String(item.id).startsWith('cam-'));
+  const tail = picked.filter((item) => item.kind !== 'ruby' && item.kind !== 'exit' && !String(item.id).startsWith('cam-'));
   tail.sort((a, b) => b.priority - a.priority);
   const kept = head.concat(tail.filter((item) => item.kind === 'cover'));
   const extra = tail.filter((item) => item.kind !== 'cover');
@@ -490,8 +518,8 @@ function prefer(labels, tactical) {
   return kept.concat(extra.slice(0, room)).sort((a, b) => b.priority - a.priority);
 }
 
-function overlaps(a, b) {
-  return a.x < b.x + b.w + 4 && a.x + a.w + 4 > b.x && a.y < b.y + b.h + 4 && a.y + a.h + 4 > b.y;
+function overlaps(a, b, gap = 8) {
+  return a.x < b.x + b.w + gap && a.x + a.w + gap > b.x && a.y < b.y + b.h + gap && a.y + a.h + gap > b.y;
 }
 
 function inside(rect, safe) {
@@ -520,7 +548,11 @@ function blockedBy(rect, blocked, id) {
 }
 
 function nudgeClear(rect, blocked, id, safe) {
-  const steps = [[0, 0], [0, 36], [0, 78], [0, 120], [0, -36], [-56, 0], [40, 0], [-90, 70], [-140, 36], [0, 160], [-180, 90]];
+  const steps = [
+    [0, 0], [0, 44], [0, -44], [0, 88], [0, -88], [56, 0], [-56, 0],
+    [72, 40], [-72, 40], [72, -40], [-72, -40], [0, 132], [0, -120],
+    [120, 24], [-120, 24], [40, 96], [-40, 96],
+  ];
   for (const [dx, dy] of steps) {
     const next = clampRect({ x: rect.x + dx, y: rect.y + dy, w: rect.w, h: rect.h }, safe);
     if (!blockedBy(next, blocked, id)) return next;
@@ -565,7 +597,8 @@ export function layoutWorldLabels(labels, camera, safeRect) {
     }
     const anchor = screenOf(camera, label.worldX, label.worldY + (label.offsetY || 0));
     let spot = null;
-    for (const mode of modes) {
+    const order = label.prefer || modes;
+    for (const mode of order) {
       const rect = anchorRect(anchor.x, anchor.y, box.w, box.h, mode);
       if (!inside(rect, safe) || blockedBy(rect, blocked, label.id)) continue;
       spot = rect;
@@ -590,7 +623,46 @@ export function layoutWorldLabels(labels, camera, safeRect) {
     placed.push({ ...label, rect });
     blocked.push({ ...rect, id: label.id, except: label.id });
   }
+  separatePlaced(placed, safe.obstacles || [], safe);
   return placed;
+}
+
+/** Slide lower-priority chips until boxes (and HUD obstacles) no longer touch. */
+function separatePlaced(placed, obstacles, safe) {
+  const gap = 8;
+  const walls = (obstacles || []).map((item) => ({ x: item.x, y: item.y, w: item.w, h: item.h }));
+  for (let pass = 0; pass < 12; pass += 1) {
+    let moved = false;
+    for (let i = 0; i < placed.length; i += 1) {
+      for (const wall of walls) {
+        if (shove(placed[i].rect, wall, gap, safe)) moved = true;
+      }
+      for (let j = i + 1; j < placed.length; j += 1) {
+        const a = placed[i];
+        const b = placed[j];
+        if (!overlaps(a.rect, b.rect, gap)) continue;
+        const loser = (a.priority || 0) >= (b.priority || 0) ? b : a;
+        const winner = loser === a ? b : a;
+        if (shove(loser.rect, winner.rect, gap, safe)) moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+}
+
+function shove(rect, block, gap, safe) {
+  const overlapX = Math.min(rect.x + rect.w + gap, block.x + block.w) - Math.max(rect.x - gap, block.x);
+  const overlapY = Math.min(rect.y + rect.h + gap, block.y + block.h) - Math.max(rect.y - gap, block.y);
+  if (overlapX <= 0 || overlapY <= 0) return false;
+  if (overlapX < overlapY) {
+    rect.x += (rect.x + rect.w / 2) < (block.x + block.w / 2) ? -overlapX : overlapX;
+  } else {
+    rect.y += (rect.y + rect.h / 2) < (block.y + block.h / 2) ? -overlapY : overlapY;
+  }
+  const next = clampRect(rect, safe);
+  rect.x = next.x;
+  rect.y = next.y;
+  return true;
 }
 
 /** Obstacles labels must not cover: Ruby, the banner, evidence, the viewfinder. */
@@ -616,7 +688,20 @@ export function labelSafe(session) {
     const rightEdge = watchOn ? 1000 : CONFIG.logicalWidth - 22;
     safe.obstacles.push({ x: rightEdge - w, y: TOP + 34, w, h: 86 });
   }
-  if (ruby?.aiming) safe.obstacles.push({ x: 16, y: TOP + 40, w: 300, h: 74 });
+  const tactical = (camera?.blend || 0) > 0.5;
+  safe.obstacles.push({ ...HUD_CHROME.detection });
+  if (tactical) {
+    safe.obstacles.push({ ...HUD_CHROME.header });
+    const chip = ghostChipWorld(session);
+    if (chip && camera) {
+      const point = screenOf(camera, chip.x, chip.y);
+      safe.obstacles.push({ x: point.x - 102, y: point.y - 4, w: 204, h: 28 });
+    }
+  }
+  if (ruby?.aiming && !tactical) {
+    const finder = finderRect();
+    safe.obstacles.push({ x: finder.x, y: finder.y, w: finder.w, h: finder.h });
+  }
   const ear = session?.earpiece?.box;
   if (ear?.w) safe.obstacles.push({ x: ear.x, y: ear.y, w: ear.w, h: ear.h });
   return safe;

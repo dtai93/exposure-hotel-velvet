@@ -1,10 +1,11 @@
 import { noteEvidencePhoto, restoreCheckpoint, syncAlertLevel, tickAlertJuice } from '../ai/alert-network.js';
 import { createCameras, updateCameras } from '../ai/cctv-camera.js';
 import { refreshGuardVision, updateGuardMinds } from '../ai/guard-brain.js';
+import { profileFor } from '../ai/guard-types.js';
 import { createHearing, emitFlashBurst, updateHearing } from '../ai/hearing-and-noise.js';
 import { tickPatrol, findPath } from '../ai/patrol-routes.js';
 import { refreshForecastCache } from '../ai/patrol-forecast.js';
-import { updateCameraCone } from '../ai/vision-cone.js';
+import { castCone, sightOnRuby, updateCameraCone } from '../ai/vision-cone.js';
 import { createPhotography, pinAim, updatePhotography } from '../player/camera-photography.js';
 import { refreshPreview } from '../player/photo-scoring.js';
 import { createDisguise, updateDisguise } from '../player/disguise.js';
@@ -325,6 +326,103 @@ function advancePatrols(session, world, x, y) {
   }
 }
 
+function coneSpec(guard) {
+  const profile = profileFor(guard);
+  const dazzled = (guard.dazzled || 0) > 0;
+  const range = profile.range * (guard.raised > 0 ? 1.1 : 1) * (dazzled ? 0.45 : 1);
+  const angle = ((profile.cone || 70) * Math.PI) / 180 * (dazzled ? 0.6 : 1);
+  return { range, angle };
+}
+
+function writeGuardCone(guard, world) {
+  const { range, angle } = coneSpec(guard);
+  const cone = castCone(world.tiles, guard.x, guard.y, guard.facing || 0, angle, range);
+  cone.kind = 'vision';
+  cone.range = range;
+  guard.cone = cone;
+  return { range, angle };
+}
+
+/** Point the staged flash at Marge and keep Ruby outside every live cone. */
+function stageFlashGambit(session, world) {
+  const ruby = session.ruby;
+  const marge = session.cast.find((actor) => actor.id === 'marge');
+  if (!marge) return;
+  const margeX = 15.35;
+  const margeY = 9.65;
+  placeRuby(session, 10.15, 10.35);
+  park(marge, margeX, margeY, Math.PI, false);
+  marge.mind = 'guard';
+  marge.state = 'PATROL';
+  const aim = Math.atan2(margeY - ruby.y, margeX - ruby.x);
+  ruby.facing = aim;
+  ruby.aiming = true;
+  ruby.stance = 'aim';
+  marge.facing = Math.atan2(ruby.y - margeY, ruby.x - margeX);
+  marge.baseFacing = marge.facing;
+  if (session.photo) {
+    session.photo.raise = 1;
+    session.photo.flashOn = false;
+    session.photo.flashCooldown = CONFIG.camera.flashCooldownSeconds;
+    session.photo.lamp = 0.15;
+  }
+  emitFlashBurst(session, world, ruby.x, ruby.y, {
+    angle: aim,
+    halfRad: (CONFIG.camera.coneDegWide * Math.PI) / 360,
+    range: CONFIG.camera.rangeTilesWide,
+  });
+  session.flash = 0.25;
+  if (session.hearing) {
+    session.hearing.rings = (session.hearing.rings || []).filter((ring) => ring.kind !== 'flash');
+  }
+  for (const actor of session.cast) {
+    actor.bark = '';
+    actor.barkLife = 0;
+  }
+  updateCameraCone(ruby, world.tiles, 0);
+  refreshGuardVision(session, world);
+  for (let step = 0; step < 6; step += 1) {
+    const spec = coneSpec(marge);
+    if (!sightOnRuby(world.tiles, marge, ruby, spec.angle, spec.range).hit) break;
+    const dx = ruby.x - marge.x;
+    const dy = ruby.y - marge.y;
+    const len = Math.hypot(dx, dy) || 1;
+    placeRuby(session, ruby.x + (dx / len) * 0.42, ruby.y + (dy / len) * 0.42);
+  }
+  ruby.facing = Math.atan2(marge.y - ruby.y, marge.x - ruby.x);
+  ruby.aimCone = null;
+  updateCameraCone(ruby, world.tiles, 0);
+  for (const guard of session.cast) {
+    if (guard.mind !== 'guard' || guard === marge || guard.looking === false) continue;
+    let spec = writeGuardCone(guard, world);
+    if (sightOnRuby(world.tiles, guard, ruby, spec.angle, spec.range).hit) {
+      guard.facing = Math.atan2(guard.y - ruby.y, guard.x - ruby.x);
+      guard.baseFacing = guard.facing;
+      for (let turn = 0; turn < 4; turn += 1) {
+        spec = writeGuardCone(guard, world);
+        if (!sightOnRuby(world.tiles, guard, ruby, spec.angle, spec.range).hit) break;
+        guard.facing += 0.7;
+      }
+    }
+    spec = coneSpec(guard);
+    guard.exposed = sightOnRuby(world.tiles, guard, ruby, spec.angle, spec.range).hit;
+  }
+  let margeSpec = writeGuardCone(marge, world);
+  for (let turn = 0; turn < 4; turn += 1) {
+    if (!sightOnRuby(world.tiles, marge, ruby, margeSpec.angle, margeSpec.range).hit) break;
+    marge.facing += 0.55;
+    marge.baseFacing = marge.facing;
+    margeSpec = writeGuardCone(marge, world);
+  }
+  marge.exposed = sightOnRuby(world.tiles, marge, ruby, margeSpec.angle, margeSpec.range).hit;
+  session.busted = null;
+  session.vignette = 0;
+  session.nearMiss = 0;
+  session.shake = 0;
+  refreshForecastCache(session, world, 1);
+  refreshNextMoves(session, world, 1);
+}
+
 function poseLobby(session, tactical, world) {
   const ruby = session.ruby;
   showFloorIntroBanner(session.levelId || 2, 999, 0, null);
@@ -341,33 +439,7 @@ function poseLobby(session, tactical, world) {
   session.shotScene = false;
   if (tactical) {
     placeFollowCamera(session.camera, 20 * CONFIG.tileSize, CONFIG.hudTop + 11 * CONFIG.tileSize, 1, 1);
-    // FLASH GAMBIT, staged on the real sim: Ruby flashes Marge head-on.
-    // Marge is dazzled; everyone else who sees the burst turns suspicious.
-    const marge = session.cast.find((actor) => actor.id === 'marge');
-    if (marge && world) {
-      placeRuby(session, 10.5, 9.5);
-      ruby.facing = 0;
-      ruby.aiming = true;
-      ruby.stance = 'aim';
-      park(marge, 14.5, 9.5, Math.PI, false);
-      marge.mind = 'guard';
-      if (session.photo) {
-        session.photo.raise = 1;
-        session.photo.flashOn = false;
-        session.photo.flashCooldown = CONFIG.camera.flashCooldownSeconds;
-        session.photo.lamp = 0.15;
-      }
-      emitFlashBurst(session, world, ruby.x, ruby.y, {
-        angle: 0,
-        halfRad: (CONFIG.camera.coneDegWide * Math.PI) / 360,
-        range: CONFIG.camera.rangeTilesWide,
-      });
-      session.flash = 0.25;
-      updateCameraCone(ruby, world.tiles, 0);
-      refreshGuardVision(session, world);
-      refreshForecastCache(session, world, 1);
-      refreshNextMoves(session, world, 1);
-    }
+    if (world) stageFlashGambit(session, world);
   } else snapFollowCamera(session.camera, session);
 }
 

@@ -43,7 +43,7 @@ export function layoutFor(width = 1280) {
     scale: s,
     topBar: r(0, 0, 1280, 48),
     bottomBar: r(0, 752, 1280, 48),
-    legend: r(0, 724, 1016, 26),
+    legend: r(8, 730, 1000, 22),
     watch: r(1016, 56, 264, 660),
     banner: r(126, 92, 760, 82),
     safe: r(0, 52, 1012, 668),
@@ -52,6 +52,24 @@ export function layoutFor(width = 1280) {
 }
 
 export const LAYOUT = layoutFor(1280);
+
+/** Detection bar and the aiming cluster stacked under it with a clear gap. */
+export const HUD_CHROME = {
+  detection: { x: 16, y: 80, w: 250, h: 34 },
+  finderGap: 10,
+  finder: { w: 300, h: 72 },
+  header: { x: 492, y: 76, w: 468, h: 46 },
+};
+
+export function finderRect() {
+  const bar = HUD_CHROME.detection;
+  return {
+    x: 16,
+    y: bar.y + bar.h + HUD_CHROME.finderGap,
+    w: HUD_CHROME.finder.w,
+    h: HUD_CHROME.finder.h,
+  };
+}
 
 export function UI_FONT(size, weight = 700) {
   return `${weight} ${size}px "Segoe UI", "Helvetica Neue", Arial, sans-serif`;
@@ -116,8 +134,8 @@ function paintChip(ctx, x, y, text, opts = {}) {
   const textW = measureLabel(font, full, ctx);
   const iconW = opts.icon ? 16 : 0;
   const gap = opts.icon ? 4 : 0;
-  const padX = opts.padX ?? 6;
-  const padY = opts.padY ?? 3;
+  const padX = opts.padX ?? 5;
+  const padY = opts.padY ?? 2;
   const extra = opts.extraW || 0;
   const w = Math.ceil(textW + iconW + gap + extra + padX * 2);
   const h = Math.ceil(Math.max(size, 12) + padY * 2);

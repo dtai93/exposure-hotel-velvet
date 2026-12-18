@@ -7,7 +7,8 @@ const HEAD_Y = -12.15;
 const HEAD_R = 7.2;
 
 function traceCoat(ctx, sway, look) {
-  const sh = look.broad ? 16.2 : look.flare ? 13.2 : 14.4;
+  const tailored = look.badge || look.camera || look.flashlight ? 1.06 : 1;
+  const sh = (look.broad ? 16.2 : look.flare ? 13.2 : 14.4) * tailored;
   const hip = look.broad ? 11.4 : look.flare ? 13.8 : 9.0;
   const top = look.flare ? -2.6 : -6.5;
   const hem = look.flare ? 8.6 : 7.2;
@@ -38,23 +39,17 @@ function paintFolds(ctx, look, sway) {
 }
 
 export function paintShadows(ctx, actor, scale, look) {
-  const light = actor.lightAngle ?? -Math.PI / 2;
-  const dx = -Math.cos(light) * 7.5 * scale;
-  const dy = -Math.sin(light) * 5.5 * scale;
-  const wide = (look.gown === 'huge' ? 16 : look.hat === 'huge' ? 13 : look.broad ? 13.5 : 11) * scale;
+  const wide = (look.gown === 'huge' ? 15 : look.hat === 'huge' ? 12.5 : look.broad ? 12.2 : 10.4) * scale;
   ctx.save();
-  ctx.translate(actor.px, actor.py);
-  const blobs = [
-    [dx * 1.2, dy * 1.05 + 2.5 * scale, wide * 1.2, wide * 0.4, 0.16],
-    [dx * 0.45, dy * 0.35 + 4 * scale, wide * 0.82, wide * 0.3, 0.2],
-    [0, 5.2 * scale, wide * 0.68, wide * 0.24, 0.36],
-  ];
-  for (const [x, y, rx, ry, alpha] of blobs) {
-    ctx.fillStyle = `rgba(6, 4, 10, ${alpha})`;
-    ctx.beginPath();
-    ctx.ellipse(x, y, Math.max(1, rx), Math.max(0.6, ry), 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  ctx.translate(actor.px, actor.py + 2.1 * scale);
+  ctx.fillStyle = 'rgba(8, 5, 12, 0.2)';
+  ctx.beginPath();
+  ctx.ellipse(0, 1.5 * scale, Math.max(2, wide * 1.02), Math.max(1, wide * 0.36), 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(8, 5, 12, 0.38)';
+  ctx.beginPath();
+  ctx.ellipse(0, 0.35 * scale, Math.max(1.4, wide * 0.58), Math.max(0.7, wide * 0.2), 0, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 }
 
@@ -156,6 +151,31 @@ export function paintTorso(ctx, look, gait, light) {
     ctx.lineTo(1.15, -2.6);
     ctx.closePath();
     ctx.fill();
+  }
+  if (look.collar || look.camera || look.badge || look.tie) {
+    ctx.strokeStyle = look.camera ? 'rgba(255, 246, 230, 0.9)' : (look.collar || 'rgba(255, 246, 230, 0.82)');
+    ctx.lineWidth = 0.95;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-0.15, -6.35);
+    ctx.lineTo(-3.7, -1.05);
+    ctx.moveTo(0.15, -6.35);
+    ctx.lineTo(3.7, -1.05);
+    ctx.stroke();
+  }
+  if (look.camera) {
+    ctx.strokeStyle = shadeHex(look.top, 0.38);
+    ctx.lineWidth = 0.85;
+    ctx.beginPath();
+    ctx.moveTo(-8.6, -4.1);
+    ctx.quadraticCurveTo(-4.2, -6.6, 0, -6.25);
+    ctx.quadraticCurveTo(4.2, -6.6, 8.6, -4.1);
+    ctx.stroke();
+    ctx.strokeStyle = shadeHex(look.top, 0.45);
+    ctx.beginPath();
+    ctx.moveTo(-7.4, 6.6);
+    ctx.quadraticCurveTo(0, 8.1, 7.4, 6.6);
+    ctx.stroke();
   }
 }
 
@@ -321,12 +341,21 @@ export function paintSwimmer(ctx, look, pose, light) {
 
 export function paintRim(ctx, light, look) {
   const ang = Math.atan2(light.y, light.x);
-  ctx.strokeStyle = 'rgba(255, 244, 226, 0.62)';
-  ctx.lineWidth = 0.95;
+  const radius = look.broad ? 14.8 : look.camera ? 13.5 : 13.05;
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = 'rgba(255, 226, 180, 0.8)';
+  ctx.lineWidth = 1.2;
   ctx.beginPath();
-  ctx.arc(0, -1.2, look.broad ? 14.6 : 12.8, ang - 0.85, ang + 0.85);
+  ctx.arc(0, -1.35, radius, ang - 0.7, ang + 0.7);
   ctx.stroke();
+  ctx.strokeStyle = 'rgba(176, 210, 255, 0.52)';
+  ctx.lineWidth = 1.05;
   ctx.beginPath();
-  ctx.arc(0, HEAD_Y, HEAD_R + 0.3, ang - 0.7, ang + 0.7);
+  ctx.arc(0, -1.35, radius, ang + Math.PI - 0.48, ang + Math.PI + 0.48);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 248, 236, 0.72)';
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.arc(0, HEAD_Y, HEAD_R + 0.35, ang - 0.62, ang + 0.62);
   ctx.stroke();
 }

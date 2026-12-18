@@ -4,6 +4,7 @@ import { CONFIG } from '../config.js';
 import { getLightLevelAt } from '../render/lighting-compositor.js';
 import { starText } from '../player/photo-scoring.js';
 import { drawEvidenceBoard, evidenceSlots, shortEvidenceLabel } from './evidence-board.js';
+import { finderRect } from './ui-theme.js';
 
 const FONT = '"Segoe UI", "Helvetica Neue", Arial, sans-serif';
 const MONO = 'Consolas, "Courier New", monospace';
@@ -355,7 +356,9 @@ function drawBrackets(ctx, raise) {
   cornerBracket(ctx, x1, y1, -1, -1);
 }
 
-const FINDER = { x: 16, y: TOP + 40, w: 300, h: 74 };
+function tacticalOverview(session) {
+  return (session?.camera?.blend || 0) > 0.5;
+}
 
 function drawViewfinder(ctx, session, time) {
   const photo = session?.photo;
@@ -366,11 +369,12 @@ function drawViewfinder(ctx, session, time) {
   const read = readoutLine(session, light);
   const film = photo.film ?? 0;
   const max = photo.filmMax || CONFIG.camera.filmPerLevel;
+  const finder = finderRect();
   ctx.save();
   ctx.globalAlpha = raise;
   ctx.fillStyle = 'rgba(8, 10, 16, 0.78)';
   ctx.beginPath();
-  ctx.roundRect(FINDER.x, FINDER.y, FINDER.w, FINDER.h, 8);
+  ctx.roundRect(finder.x, finder.y, finder.w, finder.h, 8);
   ctx.fill();
   ctx.strokeStyle = 'rgba(228, 194, 122, 0.7)';
   ctx.lineWidth = 1;
@@ -379,28 +383,28 @@ function drawViewfinder(ctx, session, time) {
   ctx.globalAlpha = raise * blink;
   ctx.fillStyle = '#ff3048';
   ctx.beginPath();
-  ctx.arc(FINDER.x + 16, FINDER.y + 16, 4.5, 0, Math.PI * 2);
+  ctx.arc(finder.x + 16, finder.y + 16, 4.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.globalAlpha = raise;
   uiFont(ctx, 800, 12, MONO);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = INK;
-  ctx.fillText('LIVE', FINDER.x + 26, FINDER.y + 16);
-  drawBattery(ctx, FINDER.x + 78, FINDER.y + 11, max ? film / max : 0);
+  ctx.fillText('LIVE', finder.x + 26, finder.y + 16);
+  drawBattery(ctx, finder.x + 78, finder.y + 11, max ? film / max : 0);
   ctx.fillStyle = film <= 2 ? '#ffb0b8' : '#f4f7fb';
   uiFont(ctx, 700, 13, MONO);
-  ctx.fillText(`EXP ${String(film).padStart(2, '0')}/${String(max).padStart(2, '0')}`, FINDER.x + 108, FINDER.y + 16);
+  ctx.fillText(`EXP ${String(film).padStart(2, '0')}/${String(max).padStart(2, '0')}`, finder.x + 108, finder.y + 16);
   ctx.fillStyle = photo.flashOn ? '#ffe08a' : '#8d98a8';
   ctx.textAlign = 'right';
-  ctx.fillText(photo.flashOn ? '⚡ ON' : '⚡ OFF', FINDER.x + FINDER.w - 12, FINDER.y + 16);
+  ctx.fillText(photo.flashOn ? '⚡ ON' : '⚡ OFF', finder.x + finder.w - 12, finder.y + 16);
   uiFont(ctx, 700, 12, MONO);
   ctx.textAlign = 'left';
   ctx.fillStyle = '#d5deea';
-  ctx.fillText(`${read.mm}mm   ${read.text}`, FINDER.x + 12, FINDER.y + 38);
+  ctx.fillText(`${read.mm}mm   ${read.text}`, finder.x + 12, finder.y + 36);
   ctx.fillStyle = '#9aa6b8';
-  ctx.fillText('EV', FINDER.x + 12, FINDER.y + 58);
-  drawEvMeter(ctx, FINDER.x + 32, FINDER.y + 56, ev, label);
+  ctx.fillText('EV', finder.x + 12, finder.y + 56);
+  drawEvMeter(ctx, finder.x + 32, finder.y + 54, ev, label);
   ctx.restore();
 }
 
@@ -512,8 +516,10 @@ function drawEventPopups(ctx, session) {
 /** Brackets, LIVE cluster, focus reticle and the evidence / gag toasts. */
 export function drawViewfinderChrome(ctx, session, time) {
   if (!session?.photo) return;
-  drawViewfinder(ctx, session, time);
-  drawReticle(ctx, session);
+  if (!tacticalOverview(session)) {
+    drawViewfinder(ctx, session, time);
+    drawReticle(ctx, session);
+  }
   drawEventPopups(ctx, session);
 }
 
@@ -530,8 +536,9 @@ export function hudBlockRects(session) {
     rects.push({ x: 1012, y: 52, w: 268, h: 668 });
   }
   const raise = session?.photo?.raise || 0;
-  if (session?.ruby?.aiming && raise > 0.2) {
-    rects.push({ x: FINDER.x - 4, y: FINDER.y - 4, w: FINDER.w + 8, h: FINDER.h + 8 });
+  if (!tacticalOverview(session) && session?.ruby?.aiming && raise > 0.2) {
+    const finder = finderRect();
+    rects.push({ x: finder.x - 4, y: finder.y - 4, w: finder.w + 8, h: finder.h + 8 });
     const aim = session.photo?.aim || { x: 640, y: 420 };
     rects.push({ x: aim.x - 36, y: aim.y - 64, w: 230, h: 120 });
   }

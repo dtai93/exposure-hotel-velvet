@@ -7,7 +7,7 @@ export function drawLegendStrip(ctx, state) {
   return paintLegendStrip(ctx, state);
 }
 
-const FONT = UI_FONT(14, 700);
+const FONT = UI_FONT(13, 700);
 
 function wedge(ctx, x, y, color) {
   ctx.beginPath();
