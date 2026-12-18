@@ -16,6 +16,8 @@ import { drawLegendStrip } from '../ui/legend-strip.js';
 import { drawWatchPanel } from '../ui/watch-panel.js';
 import { drawEtaPills, drawPatrolOverlays } from '../ui/patrol-overlays.js';
 import { drawEventTicker } from '../ui/event-ticker.js';
+import { drawGhostRouteChips, drawGhostRouteOverlay, drawTacticalHeader } from '../ui/ghost-route-overlay.js';
+import { worldToScreen } from './follow-camera.js';
 import {
   collectWorldLabels,
   drawExitGlow,
@@ -171,6 +173,9 @@ export function createDebugRenderer(ctx, canvas) {
         const blend = camera?.blend || 0;
         drawTacticalDim(ctx, session);
         drawTacticalOverlay(ctx, session);
+        if (!frame.hideChrome && blend > 0.45 && session.ghostRouteOn !== false) {
+          drawGhostRouteOverlay(ctx, session, world, time);
+        }
         if (frame.debug && blend < 0.45) {
           drawRoutes(ctx, world);
           drawProps(ctx, world);
@@ -200,6 +205,12 @@ export function createDebugRenderer(ctx, canvas) {
         const placed = layoutWorldLabels(labels, session.camera, labelSafe(session));
         drawWorldLabels(ctx, placed, session.ui?.time || 0);
         drawEtaPills(ctx, session, frame.save);
+        if ((session.camera?.blend || 0) > 0.45) {
+          if (session.ghostRouteOn !== false) {
+            drawGhostRouteChips(ctx, session, world, (wx, wy) => worldToScreen(session.camera, wx, wy));
+          }
+          drawTacticalHeader(ctx, session, world);
+        }
         drawWatchPanel(ctx, session, world, frame.save);
         drawEventTicker(ctx, session);
         drawLegendStrip(ctx, { session, save: frame.save });

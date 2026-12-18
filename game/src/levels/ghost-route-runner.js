@@ -8,6 +8,7 @@ import { updateCameraCone } from '../ai/vision-cone.js';
 import { createPlaySession, updatePlaySession } from '../world/play-session.js';
 import { loadLevel } from '../world/level-loader.js';
 import { findPath } from '../ai/patrol-routes.js';
+import { forecastGuardTimeline, isPointInConeAt } from '../ai/patrol-forecast.js';
 import { CONFIG } from '../config.js';
 
 const STEP = 1 / 60;
@@ -131,6 +132,7 @@ function steer(input, ruby, x, y, stance) {
   input.mouse.left = false;
 }
 
+
 /** Walk a path of tile centres. Returns '' or a fail reason. */
 export function driveMove(state, x, y, stance = 'sneak', limitS = 8) {
   const { session, input, world } = state;
@@ -140,34 +142,62 @@ export function driveMove(state, x, y, stance = 'sneak', limitS = 8) {
     tickGhost(state, 1);
     input.inject('KeyE', false);
   }
-  const path = findPath(world.tiles, session.ruby.x, session.ruby.y, x, y) || [{ x, y }];
+  let path = findPath(world.tiles, session.ruby.x, session.ruby.y, x, y) || [{ x, y }];
   const start = session.time;
   let stuck = 0;
   let last = Math.hypot(session.ruby.x - x, session.ruby.y - y);
   let cursor = 0;
+  let pausedFor = 0;
+  let repathAt = session.time + 2;
   while (session.time - start < limitS) {
+    if (session.time >= repathAt) {
+      repathAt = session.time + 2;
+      path = findPath(world.tiles, session.ruby.x, session.ruby.y, x, y) || path;
+      cursor = 0;
+    }
     while (cursor < path.length - 1 && Math.hypot(session.ruby.x - path[cursor].x, session.ruby.y - path[cursor].y) < 0.28) {
       cursor += 1;
     }
     const point = path[Math.min(cursor, path.length - 1)];
     const goal = Math.hypot(session.ruby.x - x, session.ruby.y - y) < 0.45 ? { x, y } : point;
+    const worst = Math.max(0, ...session.cast.filter((a) => a.mind === 'guard').map((a) => a.suspicion || 0));
+    const aheadCovered = session.cast
+      .filter((a) => a.mind === 'guard' && a.state === 'PATROL')
+      .some((guard) => {
+        const timeline = forecastGuardTimeline(guard, world, 1, 0.25);
+        return isPointInConeAt(timeline, world, goal, 0.5)
+          && !isPointInConeAt(timeline, world, session.ruby, 0);
+      });
+    const exposed = session.cast.some((a) => a.mind === 'guard' && a.exposed);
+    if (!exposed && (worst > 0.22 || aheadCovered) && pausedFor < 20) {
+      releaseMove(input);
+      input.inject('ShiftLeft', true);
+      const why = tickGhost(state, 6);
+      if (why) return why;
+      pausedFor += 0.1;
+      continue;
+    }
+    if (worst <= 0.05 && !aheadCovered) pausedFor = 0;
     steer(input, session.ruby, goal.x, goal.y, stance);
     const why = tickGhost(state, 1);
     if (why) return why;
     const dist = Math.hypot(session.ruby.x - x, session.ruby.y - y);
-    if (dist < 0.16 && Math.hypot(session.ruby.vx, session.ruby.vy) < 0.35) {
+    if (dist < 0.65) {
       releaseMove(input);
       tickGhost(state, 2);
       return '';
     }
-    if (dist > last - 0.012) stuck += 1;
+    const moved = Math.hypot(session.ruby.x - (state._lastX ?? session.ruby.x), session.ruby.y - (state._lastY ?? session.ruby.y));
+    if (moved < 0.002) stuck += 1;
     else stuck = 0;
+    state._lastX = session.ruby.x;
+    state._lastY = session.ruby.y;
     last = dist;
-    if (stuck > 50) break;
+    if (stuck > 90) break;
   }
   releaseMove(input);
   const left = Math.hypot(session.ruby.x - x, session.ruby.y - y);
-  return left < 0.42 ? '' : `stuck ${session.ruby.x.toFixed(1)},${session.ruby.y.toFixed(1)} -> ${x},${y}`;
+  return left < 0.7 ? '' : `stuck ${session.ruby.x.toFixed(1)},${session.ruby.y.toFixed(1)} -> ${x},${y}`;
 }
 
 export function driveWait(state, seconds) {
@@ -289,6 +319,12 @@ function driveExit(state) {
   const why = driveMove(state, exit.col + 0.5, exit.row + 0.5, 'sneak', 14);
   if (why) return why;
   const ruby = state.session.ruby;
+  for (let i = 0; i < 90 && (Math.floor(ruby.x) !== exit.col || Math.floor(ruby.y) !== exit.row); i += 1) {
+    steer(state.input, ruby, exit.col + 0.5, exit.row + 0.5, 'sneak');
+    const err = tickGhost(state, 1);
+    if (err) return err;
+  }
+  releaseMove(state.input);
   if (Math.floor(ruby.x) !== exit.col || Math.floor(ruby.y) !== exit.row) return 'exit';
   return '';
 }

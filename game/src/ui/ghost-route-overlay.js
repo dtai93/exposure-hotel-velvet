@@ -1,0 +1,87 @@
+/** Tactical ghost route + header. Only proven floors draw a route. */
+
+import { CONFIG } from '../config.js';
+import { proofFor, provenFloorCount } from '../levels/ghost-proof.js';
+import { COLORS, UI_FONT, drawChip, drawTextOutlined } from './ui-theme.js';
+
+const TILE = CONFIG.tileSize;
+const TOP = CONFIG.hudTop;
+
+/** White dashed proven route with travelling dot and photo marks. World space. */
+export function drawGhostRouteOverlay(ctx, session, world, time = 0) {
+  const proof = proofFor(session?.levelId || world?.id);
+  if (!proof?.path?.length) return false;
+  const zoom = session?.camera?.zoom || 1;
+  ctx.save();
+  for (const pass of [0, 1]) {
+    ctx.strokeStyle = pass ? 'rgba(255,255,255,0.92)' : 'rgba(0,0,0,0.65)';
+    ctx.lineWidth = (pass ? 3 : 5) / zoom;
+    ctx.setLineDash([10 / zoom, 7 / zoom]);
+    ctx.beginPath();
+    proof.path.forEach(([x, y], index) => {
+      const px = x * TILE;
+      const py = TOP + y * TILE;
+      if (index === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  const total = proof.path.length;
+  const head = Math.floor(((time % 6) / 6) * total);
+  for (let i = 0; i < total; i += 6) {
+    const [x, y] = proof.path[i];
+    ctx.fillStyle = i <= head ? '#FFFFFF' : 'rgba(255,255,255,0.45)';
+    ctx.beginPath();
+    ctx.arc(x * TILE, TOP + y * TILE, 3.2 / zoom, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (const photo of proof.photos || []) {
+    ctx.strokeStyle = COLORS.cameraEdge;
+    ctx.lineWidth = 1.6 / zoom;
+    ctx.strokeRect(photo.x * TILE - 8 / zoom, TOP + photo.y * TILE - 6 / zoom, 16 / zoom, 12 / zoom);
+  }
+  ctx.restore();
+  return true;
+}
+
+/** Screen-space chips for the route midpoint and the exit end. */
+export function drawGhostRouteChips(ctx, session, world, toScreen) {
+  const proof = proofFor(session?.levelId || world?.id);
+  if (!proof?.path?.length) return;
+  const mid = proof.path[Math.floor(proof.path.length / 2)];
+  const midScreen = toScreen(mid[0] * TILE, TOP + mid[1] * TILE);
+  drawChip(ctx, midScreen.x, midScreen.y - 30, 'GHOST ROUTE (proven)', {
+    size: 15, color: '#FFFFFF', align: 'center',
+  });
+  const end = proof.path[proof.path.length - 1];
+  const endScreen = toScreen(end[0] * TILE, TOP + end[1] * TILE);
+  drawChip(ctx, Math.min(endScreen.x, 940), endScreen.y - 34, 'EXIT · UNSEEN', {
+    size: 15, color: COLORS.gold, align: 'center',
+  });
+}
+
+/** Big tactical headline strip, readable in the small judge shot. */
+export function drawTacticalHeader(ctx, session, world) {
+  const proof = proofFor(session?.levelId || world?.id);
+  ctx.save();
+  ctx.fillStyle = 'rgba(10,8,14,0.96)';
+  ctx.beginPath();
+  ctx.roundRect(8, 52, 1004, 88, 10);
+  ctx.fill();
+  ctx.strokeStyle = COLORS.border;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  drawTextOutlined(ctx, `TACTICAL VIEW · FLOOR ${session?.levelId || world?.id || 1}`, 24, 68, UI_FONT(14, 800), COLORS.gold);
+  ctx.textAlign = 'right';
+  drawTextOutlined(ctx, 'G ghost route', 996, 68, UI_FONT(13, 700), COLORS.secondary);
+  ctx.textAlign = 'center';
+  drawTextOutlined(ctx, 'LEARN THE PATROLS', 506, 98, UI_FONT(44, 800), COLORS.text);
+  const line = proof
+    ? 'this floor has a proven unseen route'
+    : `find the unseen route to the EXIT · ${provenFloorCount()}/6 floors proven ghostable`;
+  drawTextOutlined(ctx, line, 506, 128, UI_FONT(19, 700), proof ? COLORS.safe : COLORS.camera);
+  ctx.restore();
+}

@@ -847,6 +847,7 @@ export function tickReadableUi(session, input, world, save, realDt) {
     saveProgress(save);
   }
   if (save) session.watchOn = save.settings?.watch !== false;
+  if (input?.pressed?.('KeyG')) session.ghostRouteOn = session.ghostRouteOn === false;
   if (input?.pressed?.('KeyH') && save) {
     if (!save.settings) save.settings = {};
     save.settings.advisor = !(save.settings.advisor !== false);

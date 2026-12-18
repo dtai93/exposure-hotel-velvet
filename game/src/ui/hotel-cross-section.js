@@ -3,6 +3,7 @@
 import { CONFIG } from '../config.js';
 import { FLOORS } from './cutscene-script.js';
 import { miniatureFor } from './floor-miniatures.js';
+import { proofFor } from '../levels/ghost-proof.js';
 import { FONT, MONO, fillRound, strokeRound, setFont, drawStars, drawLock, drawGhostBadge, drawKeycap } from './ui-draw.js';
 
 export const BUILDING = { x: 36, y: 118, w: 1208, h: 640 };
@@ -186,6 +187,15 @@ function paintRoom(ctx, row, on, open, grade) {
   setFont(ctx, 500, 13, FONT);
   ctx.fillStyle = open ? '#e6d8c6' : '#b7aea4';
   ctx.fillText(sub || row.floor.blurb, x + 14, y + h * 0.66);
+  if (proofFor(row.floor.id)) {
+    setFont(ctx, 800, 12, FONT);
+    ctx.textAlign = 'left';
+    const label = 'PROVEN GHOSTABLE ✓';
+    const bw = ctx.measureText(label).width + 18;
+    fillRound(ctx, x + 262, y + h / 2 - 11, bw, 22, 11, 'rgba(8,18,12,0.85)');
+    ctx.fillStyle = '#39E07A';
+    ctx.fillText(label, x + 271, y + h / 2 + 0.5);
+  }
   if (!open) {
     drawLock(ctx, x + w - 54, y + h / 2, 28, '#f7f4ee');
     return;

@@ -19,3 +19,14 @@ Open http://localhost:8080. Add `?level=1` through `?level=6` to open a floor di
 ## Hand-in
 
 `node main.ts` copies `game/` and `screenshots/` into the output directory and writes `dossier.json`.
+
+## Proven unseen
+
+`node tools/ghost-route-check.mjs` replays a scripted route per floor on the real simulation (evidence at 3 stars or better, exit reached, max suspicion under 50%, zero alerts) and regenerates `game/src/levels/ghost-proof.js`. Only floors that pass get the PROVEN GHOSTABLE badge and the white route in Tab view.
+
+```
+FLOOR 1 · EVENING · PASS · 0:39 (par 2:30) · max suspicion 3% · alerts 0 · evidence ★5 ★5
+1/6 FLOORS PROVEN GHOSTABLE
+```
+
+The other five routes are in `game/src/levels/ghost-routes.js` and still fail the checker; they are not claimed as proven.
