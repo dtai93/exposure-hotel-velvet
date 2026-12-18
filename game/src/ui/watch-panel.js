@@ -9,9 +9,11 @@ import { drawNextMoveBox } from './next-move-advisor.js';
 export const WATCH_RECT = LAYOUT.watch;
 export const NEXT_MOVE_SLOT = { x: WATCH_RECT.x + 10, y: 470, w: WATCH_RECT.w - 20, h: 190 };
 
-/** Panel shows in play and staged scenes, never over the Tab map. */
+/** Panel shows in play and staged scenes, never over the Tab map.
+ * The sneak cover pose collapses it (V does the same in play) so the east EXIT sign stays on screen. */
 export function watchPanelOn(session, save) {
   if (!session || session.busted) return false;
+  if (session.coverPose) return false;
   if ((session.camera?.blend || 0) > 0.2) return false;
   if (session.shotScene || session.sneakRoute) return true;
   if (save) return save.settings?.watch !== false;

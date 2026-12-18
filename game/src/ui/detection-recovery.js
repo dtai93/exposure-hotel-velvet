@@ -140,13 +140,15 @@ function drawEdgeChevrons(ctx, session, toScreen) {
   const ruby = session.ruby;
   const zoom = session.camera?.zoom || 1;
   if (zoom < 1.4) return;
+  const watch = !session.coverPose && session.watchOn !== false && (session.camera?.blend || 0) <= 0.2;
+  const right = watch ? 1004 : CONFIG.logicalWidth - 8;
   const off = guardsOf(session)
     .map((guard) => ({ guard, pos: toScreen(guard.x * TILE, TOP + guard.y * TILE), d: Math.hypot(guard.x - ruby.x, guard.y - ruby.y) }))
-    .filter(({ pos, d }) => d <= 12 && (pos.x < 0 || pos.x > 1012 || pos.y < 52 || pos.y > 720))
+    .filter(({ pos, d }) => d <= 12 && (pos.x < 8 || pos.x > right || pos.y < 52 || pos.y > 720))
     .sort((a, b) => a.d - b.d)
     .slice(0, 4);
   for (const { guard, pos, d } of off) {
-    const x = Math.max(34, Math.min(978, pos.x));
+    const x = Math.max(34, Math.min(right - 28, pos.x));
     const y = Math.max(86, Math.min(692, pos.y));
     const angle = Math.atan2(pos.y - y, pos.x - x);
     const color = STAGE_COLORS[detectionStageOf(guard)];

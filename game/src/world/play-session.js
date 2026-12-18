@@ -394,6 +394,8 @@ function poseSneak(session, world) {
     session.photo.flashOn = false;
   }
   session.shotScene = false;
+  session.coverPose = true;
+  session.watchOn = false;
   session.alertLevel = 0;
   session.alertStrikes = 0;
   session.busted = null;

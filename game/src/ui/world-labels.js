@@ -123,7 +123,11 @@ function interior(exit) {
   const dx = 19.5 - exit.col;
   const dy = 10.5 - exit.row;
   const len = Math.hypot(dx, dy) || 1;
-  return { x: (dx / len) * 1.2, y: (dy / len) * 1.2 };
+  let x = (dx / len) * 1.2;
+  const y = (dy / len) * 1.2;
+  // East doors used to sit under THE WATCH. Keep the chip in the room, off the green sign.
+  if (exit.col >= 34) x -= 2.2;
+  return { x, y };
 }
 
 function inCone(ruby, x, y) {
@@ -330,7 +334,8 @@ function gatherWorldLabels(state) {
   if (exit) {
     const read = exitReadout(session, world);
     const door = screenOf(camera, exit.col + 0.5, exit.row + 0.5);
-    const rightLimit = session.watchOn !== false && (camera?.blend || 0) <= 0.2 ? 1004 : CONFIG.logicalWidth - 8;
+    const watchCovers = !session.coverPose && session.watchOn !== false && (camera?.blend || 0) <= 0.2;
+    const rightLimit = watchCovers ? 1004 : CONFIG.logicalWidth - 8;
     const off = !camera || door.x < 8 || door.x > rightLimit || door.y < TOP || door.y > CONFIG.logicalHeight - CONFIG.hudBottom;
     if (off) {
       const metres = Math.round(Math.hypot(exit.col + 0.5 - ruby.x, exit.row + 0.5 - ruby.y));
@@ -600,8 +605,9 @@ export function labelSafe(session) {
   const banner = floorIntroBlock(session?.ui?.time || 0);
   if (banner) safe.obstacles.push(banner);
   const count = (session?.story?.evidence || []).length;
-  const watchOn = session?.watchOn !== false && (session?.camera?.blend || 0) <= 0.2 && !session?.busted;
+  const watchOn = !session?.coverPose && session?.watchOn !== false && (session?.camera?.blend || 0) <= 0.2 && !session?.busted;
   if (watchOn) safe.obstacles.push({ ...LAYOUT.watch });
+  else safe.w = CONFIG.logicalWidth - 8;
   if (count) {
     const w = count * 72 + (count - 1) * 8;
     const rightEdge = watchOn ? 1000 : CONFIG.logicalWidth - 22;
