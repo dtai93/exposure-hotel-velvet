@@ -45,7 +45,7 @@ export function layoutFor(width = 1280) {
     bottomBar: r(0, 752, 1280, 48),
     legend: r(0, 724, 1016, 26),
     watch: r(1016, 56, 264, 660),
-    banner: r(126, 56, 760, 82),
+    banner: r(126, 92, 760, 82),
     safe: r(0, 52, 1012, 668),
     bannerCenterX: 506 * s,
   };

@@ -352,7 +352,8 @@ function poseCover(session, world) {
   session.lens.mm = 28;
   if (session.photo) session.photo.raise = 1;
   session.shotScene = true;
-  holdFloorIntro(true);
+  holdFloorIntro(false);
+  showFloorIntroBanner(world.id, 999, 0, world);
   updateCameraCone(ruby, world.tiles, 0);
   refreshPreview(session, world);
 }
