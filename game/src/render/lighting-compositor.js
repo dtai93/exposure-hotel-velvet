@@ -268,7 +268,7 @@ function buildGrid(world, lights) {
         const falloff = 1 - dist / light.radius;
         level += light.power * falloff * falloff;
       }
-      if (level > 1) level = 1;
+      level = 1 - Math.exp(-level * 1.15); // soft tone-map: fluorescent pools keep tile detail
       if (world.tiles[row][col].kind === 'shadow') level = Math.min(level, cap);
       line[col] = level;
     }

@@ -281,14 +281,6 @@ export function paintHotelSection(ctx, rows, index, time, infoFor) {
   wet.addColorStop(1, 'rgba(255, 63, 180, 0)');
   ctx.fillStyle = wet;
   ctx.fillRect(BUILDING.x + 90, BUILDING.y + BUILDING.h + 6, BUILDING.w - 180, 24);
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  setFont(ctx, 800, 52, FONT);
-  ctx.fillStyle = '#F4EDE0';
-  ctx.fillText('SIX FLOORS OF SCANDAL', 640, 44);
-  setFont(ctx, 700, 22, FONT);
-  ctx.fillStyle = '#FFD36A';
-  ctx.fillText('Pick a floor. Sneak it unseen.', 640, 84);
   const back = drawKeycap(ctx, 'ESC', 28, 22);
   setFont(ctx, 600, 13, FONT);
   ctx.textAlign = 'left';
@@ -297,10 +289,10 @@ export function paintHotelSection(ctx, rows, index, time, infoFor) {
   ctx.fillText('TITLE', 36 + back, 31);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  setFont(ctx, 800, 26, FONT);
+  setFont(ctx, 800, 23, FONT);
   ctx.fillStyle = '#F4EDE0';
-  ctx.fillText(contentStatLine(), 640, 768);
-  setFont(ctx, 800, 20, FONT);
+  ctx.fillText(contentStatLine(), 640, 764);
+  setFont(ctx, 800, 18, FONT);
   ctx.fillStyle = '#39E07A';
-  ctx.fillText(contentProofLine(), 640, 792);
+  ctx.fillText(contentProofLine(), 640, 786);
 }
