@@ -266,7 +266,9 @@ function paintRoom(ctx, row, on, open, grade, info) {
     ctx.fillText(grade.grade, x + w - 16, y + h * 0.4);
     drawStars(ctx, x + w - 118, y + h * 0.74, grade.stars || 0, 7);
     if (grade.ghost) drawGhostBadge(ctx, x + w - 214, y + 8);
-    paintMedalDots(ctx, grade.medals, x + w - 196, y + h * 0.74);
+    // Shift pills already draw their own medal dots. The floor row's copy
+    // sits on the LAST CALL pill while the row is expanded.
+    if (!(on && open)) paintMedalDots(ctx, grade.medals, x + w - 196, y + h * 0.74);
   } else {
     setFont(ctx, 700, 13, MONO);
     ctx.textAlign = 'right';
