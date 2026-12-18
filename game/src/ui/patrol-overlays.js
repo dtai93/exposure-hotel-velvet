@@ -29,8 +29,9 @@ export function drawPatrolOverlays(ctx, session, world) {
     const cone = castCone(world.tiles, preview.x, preview.y, preview.facing, preview.angle, preview.range);
     if (!cone.points?.length) continue;
     const zoom = session.camera?.zoom || 1;
-    ctx.strokeStyle = 'rgba(255, 196, 110, 0.72)';
-    ctx.lineWidth = 1.2 / zoom;
+    const close = (session.camera?.blend || 0) <= 0.45;
+    ctx.strokeStyle = close ? 'rgba(255, 196, 110, 0.42)' : 'rgba(255, 196, 110, 0.72)';
+    ctx.lineWidth = (close ? 1 : 1.2) / zoom;
     ctx.setLineDash([7 / zoom, 5 / zoom]);
     ctx.beginPath();
     const origin = tileToWorldPx(preview.x, preview.y);
@@ -82,7 +83,7 @@ export function drawEtaPills(ctx, session, save) {
     const guardPx = tileToWorldPx(guard.x, guard.y);
     const guardScreen = worldToScreen(session.camera, guardPx.x, guardPx.y);
     ctx.save();
-    ctx.strokeStyle = 'rgba(201,211,224,0.5)';
+    ctx.strokeStyle = tactical ? 'rgba(201,211,224,0.5)' : 'rgba(201,211,224,0.22)';
     ctx.lineWidth = 1.2;
     ctx.setLineDash([2, 5]);
     ctx.beginPath();

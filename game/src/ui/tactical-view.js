@@ -2,6 +2,7 @@
 
 import { CONFIG } from '../config.js';
 import { profileFor } from '../ai/guard-types.js';
+import { HUD_CHROME, LAYOUT } from './ui-theme.js';
 
 const TILE = CONFIG.tileSize;
 const TOP = CONFIG.hudTop;
@@ -68,6 +69,78 @@ function hudCovers(session, wx, wy) {
   if (p.x > CONFIG.logicalWidth - 188 && p.y < TOP + 128) return true;
   if (p.x < 590 && p.y > CONFIG.logicalHeight - CONFIG.hudBottom - 96) return true;
   return false;
+}
+
+const TAG_TOP = 18;
+const TAG_H = 15;
+const BANNER_MARGIN = 5;
+
+function tagWidth(ctx, text) {
+  ctx.save();
+  ctx.font = '700 11px "Segoe UI", "Helvetica Neue", Arial, sans-serif';
+  const width = ctx.measureText(text).width + 10;
+  ctx.restore();
+  return width;
+}
+
+function chipRect(sx, sy, width) {
+  return { x: sx - width / 2, y: sy - TAG_TOP, w: width, h: TAG_H };
+}
+
+function rectsTouch(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+/** LEARN THE PATROLS banner plus a 5 px keep-out on every side. */
+function bannerZone() {
+  const header = HUD_CHROME.header;
+  return {
+    x: header.x - BANNER_MARGIN,
+    y: header.y - BANNER_MARGIN,
+    w: header.w + BANNER_MARGIN * 2,
+    h: header.h + BANNER_MARGIN * 2,
+  };
+}
+
+/**
+ * Timer chips draw above their anchor (y-18..y-3). If that rect meets the
+ * header banner, lift the chip so its bottom sits ≥5 px above the banner
+ * and its top stays ≥4 px under the top bar. Otherwise slide it sideways.
+ */
+function placeTag(session, ctx, wx, wy, text) {
+  const zoom = zoomOf(session) || 1;
+  const width = tagWidth(ctx, text);
+  const screen = toScreen(session, wx, wy);
+  const zone = bannerZone();
+  if (!rectsTouch(chipRect(screen.x, screen.y, width), zone)) return { x: wx, y: wy };
+
+  const topLimit = (LAYOUT.topBar.y + LAYOUT.topBar.h) + 4;
+  // Extra pixel so the 1 px stroke still clears the banner by ≥5 px.
+  const anchorY = (HUD_CHROME.header.y - BANNER_MARGIN - 1) + TAG_TOP - TAG_H;
+  const liftedTop = anchorY - TAG_TOP;
+  if (liftedTop >= topLimit && !rectsTouch(chipRect(screen.x, anchorY, width), zone)) {
+    return { x: wx, y: wy + (anchorY - screen.y) / zoom };
+  }
+
+  const candidates = [];
+  const xs = [zone.x - width / 2 - 2, zone.x + zone.w + width / 2 + 2];
+  const ys = liftedTop >= topLimit ? [screen.y, anchorY] : [screen.y];
+  for (const ax of xs) {
+    for (const ay of ys) {
+      const rect = chipRect(ax, ay, width);
+      if (rect.y < topLimit) continue;
+      if (rect.x < 8 || rect.x + rect.w > CONFIG.logicalWidth - 8) continue;
+      if (rectsTouch(rect, zone)) continue;
+      candidates.push({ ax, ay, d: (ax - screen.x) ** 2 + (ay - screen.y) ** 2 });
+    }
+  }
+  if (!candidates.length) return { x: wx, y: wy };
+  candidates.sort((a, b) => a.d - b.d);
+  const pick = candidates[0];
+  return {
+    x: wx + (pick.ax - screen.x) / zoom,
+    y: wy + (pick.ay - screen.y) / zoom,
+  };
 }
 
 function screenTag(ctx, x, y, text, fill, zoom) {
@@ -137,7 +210,9 @@ function drawGuardRoute(ctx, session, guard, color, zoom) {
     ctx.fillText(String(index + 1), 0, 0.5);
     ctx.restore();
     if (index === nextIndex && !hudCovers(session, x, y - 16)) {
-      screenTag(ctx, x, y - 12, `${nextEta.toFixed(1)}s`, '#f6f1e8', zoom);
+      const text = `${nextEta.toFixed(1)}s`;
+      const at = placeTag(session, ctx, x, y - 12, text);
+      screenTag(ctx, at.x, at.y, text, '#f6f1e8', zoom);
     }
   });
 }
@@ -184,7 +259,8 @@ function drawSchedule(ctx, session, moment, zoom) {
   ctx.stroke();
   ctx.restore();
   if (!hudCovers(session, x, y + 24)) {
-    screenTag(ctx, x, y + 22, text, moment.active ? '#ffd0d4' : '#f6e7c4', zoom);
+    const at = placeTag(session, ctx, x, y + 22, text);
+    screenTag(ctx, at.x, at.y, text, moment.active ? '#ffd0d4' : '#f6e7c4', zoom);
   }
 }
 

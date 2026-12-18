@@ -249,6 +249,7 @@ function gatherWorldLabels(state) {
     const far = spoken.calm && d > 7;
     const hot = guard.state === 'ALERT' || guard.state === 'SUSPICIOUS' || guard.state === 'INVESTIGATE';
     const name = guard.name || 'Guard';
+    const nameOnly = far || (spoken.calm && spoken.text === 'patrolling');
     labels.push({
       id: `guard-${guard.id}`,
       kind: 'guard',
@@ -256,7 +257,7 @@ function gatherWorldLabels(state) {
       worldX: guard.x,
       worldY: guard.y,
       offsetY: -1.1,
-      segments: far
+      segments: nameOnly
         ? [{ text: name, color: COLORS.text }]
         : [{ text: `${name} · `, color: COLORS.text }, { text: spoken.text, color: spoken.color }],
       size: 16,
