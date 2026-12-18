@@ -1,4 +1,4 @@
-/** Spa & Sauna — Steam & Silence. Handcrafted layout; ghost route proven by tools/ghost-route-check.mjs. */
+/** Spa & Sauna — Steam & Silence. Original handcrafted layout; ghost route proven by tools/ghost-route-check.mjs. */
 
 export const level = {
  "id": 9,
@@ -7,17 +7,17 @@ export const level = {
   "title": "Steam keeps secrets.",
   "sub": "Soft steps on wet tile."
  },
- "parSeconds": 210,
+ "parSeconds": 240,
  "defaultFloor": "t",
  "ambient": {
-  "color": "#c9d4dc",
-  "level": 0.14
+  "color": "#c9b8a0",
+  "level": 0.12
  },
  "props": {
   "A": {
    "name": "Massage table",
    "short": "TABLE",
-   "height": "tall"
+   "height": "low"
   },
   "B": {
    "name": "Steam cabinet",
@@ -27,148 +27,150 @@ export const level = {
   "C": {
    "name": "Lounger",
    "short": "LOUNGE",
+   "height": "low"
+  },
+  "E": {
+   "name": "Spa lift",
+   "short": "LIFT",
+   "height": "tall"
+  },
+  "G": {
+   "name": "Stone heater",
+   "short": "HEATER",
    "height": "tall"
   },
   "H": {
    "name": "Towel trolley",
    "short": "TOWELS",
-   "height": "tall"
+   "height": "low"
+  },
+  "T": {
+   "name": "Treatment table",
+   "short": "TABLE",
+   "height": "low"
   }
  },
  "propNotes": [],
  "lights": [
   {
-   "col": 33,
-   "row": 18,
-   "color": "#d5e4ff",
+   "col": 6,
+   "row": 5,
+   "color": "#ffc48a",
    "radius": 5,
-   "type": "fluorescent",
+   "type": "pendant",
    "flicker": false
   },
   {
-   "col": 27,
-   "row": 18,
-   "color": "#d5e4ff",
+   "col": 6,
+   "row": 11,
+   "color": "#ffc48a",
    "radius": 5,
-   "type": "fluorescent",
+   "type": "pendant",
    "flicker": false
   },
   {
-   "col": 33,
-   "row": 12,
-   "color": "#d5e4ff",
+   "col": 6,
+   "row": 16,
+   "color": "#ffc48a",
    "radius": 5,
-   "type": "fluorescent",
-   "flicker": false
-  },
-  {
-   "col": 27,
-   "row": 12,
-   "color": "#d5e4ff",
-   "radius": 5,
-   "type": "fluorescent",
-   "flicker": false
-  },
-  {
-   "col": 26,
-   "row": 19,
-   "color": "#8ecbff",
-   "radius": 2.4,
-   "type": "fridge",
+   "type": "pendant",
    "flicker": false
   },
   {
    "col": 14,
-   "row": 18,
-   "color": "#ffc48a",
-   "radius": 3,
-   "type": "lamp",
-   "flicker": false
-  },
-  {
-   "col": 5,
-   "row": 15,
-   "color": "#ffc48a",
-   "radius": 3,
-   "type": "lamp",
-   "flicker": false
-  },
-  {
-   "col": 4,
-   "row": 8,
-   "color": "#ffc48a",
-   "radius": 2.2,
-   "type": "lamp",
-   "flicker": true,
-   "broken": true
-  },
-  {
-   "col": 13,
-   "row": 8,
-   "color": "#ffd8a8",
-   "radius": 2,
-   "type": "lamp",
-   "flicker": false,
-   "dim": true
-  },
-  {
-   "col": 32,
    "row": 5,
-   "color": "#ffd2a1",
-   "radius": 4.8,
-   "type": "chandelier",
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
    "flicker": false
   },
   {
-   "col": 26,
-   "row": 4,
-   "color": "#ffd2a1",
-   "radius": 4.6,
-   "type": "chandelier",
+   "col": 14,
+   "row": 11,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
    "flicker": false
   },
   {
-   "col": 34,
+   "col": 14,
+   "row": 16,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 22,
    "row": 5,
-   "color": "#ffb060",
-   "radius": 2.2,
-   "type": "candle",
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
    "flicker": false
   },
   {
-   "col": 27,
-   "row": 3,
-   "color": "#ffb060",
-   "radius": 2.2,
-   "type": "candle",
+   "col": 22,
+   "row": 11,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
    "flicker": false
   },
   {
-   "col": 15,
-   "row": 3,
-   "color": "#ffd0c8",
-   "radius": 2.4,
-   "type": "emergency",
-   "flicker": false,
-   "dim": true
+   "col": 22,
+   "row": 16,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
   },
   {
-   "col": 9,
-   "row": 3,
-   "color": "#ffd0c8",
-   "radius": 2.4,
-   "type": "emergency",
-   "flicker": false,
-   "dim": true
+   "col": 30,
+   "row": 5,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
   },
   {
-   "col": 3,
-   "row": 3,
-   "color": "#ffd0c8",
-   "radius": 2.4,
-   "type": "emergency",
-   "flicker": false,
-   "dim": true
+   "col": 30,
+   "row": 11,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 30,
+   "row": 16,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 36,
+   "row": 5,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 36,
+   "row": 11,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 36,
+   "row": 16,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
   }
  ],
  "guards": [
@@ -176,73 +178,63 @@ export const level = {
    "id": "anton",
    "type": "staff",
    "name": "Attendant Anton",
-   "facing": "west",
+   "facing": "east",
    "route": [
     {
-     "col": 36,
-     "row": 17,
-     "wait": 0
+     "col": 5,
+     "row": 12,
+     "wait": 2
     },
     {
-     "col": 27,
-     "row": 17,
-     "wait": 0
-    },
-    {
-     "col": 27,
-     "row": 13,
-     "wait": 0
-    },
-    {
-     "col": 36,
-     "row": 13,
-     "wait": 0
+     "col": 16,
+     "row": 12,
+     "wait": 2
     }
    ]
   },
   {
-   "id": "g1",
+   "id": "sal",
    "type": "security",
    "name": "Spa Sal",
-   "facing": "west",
+   "facing": "east",
    "route": [
     {
-     "col": 17,
-     "row": 17,
-     "wait": 0
+     "col": 20,
+     "row": 5,
+     "wait": 2
     },
     {
-     "col": 2,
-     "row": 17,
-     "wait": 0
+     "col": 34,
+     "row": 5,
+     "wait": 2
     },
     {
-     "col": 2,
+     "col": 34,
      "row": 12,
-     "wait": 0
+     "wait": 2
     },
     {
-     "col": 17,
+     "col": 20,
      "row": 12,
-     "wait": 0
+     "wait": 2
     }
    ]
   },
   {
-   "id": "g2",
+   "id": "dee",
    "type": "security",
    "name": "Dee",
-   "facing": "west",
+   "facing": "east",
    "route": [
     {
-     "col": 19,
-     "row": 4,
-     "wait": 3
+     "col": 8,
+     "row": 3,
+     "wait": 2
     },
     {
-     "col": 3,
-     "row": 4,
-     "wait": 3
+     "col": 8,
+     "row": 9,
+     "wait": 2
     }
    ]
   },
@@ -250,17 +242,17 @@ export const level = {
    "id": "maid",
    "type": "staff",
    "name": "Maid",
-   "facing": "west",
+   "facing": "east",
    "route": [
     {
-     "col": 16,
-     "row": 8,
-     "wait": 0
+     "col": 26,
+     "row": 15,
+     "wait": 2
     },
     {
-     "col": 9,
-     "row": 8,
-     "wait": 0
+     "col": 36,
+     "row": 15,
+     "wait": 2
     }
    ]
   },
@@ -268,103 +260,92 @@ export const level = {
    "id": "moose",
    "type": "bodyguard",
    "name": "Moose",
-   "facing": "west",
-   "escort": "countess",
+   "facing": "east",
    "route": [
     {
-     "col": 15,
-     "row": 5,
-     "wait": 0
-    },
-    {
-     "col": 15,
-     "row": 17,
-     "wait": 8
+     "col": 18,
+     "row": 15,
+     "wait": 2
     }
    ]
   }
  ],
  "targets": [
   {
+   "id": "richard",
+   "name": "Richard Sterling",
+   "facing": "south",
+   "path": [
+    {
+     "col": 10,
+     "row": 12,
+     "wait": 4
+    },
+    {
+     "col": 28,
+     "row": 12,
+     "wait": 4
+    }
+   ]
+  },
+  {
    "id": "countess",
    "name": "The Countess",
    "facing": "west",
    "path": [
     {
-     "col": 15,
-     "row": 17,
-     "wait": 0
+     "col": 28,
+     "row": 12,
+     "wait": 4
     },
     {
-     "col": 11,
-     "row": 14,
-     "wait": 8,
-     "moment": "envelope-f9"
-    }
-   ]
-  },
-  {
-   "id": "nico",
-   "name": "Nico Brass",
-   "facing": "east",
-   "path": [
-    {
-     "col": 5,
-     "row": 14,
-     "wait": 0
-    },
-    {
-     "col": 10,
-     "row": 14,
-     "wait": 8,
-     "moment": "envelope-f9"
+     "col": 14,
+     "row": 12,
+     "wait": 4
     }
    ]
   }
  ],
  "moments": [
   {
-   "id": "ticket-f9",
+   "id": "evidence-9-1",
    "evidence": "E1",
    "label": "The treatment ledger",
-   "static": true,
-   "col": 30,
+   "col": 10,
    "row": 14,
+   "period": 45,
+   "duration": 9,
+   "static": true,
+   "actors": [],
    "camera": {
-    "maxTiles": 5
+    "maxTiles": 9
    }
   },
   {
-   "id": "envelope-f9",
+   "id": "evidence-9-2",
    "evidence": "E2",
    "label": "A whispered booking",
-   "col": 11,
+   "col": 32,
    "row": 14,
    "period": 45,
-   "duration": 8,
-   "actors": [
-    "countess",
-    "nico"
-   ]
+   "duration": 9,
+   "static": true,
+   "actors": [],
+   "camera": {
+    "maxTiles": 9
+   }
   }
  ],
  "npcs": [],
- "pickups": [
-  {
-   "id": "uniform",
-   "kind": "uniform",
-   "col": 9,
-   "row": 15
-  }
- ],
+ "pickups": [],
  "maskers": [
   {
-   "id": "dishwasher",
+   "id": "theme-masker",
    "name": "Steam vent",
-   "kind": "dishwasher",
-   "col": 35,
-   "row": 14,
-   "on": 10,
+   "kind": "steam",
+   "col": 21,
+   "row": 18,
+   "on": 11,
    "off": 6,
    "radius": 7,
    "constant": false
@@ -372,27 +353,17 @@ export const level = {
  ],
  "cctv": [
   {
-   "id": "cam-laundry",
-   "col": 19,
-   "row": 10,
-   "sweep": "north",
-   "sweepHalf": 45,
-   "period": 5,
-   "cone": 40,
-   "range": 9
+   "id": "cam-1",
+   "col": 38,
+   "row": 2,
+   "sweep": "west",
+   "sweepHalf": 35,
+   "period": 10,
+   "cone": 50,
+   "range": 7
   }
  ],
- "gags": [
-  {
-   "id": "anton-souffle",
-   "label": "Anton cries into a soufflé",
-   "col": 29,
-   "row": 17,
-   "period": 50,
-   "duration": 6,
-   "actor": "anton"
-  }
- ],
+ "gags": [],
  "evidence": [
   {
    "id": "E1",
@@ -405,31 +376,22 @@ export const level = {
    "required": true
   }
  ],
- "triggers": [
-  {
-   "id": "disguise",
-   "on": "pickup-uniform"
-  },
-  {
-   "id": "dishwasher-mask",
-   "on": "masker-on"
-  }
- ],
+ "triggers": [],
  "zones": [
   {
-   "name": "STEAM ROOM",
-   "col": 31,
-   "row": 19
-  },
-  {
-   "name": "PLUNGE POOL",
-   "col": 9,
-   "row": 17
-  },
-  {
-   "name": "TREATMENT",
-   "col": 31,
+   "name": "STEAM ROOMS",
+   "col": 8,
    "row": 5
+  },
+  {
+   "name": "THERMAL POOL",
+   "col": 22,
+   "row": 10
+  },
+  {
+   "name": "CHANGING",
+   "col": 34,
+   "row": 15
   }
  ],
  "gadgets": {
@@ -439,26 +401,26 @@ export const level = {
  },
  "rows": [
   "########################################",
-  "#ttttttttttttttttttt#tttttttttttttttttt#",
-  "#tttttttttttttdttttt#tttttttttttttttttt#",
-  "#tXttttttttttttttttt#tttttttttttttttttt#",
-  "#ttttttttttttttttttt#tttttttttttttttttt#",
-  "#tttttttttttttttttttDtttttttttttttttttt#",
-  "#tttttt#####D######t#tttttttttttttttttt#",
-  "#tttttt#tttttttttt#t#tttttttttttttttttt#",
-  "#tttdtt#tttttYttttDt#tttttttttttttttttt#",
-  "#tttttt#ttwwwwwwtt#t#########D##########",
-  "#tttttt#tttttttttt#tttttttttttttttttttt#",
-  "#####k#######D#####tttttttAAtttttttAAtt#",
-  "#tttttttttttttttttt#ttttttAAtttttttAAtt#",
-  "#tttHHHHHttttHHHHHtt#tttttttttttttttttt#",
-  "#ltttttttttttttttttDtttttttAAAAAAttMttt#",
-  "#ttttttttRttttttttt#tttt#tttttttttttttt#",
-  "#ttHHHHHttttHHHHHtt#tttt#tttttAAAAAAttt#",
-  "#lttttttttttttttttttDttttDttttttttttttt#",
-  "#tttttttttttttttttt#ttttt#ttttAAAAAAttt#",
-  "#ttCCCCCCtttCCCCCCt#BBBBBBDtttttttttt==#",
-  "#tttttttttttttttttt#BBBBBB#tttttttttt=S#",
+  "#ttttttttttttttt#tttttttttttttttttttttt#",
+  "#tttttt:tttttttt#tttttttt:tttttttt:tttt#",
+  "#ttBBBBtttttttt:#ttttttt:ttttttttAAAAtt#",
+  "#ttBBBBttttttt:t#tttttt:tttttttt:AAAAtt#",
+  "#ttt:tttttttt:ttDttttt:tttttttt:ttttttt#",
+  "#tt:tttttttt:ttt#tttt:tttttttt:tttttttt#",
+  "#t:tttttttt:tttt#ttt:tttttttt:ttttttttt#",
+  "#ttttttttt:ttttt#tt:tttttttt:tttttttt:t#",
+  "#ttttt#tt:tttttt#######D#######ttttt:tt#",
+  "#ttttt#t:tttttttt:tttttttt:ttt#tttt:ttt#",
+  "#ttttt#:CCCCtttt:tt~~~~~~~~ttt#ttt:GGGt#",
+  "#ttttt#tttttttt:ttt~~~~~~~~ttt#tt:tGGGt#",
+  "#tttt:Dttttttt:tttt~~~~~~~~tttDt:tttttt#",
+  "#ttt:t#tttttt:tttttttt:tHHHttt#:ttttttt#",
+  "#tt:tt#ttttt:tttttttt:tttttttt#tttttttt#",
+  "#t:ttt#tttt:tttttttt:tttttttt:#tttttttt#",
+  "#####D####D#####################D##D####",
+  "#dddpdddddddddddddpdddddddddddddddddpdd#",
+  "#dSddddddddddddddddddddddddddddddddddXd#",
+  "#tttttttttttttttttttttttttttttttttttttt#",
   "########################################"
  ]
 };

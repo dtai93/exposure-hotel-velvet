@@ -1,4 +1,4 @@
-/** Grand Ballroom — The Midnight Waltz. Handcrafted layout; ghost route proven by tools/ghost-route-check.mjs. */
+/** Grand Ballroom — The Midnight Waltz. Original handcrafted layout; ghost route proven by tools/ghost-route-check.mjs. */
 
 export const level = {
  "id": 10,
@@ -7,17 +7,17 @@ export const level = {
   "title": "Waltz between the columns.",
   "sub": "The orchestra covers your steps."
  },
- "parSeconds": 210,
+ "parSeconds": 270,
  "defaultFloor": ":",
  "ambient": {
-  "color": "#8eb4d8",
-  "level": 0.1
+  "color": "#c9b8a0",
+  "level": 0.12
  },
  "props": {
   "A": {
    "name": "Banquet table",
    "short": "BANQUET",
-   "height": "tall"
+   "height": "low"
   },
   "B": {
    "name": "Orchestra riser",
@@ -29,253 +29,147 @@ export const level = {
    "short": "CHAIR",
    "height": "low"
   },
+  "E": {
+   "name": "Ballroom lift",
+   "short": "LIFT",
+   "height": "tall"
+  },
+  "G": {
+   "name": "Grand piano",
+   "short": "PIANO",
+   "height": "tall"
+  },
   "H": {
    "name": "Serving trolley",
    "short": "SERVICE",
+   "height": "low"
+  },
+  "T": {
+   "name": "Round table",
+   "short": "TABLE",
    "height": "low"
   }
  },
  "propNotes": [],
  "lights": [
   {
-   "col": 27,
-   "row": 7,
-   "color": "#3de2ff",
-   "radius": 4.2,
-   "type": "underwater",
-   "flicker": false
-  },
-  {
-   "col": 19,
-   "row": 8,
-   "color": "#3de2ff",
-   "radius": 4.2,
-   "type": "underwater",
-   "flicker": false
-  },
-  {
-   "col": 11,
-   "row": 7,
-   "color": "#3de2ff",
-   "radius": 4.2,
-   "type": "underwater",
-   "flicker": false
-  },
-  {
-   "col": 23,
-   "row": 10,
-   "color": "#3de2ff",
-   "radius": 4.2,
-   "type": "underwater",
-   "flicker": false
-  },
-  {
-   "col": 15,
+   "col": 6,
    "row": 5,
-   "color": "#3de2ff",
-   "radius": 4.2,
-   "type": "underwater",
-   "flicker": false
-  },
-  {
-   "col": 19,
-   "row": 0,
-   "color": "#ff4fd8",
-   "radius": 6,
-   "type": "neon",
-   "flicker": false,
-   "label": "HOTEL VELVET"
-  },
-  {
-   "col": 21,
-   "row": 0,
-   "color": "#9b6bff",
+   "color": "#ffc48a",
    "radius": 5,
-   "type": "neon",
+   "type": "pendant",
    "flicker": false
   },
   {
-   "col": 33,
-   "row": 2,
+   "col": 6,
+   "row": 11,
    "color": "#ffc48a",
-   "radius": 2.2,
-   "type": "bulb",
-   "flicker": false,
-   "dim": false
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
   },
   {
-   "col": 33,
-   "row": 13,
-   "color": "#ffc48a",
-   "radius": 2.2,
-   "type": "bulb",
-   "flicker": false,
-   "dim": false
-  },
-  {
-   "col": 29,
-   "row": 2,
-   "color": "#ffc48a",
-   "radius": 2.2,
-   "type": "bulb",
-   "flicker": false,
-   "dim": false
-  },
-  {
-   "col": 29,
-   "row": 13,
-   "color": "#ffc48a",
-   "radius": 2.2,
-   "type": "bulb",
-   "flicker": false,
-   "dim": false
-  },
-  {
-   "col": 25,
-   "row": 2,
-   "color": "#ffc48a",
-   "radius": 2.2,
-   "type": "bulb",
-   "flicker": false,
-   "dim": false
-  },
-  {
-   "col": 25,
-   "row": 13,
-   "color": "#ffc48a",
-   "radius": 2.2,
-   "type": "bulb",
-   "flicker": false,
-   "dim": false
-  },
-  {
-   "col": 21,
-   "row": 2,
-   "color": "#ffc48a",
-   "radius": 2.2,
-   "type": "bulb",
-   "flicker": false,
-   "dim": false
-  },
-  {
-   "col": 21,
-   "row": 13,
-   "color": "#ffc48a",
-   "radius": 2.2,
-   "type": "bulb",
-   "flicker": false,
-   "dim": false
-  },
-  {
-   "col": 17,
-   "row": 2,
-   "color": "#ffc48a",
-   "radius": 2.2,
-   "type": "bulb",
-   "flicker": false,
-   "dim": false
-  },
-  {
-   "col": 17,
-   "row": 13,
-   "color": "#ffc48a",
-   "radius": 2.2,
-   "type": "bulb",
-   "flicker": false,
-   "dim": false
-  },
-  {
-   "col": 13,
-   "row": 2,
-   "color": "#ffc48a",
-   "radius": 2.2,
-   "type": "bulb",
-   "flicker": false,
-   "dim": false
-  },
-  {
-   "col": 13,
-   "row": 13,
-   "color": "#ffc48a",
-   "radius": 2.2,
-   "type": "bulb",
-   "flicker": false,
-   "dim": false
-  },
-  {
-   "col": 9,
-   "row": 2,
-   "color": "#ffc48a",
-   "radius": 2.2,
-   "type": "bulb",
-   "flicker": false,
-   "dim": false
-  },
-  {
-   "col": 9,
-   "row": 13,
-   "color": "#ffc48a",
-   "radius": 2.2,
-   "type": "bulb",
-   "flicker": false,
-   "dim": false
-  },
-  {
-   "col": 5,
-   "row": 2,
-   "color": "#ffc48a",
-   "radius": 2.2,
-   "type": "bulb",
-   "flicker": false,
-   "dim": false
-  },
-  {
-   "col": 5,
-   "row": 13,
-   "color": "#ffc48a",
-   "radius": 2.2,
-   "type": "bulb",
-   "flicker": false,
-   "dim": false
-  },
-  {
-   "col": 21,
+   "col": 6,
    "row": 16,
-   "color": "#2ee0c0",
-   "radius": 3.2,
-   "type": "underwater",
-   "flicker": false
-  },
-  {
-   "col": 10,
-   "row": 15,
    "color": "#ffc48a",
-   "radius": 2.5,
+   "radius": 5,
    "type": "pendant",
    "flicker": false
   },
   {
-   "col": 7,
-   "row": 15,
+   "col": 14,
+   "row": 5,
    "color": "#ffc48a",
-   "radius": 2.5,
+   "radius": 5,
    "type": "pendant",
    "flicker": false
   },
   {
-   "col": 35,
-   "row": 17,
-   "color": "#ff4ad8",
-   "radius": 4,
-   "type": "spot",
+   "col": 14,
+   "row": 11,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
    "flicker": false
   },
   {
-   "col": 33,
-   "row": 17,
-   "color": "#7a5cff",
-   "radius": 4,
-   "type": "spot",
+   "col": 14,
+   "row": 16,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 22,
+   "row": 5,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 22,
+   "row": 11,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 22,
+   "row": 16,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 30,
+   "row": 5,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 30,
+   "row": 11,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 30,
+   "row": 16,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 36,
+   "row": 5,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 36,
+   "row": 11,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 36,
+   "row": 16,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
    "flicker": false
   }
  ],
@@ -284,13 +178,17 @@ export const level = {
    "id": "mouse",
    "type": "bodyguard",
    "name": "Mouse",
-   "facing": "south",
-   "scan": 70,
+   "facing": "east",
    "route": [
     {
-     "col": 23,
-     "row": 14,
-     "wait": 0
+     "col": 10,
+     "row": 8,
+     "wait": 2
+    },
+    {
+     "col": 30,
+     "row": 8,
+     "wait": 2
     }
    ]
   },
@@ -298,82 +196,66 @@ export const level = {
    "id": "moose",
    "type": "bodyguard",
    "name": "Moose",
-   "facing": "north",
-   "scan": 60,
+   "facing": "west",
    "route": [
     {
-     "col": 18,
-     "row": 18,
-     "wait": 0
+     "col": 30,
+     "row": 14,
+     "wait": 2
+    },
+    {
+     "col": 10,
+     "row": 14,
+     "wait": 2
     }
    ]
   },
   {
-   "id": "g1",
+   "id": "sal",
    "type": "security",
    "name": "Ballroom Sal",
-   "facing": "west",
+   "facing": "east",
    "route": [
     {
-     "col": 34,
-     "row": 3,
-     "wait": 0
+     "col": 20,
+     "row": 6,
+     "wait": 2
     },
     {
-     "col": 5,
-     "row": 3,
-     "wait": 0
-    },
-    {
-     "col": 5,
-     "row": 12,
-     "wait": 0
-    },
-    {
-     "col": 34,
-     "row": 12,
-     "wait": 0
+     "col": 20,
+     "row": 16,
+     "wait": 2
     }
    ]
   },
   {
-   "id": "g2",
+   "id": "dee",
    "type": "security",
    "name": "Dee",
-   "facing": "west",
+   "facing": "east",
    "route": [
     {
-     "col": 27,
-     "row": 14,
-     "wait": 0
+     "col": 5,
+     "row": 18,
+     "wait": 2
     },
     {
-     "col": 13,
-     "row": 14,
-     "wait": 0
-    },
-    {
-     "col": 13,
-     "row": 20,
-     "wait": 0
-    },
-    {
-     "col": 27,
-     "row": 20,
-     "wait": 0
+     "col": 35,
+     "row": 18,
+     "wait": 2
     }
    ]
   },
   {
-   "id": "bartender",
+   "id": "maestro",
    "type": "staff",
    "name": "Maestro",
-   "facing": "south",
+   "facing": "east",
    "route": [
     {
-     "col": 9,
-     "row": 16,
-     "wait": 0
+     "col": 20,
+     "row": 19,
+     "wait": 2
     }
    ]
   }
@@ -383,173 +265,105 @@ export const level = {
    "id": "richard",
    "name": "Richard Sterling",
    "facing": "south",
-   "inWater": true,
-   "home": {
-    "col": 21,
-    "row": 16
-   },
    "path": [
     {
-     "col": 21,
-     "row": 16,
-     "wait": 0
+     "col": 10,
+     "row": 9,
+     "wait": 4
+    },
+    {
+     "col": 28,
+     "row": 9,
+     "wait": 4
     }
    ]
   },
   {
    "id": "countess",
    "name": "The Countess",
-   "facing": "south",
-   "inWater": true,
-   "home": {
-    "col": 20,
-    "row": 16
-   },
+   "facing": "west",
    "path": [
     {
-     "col": 20,
-     "row": 16,
-     "wait": 8,
-     "moment": "hands-f10"
+     "col": 28,
+     "row": 10,
+     "wait": 4
     },
     {
-     "col": 4,
-     "row": 7,
-     "wait": 8,
-     "moment": "folder-f10"
-    }
-   ]
-  },
-  {
-   "id": "nico",
-   "name": "Nico Brass",
-   "facing": "east",
-   "home": {
-    "col": 4,
-    "row": 8
-   },
-   "path": [
-    {
-     "col": 4,
-     "row": 8,
-     "wait": 0
+     "col": 14,
+     "row": 10,
+     "wait": 4
     }
    ]
   }
  ],
  "moments": [
   {
-   "id": "hands-f10",
+   "id": "evidence-10-1",
    "evidence": "E1",
    "label": "The waltz handoff",
-   "col": 21,
-   "row": 16,
-   "period": 40,
-   "duration": 8,
-   "actors": [
-    "richard",
-    "countess"
-   ]
+   "col": 14,
+   "row": 7,
+   "period": 45,
+   "duration": 9,
+   "static": true,
+   "actors": [],
+   "camera": {
+    "maxTiles": 9
+   }
   },
   {
-   "id": "folder-f10",
+   "id": "evidence-10-2",
    "evidence": "E2",
    "label": "A dance-card secret",
-   "col": 4,
+   "col": 27,
    "row": 7,
-   "period": 50,
-   "duration": 8,
-   "actors": [
-    "countess",
-    "nico"
-   ]
+   "period": 45,
+   "duration": 9,
+   "static": true,
+   "actors": [],
+   "camera": {
+    "maxTiles": 9
+   }
   }
  ],
- "npcs": [
-  {
-   "id": "bach-1",
-   "name": "Bachelorette",
-   "kind": "bachelorette",
-   "col": 35,
-   "row": 18
-  },
-  {
-   "id": "bach-2",
-   "name": "Bachelorette",
-   "kind": "bachelorette",
-   "col": 33,
-   "row": 18
-  },
-  {
-   "id": "bach-3",
-   "name": "Bachelorette",
-   "kind": "bachelorette",
-   "col": 31,
-   "row": 18
-  },
-  {
-   "id": "bach-4",
-   "name": "Bachelorette",
-   "kind": "bachelorette",
-   "col": 34,
-   "row": 19
-  },
-  {
-   "id": "bach-5",
-   "name": "Bachelorette",
-   "kind": "bachelorette",
-   "col": 32,
-   "row": 19
-  }
- ],
+ "npcs": [],
  "pickups": [],
  "maskers": [
   {
-   "id": "karaoke",
+   "id": "theme-masker",
    "name": "Orchestra swell",
-   "kind": "karaoke",
-   "col": 36,
-   "row": 16,
-   "on": 6,
-   "off": 10,
+   "kind": "orchestra",
+   "col": 20,
+   "row": 2,
+   "on": 11,
+   "off": 6,
    "radius": 7,
-   "constant": false,
-   "span": 2
+   "constant": false
   }
  ],
  "cctv": [
   {
-   "id": "cam-balcony",
+   "id": "cam-1",
    "col": 1,
-   "row": 1,
-   "sweep": "west",
-   "sweepHalf": 25,
-   "period": 9,
-   "cone": 50,
-   "range": 5
-  },
-  {
-   "id": "cam-stage",
-   "col": 38,
    "row": 20,
    "sweep": "east",
-   "sweepHalf": 25,
-   "period": 11,
+   "sweepHalf": 35,
+   "period": 10,
    "cone": 50,
-   "range": 5
-  }
- ],
- "gags": [
+   "range": 7
+  },
   {
-   "id": "pool-splash",
-   "label": "Bachelorette falls in",
-   "col": 31,
-   "row": 11,
-   "period": 60,
-   "duration": 4,
-   "actor": "bach-3"
+   "id": "cam-2",
+   "col": 38,
+   "row": 20,
+   "sweep": "west",
+   "sweepHalf": 35,
+   "period": 12,
+   "cone": 50,
+   "range": 7
   }
  ],
+ "gags": [],
  "evidence": [
   {
    "id": "E1",
@@ -562,31 +376,22 @@ export const level = {
    "required": true
   }
  ],
- "triggers": [
-  {
-   "id": "chorus",
-   "on": "masker-on"
-  },
-  {
-   "id": "splash",
-   "on": "gag-pool-splash"
-  }
- ],
+ "triggers": [],
  "zones": [
   {
    "name": "DANCE FLOOR",
-   "col": 19,
-   "row": 8
+   "col": 20,
+   "row": 11
   },
   {
    "name": "ORCHESTRA",
-   "col": 21,
-   "row": 14
+   "col": 20,
+   "row": 18
   },
   {
-   "name": "BALCONY",
-   "col": 34,
-   "row": 19
+   "name": "GALLERY",
+   "col": 5,
+   "row": 11
   }
  ],
  "gadgets": {
@@ -596,26 +401,26 @@ export const level = {
  },
  "rows": [
   "########################################",
-  "#X::::::::::::::::::::::::::::::::::::S#",
-  "#:::::::::::CC::CC::CC::CC::CC::CC:::::#",
-  "#:::p:::::::::::::::::::::::::::::::p::#",
-  "#:::::~~~~~~~~~~~~~~~~~~~~~~~~~~~~:::::#",
-  "#BBB::~~~~~~~~~~~~~~~~~~~~~~~~~~~~::BBB#",
-  "#BuB::~~~~~~~~~~~~~~~~~~~~~~~~~~~~::BuB#",
-  "#:::::~~~~~~~~~~~~~~~~~~~~~~~~~~~~:::::#",
-  "#:::::~~~~~~~~~~~~~~~~~~~~~~~~~~~~:::::#",
-  "#BBB::~~~~~~~~~~~~~~~~~~~~~~~~~~~~::BBB#",
-  "#BuB::~~~~~~~~~~~~~~~~~~~~~~~~~~~~::BuB#",
-  "#:::::~~~~~~~~~~~~~~~~~~~~~~~~~~~~:::::#",
   "#::::::::::::::::::::::::::::::::::::::#",
-  "#::::CC::CC::CC:::::::CC::CC::CC::::p::#",
+  "#dSdddddddddddddddddpddddddddddddddddXd#",
+  "#dddpdddddddddddddddddddddddddddddddpdd#",
+  "#####D########D############D#######D####",
+  "#:::,::::::::,::::::::,::::::::,:::::::#",
+  "#::,::::#:::,::::::::,::::::::,:#::::::#",
+  "#:,:::::#::,o:::::::o:::::::o,::#::::::#",
+  "#::CCC::#:,::::::::,::::::::,:::#:CCC,:#",
+  "#::CCC::#,::::::::,::::::::,::::#:CCC::#",
+  "#:::::::#:::TTT::,:::::::TTT::::#::,:::#",
+  "#::::::,D:::::::,::::::::,::::::D:,::::#",
+  "#:::::,:#::::::,::AAAA::,:::::::#,:::::#",
+  "#::::,::#:::::,::::::::,::::::::#::::::#",
+  "#:::,:::#::::,::::::::,::::::::,#::::::#",
+  "#::,::::#:::o:::::::o,::::::o:,:#::::::#",
+  "#:,:::::#::,::::::::,::::::::,::#::::::#",
+  "#:::::::::,:::######D######:,::::::::,:#",
+  "#::::::::,::::::BBBBBBBB:::,::::::::,::#",
+  "#:::::::,::::::::,::::::::,::::::::,:::#",
   "#::::::::::::::::::::::::::::::::::::::#",
-  "#:::::AAAAAAA::::::HHHH::::::::::::::::#",
-  "#:::::A:::::A::::::H~~H::::::::::::MM::#",
-  "#:p::::::::::::::::HHHH::::::::::::::::#",
-  "#::::::::::::::::::::::::::::::,,,,,,::#",
-  "#:::::::d:::::::::::::::d::::::,,,,,,::#",
-  "#::::::::::::::::::::::::::::::::::::::#",
-  "######gggggggggggggggggggggggggggg######"
+  "########################################"
  ]
 };

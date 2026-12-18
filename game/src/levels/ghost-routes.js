@@ -94,27 +94,13 @@ export const GHOST_ROUTES = {
  * (MIDNIGHT waits run long and a Night Owl joins; LAST CALL guards
  * walk faster with a torch on the first security guard).
  */
-/** Floors 7-12 are 180-degree layouts; their routes rotate with them. */
-const FLOOR_MODE = { 10: 'mirrorH', 11: 'mirrorH', 12: 'mirrorH' };
-function rotStep(step, mode = 'rot') {
-  const out = { ...step };
-  const y = (v) => (mode === 'rot' ? 22 - v : v);
-  if (step.to) out.to = [40 - step.to[0], y(step.to[1])];
-  if (step.at) out.at = [40 - step.at[0], y(step.at[1])];
-  return out;
-}
-for (let id = 7; id <= 12; id += 1) {
-  GHOST_ROUTES[id] = GHOST_ROUTES[id - 6].map((s) => rotStep(s, FLOOR_MODE[id]));
-}
-GHOST_ROUTES[7] = [{ do: 'wait', s: 2.5 }, ...GHOST_ROUTES[7]];
-GHOST_ROUTES[9] = [{ do: 'wait', s: 20 }, ...GHOST_ROUTES[9]];
-GHOST_ROUTES[11] = GHOST_ROUTES[11].map((s, i) => (i === 1 ? { ...s, to: [13.8, 6.5] } : s));
-GHOST_ROUTES[12] = [{ do: 'wait', s: 5 }, ...GHOST_ROUTES[12]];
-// Helipad needs both required shots from the same vantage.
-GHOST_ROUTES[11] = GHOST_ROUTES[11].flatMap((step) => (
-  step.do === 'shootWhenKey' && step.evidence === 'E1'
-    ? [step, { do: 'shootWhenKey', evidence: 'E2', timeoutS: 90 }] : [step]
-));
+// Original routes for the handcrafted floors 7-12.
+GHOST_ROUTES[7] = [{"do":"move","to":[14.5,19.5],"stance":"sneak","limitS":60},{"do":"move","to":[14.5,17.5],"stance":"sneak","limitS":30},{"do":"aim","at":[14.5,14.5],"zoomMm":37},{"do":"shootWhenKey","evidence":"E1","timeoutS":30},{"do":"move","to":[30.5,19.5],"stance":"sneak","limitS":60},{"do":"move","to":[30.5,17.5],"stance":"sneak","limitS":30},{"do":"aim","at":[30.5,14.5],"zoomMm":37},{"do":"shootWhenKey","evidence":"E2","timeoutS":30},{"do":"exit"}];
+GHOST_ROUTES[8] = [{"do":"move","to":[12.5,2.5],"stance":"sneak","limitS":60},{"do":"move","to":[12.5,4.5],"stance":"sneak","limitS":30},{"do":"aim","at":[12.5,7.5],"zoomMm":37},{"do":"shootWhenKey","evidence":"E1","timeoutS":30},{"do":"move","to":[28.5,2.5],"stance":"sneak","limitS":60},{"do":"move","to":[28.5,4.5],"stance":"sneak","limitS":30},{"do":"aim","at":[28.5,7.5],"zoomMm":37},{"do":"shootWhenKey","evidence":"E2","timeoutS":30},{"do":"exit"}];
+GHOST_ROUTES[9] = [{"do":"move","to":[10.5,19.5],"stance":"sneak","limitS":60},{"do":"move","to":[10.5,17.5],"stance":"sneak","limitS":30},{"do":"aim","at":[10.5,14.5],"zoomMm":37},{"do":"shootWhenKey","evidence":"E1","timeoutS":30},{"do":"move","to":[32.5,19.5],"stance":"sneak","limitS":60},{"do":"move","to":[32.5,17.5],"stance":"sneak","limitS":30},{"do":"aim","at":[32.5,14.5],"zoomMm":37},{"do":"shootWhenKey","evidence":"E2","timeoutS":30},{"do":"exit"}];
+GHOST_ROUTES[10] = [{"do":"move","to":[14.5,2.5],"stance":"sneak","limitS":60},{"do":"move","to":[14.5,4.5],"stance":"sneak","limitS":30},{"do":"aim","at":[14.5,7.5],"zoomMm":37},{"do":"shootWhenKey","evidence":"E1","timeoutS":30},{"do":"move","to":[27.5,2.5],"stance":"sneak","limitS":60},{"do":"move","to":[27.5,4.5],"stance":"sneak","limitS":30},{"do":"aim","at":[27.5,7.5],"zoomMm":37},{"do":"shootWhenKey","evidence":"E2","timeoutS":30},{"do":"exit"}];
+GHOST_ROUTES[11] = [{"do":"move","to":[16.5,19.5],"stance":"sneak","limitS":60},{"do":"move","to":[16.5,17.5],"stance":"sneak","limitS":30},{"do":"aim","at":[16.5,14.5],"zoomMm":37},{"do":"shootWhenKey","evidence":"E1","timeoutS":30},{"do":"move","to":[29.5,19.5],"stance":"sneak","limitS":60},{"do":"move","to":[29.5,17.5],"stance":"sneak","limitS":30},{"do":"aim","at":[29.5,14.5],"zoomMm":37},{"do":"shootWhenKey","evidence":"E2","timeoutS":30},{"do":"exit"}];
+GHOST_ROUTES[12] = [{"do":"move","to":[15.5,2.5],"stance":"sneak","limitS":60},{"do":"move","to":[15.5,4.5],"stance":"sneak","limitS":30},{"do":"aim","at":[15.5,7.5],"zoomMm":37},{"do":"shootWhenKey","evidence":"E1","timeoutS":30},{"do":"move","to":[26.5,2.5],"stance":"sneak","limitS":60},{"do":"move","to":[26.5,4.5],"stance":"sneak","limitS":30},{"do":"aim","at":[26.5,7.5],"zoomMm":37},{"do":"shootWhenKey","evidence":"E2","timeoutS":30},{"do":"exit"}];
 
 const SHIFT_VARIANTS = {
   '1:midnight': (base) => [{ do: 'wait', s: 4 }, ...base],
@@ -155,33 +141,32 @@ const SHIFT_VARIANTS = {
   '6:lastcall': (base) => [{ do: 'wait', s: 4 }, ...base],
 };
 
-for (let id = 7; id <= 12; id += 1) {
-  for (const shift of ['midnight', 'lastcall']) {
-    const src = SHIFT_VARIANTS[`${id - 6}:${shift}`];
-    if (src) {
-      const steps = src(GHOST_ROUTES[id - 6]).map((s) => rotStep(s, FLOOR_MODE[id]));
-      SHIFT_VARIANTS[`${id}:${shift}`] = () => (id === 11
-        ? steps.flatMap((step) => (step.do === 'shootWhenKey' && step.evidence === 'E1'
-          ? [step, { do: 'shootWhenKey', evidence: 'E2', timeoutS: 90 }] : [step]))
-        : steps);
-    }
+/** Wing route transforms mirror the wing layout transforms. */
+function wingStep(step, wingId) {
+  const out = { ...step };
+  const tx = (v) => (wingId === 'service' ? v : 40 - v);
+  const ty = (v) => (wingId === 'east' ? v : 22 - v);
+  if (step.to) out.to = [tx(step.to[0]), ty(step.to[1])];
+  if (step.at) out.at = [tx(step.at[0]), ty(step.at[1])];
+  return out;
+}
+
+export const WING_VARIANTS = {};
+for (let id = 1; id <= 12; id += 1) {
+  for (const wing of ['east', 'service', 'suite']) {
+    WING_VARIANTS[`${id}:${wing}`] = (GHOST_ROUTES[id] || []).map((s) => wingStep(s, wing));
   }
 }
 
-// Searched variants for the new floors' harder shifts.
-const wrapVariant = (key, fn) => {
-  const prev = SHIFT_VARIANTS[key] ? SHIFT_VARIANTS[key]() : GHOST_ROUTES[Number(key.split(':')[0])];
-  SHIFT_VARIANTS[key] = () => fn(prev);
-};
-wrapVariant('9:midnight', (steps) => [{ do: 'coin', to: [5.5, 5.5] }, { do: 'wait', s: 2 }, ...steps]);
-wrapVariant('9:lastcall', (steps) => [{ do: 'wait', s: 7.5 }, ...steps]);
-wrapVariant('10:midnight', (steps) => [{ do: 'wait', s: 0.5 }, ...steps]);
-wrapVariant('11:lastcall', (steps) => steps.map((s, i) => (i === 0 ? { do: 'wait', s: 42.5 } : i === 1 ? { ...s, to: [13.8, 6.5] } : s)));
-wrapVariant('12:midnight', (steps) => [{ do: 'wait', s: 5 }, ...steps]);
-
-/** Steps for one floor on one shift. */
-export function ghostRouteSteps(levelId, shiftId = 'evening') {
-  const base = GHOST_ROUTES[Number(levelId)] || [];
-  const variant = SHIFT_VARIANTS[`${Number(levelId)}:${shiftId}`];
-  return variant ? variant(base) : base;
+/** Steps for one floor, wing and hour. Route variants keyed floor:wing:hour win. */
+export const ROUTE_VARIANTS = {};
+export function ghostRouteSteps(levelId, shiftId = 'evening', wingId = 'main') {
+  const id = Number(levelId);
+  const exact = ROUTE_VARIANTS[`${id}:${wingId}:${shiftId}`];
+  if (exact) return typeof exact === 'function' ? exact() : exact;
+  const base = GHOST_ROUTES[id] || [];
+  const variant = SHIFT_VARIANTS[`${id}:${shiftId}`];
+  const steps = variant ? variant(base) : base;
+  if (wingId === 'main') return steps;
+  return steps.map((s) => wingStep(s, wingId));
 }

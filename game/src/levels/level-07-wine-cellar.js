@@ -1,4 +1,4 @@
-/** Wine Cellar — Vintage Secrets. Handcrafted layout; ghost route proven by tools/ghost-route-check.mjs. */
+/** Wine Cellar — Vintage Secrets. Original handcrafted layout; ghost route proven by tools/ghost-route-check.mjs. */
 
 export const level = {
  "id": 7,
@@ -7,11 +7,11 @@ export const level = {
   "title": "Mind the dripping pipes.",
   "sub": "Shadow rows hide a quiet guest."
  },
- "parSeconds": 150,
+ "parSeconds": 180,
  "defaultFloor": "c",
  "ambient": {
-  "color": "#8ea0b8",
-  "level": 0.16
+  "color": "#c9b8a0",
+  "level": 0.12
  },
  "props": {
   "A": {
@@ -33,266 +33,200 @@ export const level = {
    "name": "Cellar lift",
    "short": "LIFT",
    "height": "tall"
+  },
+  "G": {
+   "name": "Cask stack",
+   "short": "CASK",
+   "height": "tall"
+  },
+  "H": {
+   "name": "Bottle trolley",
+   "short": "CASES",
+   "height": "low"
+  },
+  "T": {
+   "name": "Barrel table",
+   "short": "TABLE",
+   "height": "low"
   }
  },
- "propNotes": [
-  {
-   "char": "A",
-   "col": 10,
-   "row": 11,
-   "role": "limo",
-   "label": "LIMO",
-   "fill": "#f4f1ea",
-   "plate": "KIBBLE-1"
-  }
- ],
+ "propNotes": [],
  "lights": [
   {
-   "col": 33,
-   "row": 17,
-   "color": "#d5e4ff",
-   "radius": 4,
-   "type": "fluorescent",
-   "flicker": false
-  },
-  {
-   "col": 25,
-   "row": 17,
-   "color": "#d5e4ff",
-   "radius": 4,
-   "type": "fluorescent",
-   "flicker": false
-  },
-  {
-   "col": 17,
-   "row": 17,
-   "color": "#d5e4ff",
-   "radius": 4,
-   "type": "fluorescent",
-   "flicker": false
-  },
-  {
-   "col": 33,
-   "row": 12,
-   "color": "#d5e4ff",
-   "radius": 4,
-   "type": "fluorescent",
-   "flicker": false
-  },
-  {
-   "col": 25,
-   "row": 12,
-   "color": "#d5e4ff",
-   "radius": 4,
-   "type": "fluorescent",
-   "flicker": false
-  },
-  {
-   "col": 17,
-   "row": 12,
-   "color": "#d5e4ff",
-   "radius": 4,
-   "type": "fluorescent",
-   "flicker": false
-  },
-  {
-   "col": 33,
-   "row": 7,
-   "color": "#d5e4ff",
-   "radius": 4,
-   "type": "fluorescent",
-   "flicker": false
-  },
-  {
-   "col": 25,
-   "row": 7,
-   "color": "#d5e4ff",
-   "radius": 4,
-   "type": "fluorescent",
-   "flicker": false
-  },
-  {
-   "col": 9,
-   "row": 7,
-   "color": "#d5e4ff",
-   "radius": 4,
-   "type": "fluorescent",
-   "flicker": false
-  },
-  {
-   "col": 33,
-   "row": 2,
-   "color": "#d5e4ff",
-   "radius": 4,
-   "type": "fluorescent",
-   "flicker": false
-  },
-  {
-   "col": 17,
-   "row": 2,
-   "color": "#d5e4ff",
-   "radius": 4,
-   "type": "fluorescent",
-   "flicker": false
-  },
-  {
-   "col": 9,
-   "row": 2,
-   "color": "#d5e4ff",
-   "radius": 4,
-   "type": "fluorescent",
-   "flicker": false
-  },
-  {
-   "col": 13,
-   "row": 17,
-   "color": "#d5e4ff",
-   "radius": 1.5,
-   "type": "fluorescent",
-   "flicker": true,
-   "broken": true
-  },
-  {
-   "col": 2,
-   "row": 17,
-   "color": "#d5e4ff",
-   "radius": 1.5,
-   "type": "fluorescent",
-   "flicker": true,
-   "broken": true
-  },
-  {
-   "col": 36,
-   "row": 6,
-   "color": "#d5e4ff",
-   "radius": 1.5,
-   "type": "fluorescent",
-   "flicker": true,
-   "broken": true
-  },
-  {
-   "col": 2,
-   "row": 3,
-   "color": "#d5e4ff",
-   "radius": 1.5,
-   "type": "fluorescent",
-   "flicker": true,
-   "broken": true
-  },
-  {
-   "col": 23,
-   "row": 2,
-   "color": "#d5e4ff",
-   "radius": 1.5,
-   "type": "fluorescent",
-   "flicker": true,
-   "broken": true
-  },
-  {
-   "col": 36,
-   "row": 9,
+   "col": 6,
+   "row": 5,
    "color": "#ffc48a",
-   "radius": 2,
-   "type": "lamp",
-   "flicker": false
-  },
-  {
-   "col": 7,
-   "row": 19,
-   "color": "#ffc48a",
-   "radius": 3,
-   "type": "downlight",
-   "flicker": false
-  },
-  {
-   "col": 3,
-   "row": 17,
-   "color": "#ffc48a",
-   "radius": 3,
-   "type": "downlight",
+   "radius": 5,
+   "type": "pendant",
    "flicker": false
   },
   {
    "col": 6,
    "row": 11,
-   "color": "#fff4d2",
+   "color": "#ffc48a",
    "radius": 5,
-   "type": "headlight",
-   "flicker": false,
-   "cone": "east"
+   "type": "pendant",
+   "flicker": false
   },
   {
    "col": 6,
-   "row": 10,
-   "color": "#fff4d2",
+   "row": 16,
+   "color": "#ffc48a",
    "radius": 5,
-   "type": "headlight",
-   "flicker": false,
-   "cone": "east"
+   "type": "pendant",
+   "flicker": false
   },
   {
-   "col": 1,
-   "row": 19,
-   "color": "#ff4040",
-   "radius": 2.2,
-   "type": "exit",
+   "col": 14,
+   "row": 5,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 14,
+   "row": 11,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 14,
+   "row": 16,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 22,
+   "row": 5,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 22,
+   "row": 11,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 22,
+   "row": 16,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 30,
+   "row": 5,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 30,
+   "row": 11,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 30,
+   "row": 16,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 36,
+   "row": 5,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 36,
+   "row": 11,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 36,
+   "row": 16,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
    "flicker": false
   }
  ],
  "guards": [
   {
-   "id": "g1",
+   "id": "cellar-sal",
    "type": "security",
    "name": "Cellar Sal",
-   "facing": "west",
+   "facing": "east",
    "route": [
     {
-     "col": 31,
-     "row": 13,
+     "col": 6,
+     "row": 5,
      "wait": 2
     },
     {
-     "col": 13,
-     "row": 13,
+     "col": 18,
+     "row": 5,
      "wait": 2
     },
     {
-     "col": 13,
-     "row": 8,
+     "col": 18,
+     "row": 10,
      "wait": 2
     },
     {
-     "col": 31,
-     "row": 8,
+     "col": 6,
+     "row": 10,
      "wait": 2
     }
    ]
   },
   {
-   "id": "g2",
-   "type": "security",
+   "id": "dee",
+   "type": "staff",
    "name": "Dee the Sommelier",
-   "facing": "west",
+   "facing": "east",
    "route": [
     {
-     "col": 33,
-     "row": 6,
-     "wait": 0
+     "col": 24,
+     "row": 4,
+     "wait": 2
     },
     {
-     "col": 5,
-     "row": 6,
-     "wait": 0
+     "col": 35,
+     "row": 4,
+     "wait": 2
     },
     {
-     "col": 5,
-     "row": 2,
-     "wait": 0
+     "col": 35,
+     "row": 9,
+     "wait": 2
     },
     {
-     "col": 33,
-     "row": 2,
-     "wait": 0
+     "col": 24,
+     "row": 9,
+     "wait": 2
     }
    ]
   },
@@ -300,14 +234,12 @@ export const level = {
    "id": "gus",
    "type": "seated",
    "name": "Old Gus",
-   "facing": "west",
-   "lookEvery": 8,
-   "lookFor": 2.5,
+   "facing": "east",
    "route": [
     {
-     "col": 36,
-     "row": 10,
-     "wait": 0
+     "col": 33,
+     "row": 14,
+     "wait": 2
     }
    ]
   },
@@ -316,12 +248,16 @@ export const level = {
    "type": "bodyguard",
    "name": "Moose",
    "facing": "east",
-   "turnPeriod": 6,
    "route": [
     {
-     "col": 6,
-     "row": 9,
-     "wait": 0
+     "col": 12,
+     "row": 13,
+     "wait": 2
+    },
+    {
+     "col": 28,
+     "row": 13,
+     "wait": 2
     }
    ]
   }
@@ -333,133 +269,93 @@ export const level = {
    "facing": "south",
    "path": [
     {
-     "col": 7,
-     "row": 9,
-     "wait": 0
+     "col": 10,
+     "row": 12,
+     "wait": 4
     },
     {
-     "col": 12,
-     "row": 13,
-     "wait": 0
-    },
-    {
-     "col": 12,
-     "row": 17,
-     "wait": 0
-    },
-    {
-     "col": 11,
-     "row": 18,
-     "wait": 0
-    },
-    {
-     "col": 4,
-     "row": 18,
-     "wait": 0,
-     "moment": "hand-kiss-f7"
-    },
-    {
-     "col": 2,
-     "row": 20,
-     "wait": 10,
-     "enter": true
+     "col": 28,
+     "row": 12,
+     "wait": 4
     }
-   ],
-   "respawn": {
-    "col": 7,
-    "row": 9
-   }
+   ]
   },
   {
    "id": "countess",
    "name": "The Countess",
-   "facing": "south",
-   "beside": "richard"
+   "facing": "west",
+   "path": [
+    {
+     "col": 28,
+     "row": 12,
+     "wait": 4
+    },
+    {
+     "col": 14,
+     "row": 12,
+     "wait": 4
+    }
+   ]
   }
  ],
  "moments": [
   {
-   "id": "plate-f7",
+   "id": "evidence-7-1",
    "evidence": "E1",
    "label": "The ledger changes hands",
+   "col": 14,
+   "row": 14,
+   "period": 45,
+   "duration": 9,
    "static": true,
-   "col": 11,
-   "row": 11,
+   "actors": [],
    "camera": {
-    "maxTiles": 9,
-    "withinDeg": 50
+    "maxTiles": 9
    }
   },
   {
-   "id": "hand-kiss-f7",
+   "id": "evidence-7-2",
    "evidence": "E2",
    "label": "A vintage walks away",
-   "col": 4,
-   "row": 18,
-   "period": 40,
-   "duration": 8,
-   "actors": [
-    "richard",
-    "countess"
-   ],
-   "bestFrom": {
-    "cols": [
-     2,
-     5
-    ],
-    "rows": [
-     12,
-     14
-    ]
+   "col": 30,
+   "row": 14,
+   "period": 45,
+   "duration": 9,
+   "static": true,
+   "actors": [],
+   "camera": {
+    "maxTiles": 9
    }
   }
  ],
  "npcs": [],
- "pickups": [
-  {
-   "id": "coins",
-   "kind": "coins",
-   "col": 1,
-   "row": 13,
-   "amount": 3
-  }
- ],
+ "pickups": [],
  "maskers": [
   {
    "id": "theme-masker",
    "name": "Dripping pipe",
    "kind": "pipe",
-   "col": 10,
-   "row": 11,
-   "on": 10,
+   "col": 20,
+   "row": 18,
+   "on": 11,
    "off": 6,
-   "radius": 6,
+   "radius": 7,
    "constant": false
   }
  ],
  "cctv": [
   {
-   "id": "cam-north",
-   "col": 19,
-   "row": 20,
-   "sweep": "north",
-   "sweepHalf": 45,
-   "period": 5,
-   "cone": 40,
-   "range": 9
+   "id": "cam-1",
+   "col": 38,
+   "row": 2,
+   "sweep": "west",
+   "sweepHalf": 35,
+   "period": 10,
+   "cone": 50,
+   "range": 7
   }
  ],
- "gags": [
-  {
-   "id": "gus-asleep",
-   "label": "Gus asleep",
-   "col": 36,
-   "row": 10,
-   "period": 60,
-   "duration": 5,
-   "actor": "gus"
-  }
- ],
+ "gags": [],
  "evidence": [
   {
    "id": "E1",
@@ -472,50 +368,22 @@ export const level = {
    "required": true
   }
  ],
- "triggers": [
-  {
-   "id": "tutorial-move",
-   "on": "start"
-  },
-  {
-   "id": "tutorial-cone",
-   "on": "first-cone"
-  },
-  {
-   "id": "tutorial-dark",
-   "on": "enter-shadow"
-  },
-  {
-   "id": "tutorial-car",
-   "on": "near-car"
-  },
-  {
-   "id": "tutorial-camera",
-   "on": "camera-ready"
-  },
-  {
-   "id": "tutorial-noise",
-   "on": "first-noise"
-  },
-  {
-   "id": "tutorial-gus",
-   "on": "see-gus"
-  },
-  {
-   "id": "tutorial-plate",
-   "on": "photo-e1"
-  }
- ],
+ "triggers": [],
  "zones": [
   {
    "name": "BARREL AISLE",
-   "col": 21,
-   "row": 13
+   "col": 10,
+   "row": 4
   },
   {
-   "name": "TASTING NOOK",
-   "col": 6,
-   "row": 18
+   "name": "TASTING ALCOVE",
+   "col": 27,
+   "row": 12
+  },
+  {
+   "name": "DUMBWAITER",
+   "col": 35,
+   "row": 19
   }
  ],
  "gadgets": {
@@ -525,26 +393,26 @@ export const level = {
  },
  "rows": [
   "########################################",
-  "#cccccccccccccccccccccccccccccccccc===S#",
-  "#cwwcccccccccccccccccccdccccccccccc====#",
-  "#cdcccccccccccccccccccccccccccccccccccc#",
-  "#cccAAAAcccccccAAAAccAAAAcccAAAAccAAAAc#",
-  "#cccAAAAcccocccAAAAccAAAAcccAAAAccAAAAc#",
-  "#cccccccccccccccccccccccccccccccocccdcc#",
-  "#ccccocccccccccCCCCCCCCcccccccccccccccc#",
-  "#cccccccccccccccccccccccccccccccccBBBBB#",
-  "#cppcccccccccccccAAAAccAAAAcccccccBcccB#",
-  "#ccccccAAAAccccccAAAAccAAAAcccccccDcccB#",
-  "#ccccccAAAAcccccccccccccccccccccccBBBBB#",
-  "#ccccccoccccccccccccocccccccDcccocccccc#",
-  "#$cccccccccccccccccccccccccc#cccccccccc#",
-  "#ccccccccccccccAAAAccAAAAcccAAAAccAAAAc#",
-  "##gggg######cccAAAAccAAAAcccAAAAccAAAAc#",
-  "#cccccccccc#ccccccccoccccccc#cccccocccc#",
-  "#cdccccoccc#cdcccccccccccccc#cccccccccc#",
-  "#ccccccccccDcccAAAAccAAAAcccAAAAccAAAAc#",
-  "#Xccccccccc#cccAAAAccAAAAcccAAAAccAAAAc#",
-  "#EEcccccccc#cccccccccccccccc#cccccccccc#",
+  "#ccccccccccccccccccc#cccccccccccccccccc#",
+  "#cccccc:cccccccc:ccc#cccc:cccccccc:cccc#",
+  "#ccAAAAAccccBBBBBccc#ccc:cccccccc:ccccc#",
+  "#ccAAAAAccccBBBBBccc#cc:cccccccc:cccccc#",
+  "#ccc:cccccccc:cccccc#c:cccccccc:ccccccc#",
+  "#cc:cccccccc:cccccccD:cGGGGccc:cccccccc#",
+  "###############D#######GGGG####cccccccc#",
+  "#cccccccc#:cccccccc:#ccccccc:cccccccc:c#",
+  "#cccccccc#cccccccc:c#cccccc:cccccccc:cc#",
+  "#ccccccc:#ccccccc:cc#ccccc:c#####D######",
+  "#cccHHHHc#cccccc:ccc#cccc:cccccccc:cccc#",
+  "#cccHHHHcDccccc:cccc#ccc:ccccccAAAAcccc#",
+  "#cccc:ccc#cccc:cccccccc:cccccccAAAAcccc#",
+  "#ccc:cccc#ccc:ccccccccTTTcccccc:ccccccc#",
+  "#cc:ccccc#cc:cccccccc:cccccccc:cccccpcc#",
+  "#c:cccccc#c:cccccccc:cccccccc:ccccccccc#",
+  "#####D########D###############D####D####",
+  "#ddddpddddddddddddddddpdddddddddddddddd#",
+  "#dSddddddddddddddddddddddddddddddddddXd#",
+  "#cccccccccccccccccccccccccccccccccccccc#",
   "########################################"
  ]
 };

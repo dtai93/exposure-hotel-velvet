@@ -92,6 +92,39 @@ if (layouts.length > LEVELS.length) {
   }
 }
 
+
+// Anti-clone symmetry gate: wall/solid topology of every floor pair must
+// stay below 65% overlap under identity, rotation and both flips.
+{
+  const solid = (level) => level.rows.map((r, y) => [...r].map((ch, x) => '#ogk'.includes(ch) && x > 0 && x < 39 && y > 0 && y < 21)); // shared outer shell excluded
+  const transforms = [
+    (m) => m,
+    (m) => m.slice().reverse().map((r) => r.slice().reverse()),
+    (m) => m.map((r) => r.slice().reverse()),
+    (m) => m.slice().reverse(),
+  ];
+  let maxSim = 0;
+  let worst = '';
+  for (let i = 0; i < LEVELS.length; i += 1) {
+    for (let j = i + 1; j < LEVELS.length; j += 1) {
+      const a = solid(LEVELS[i]);
+      const b = solid(LEVELS[j]);
+      for (const t of transforms) {
+        const tb = t(b);
+        let both = 0; let either = 0;
+        for (let y = 0; y < 22; y += 1) for (let x = 0; x < 40; x += 1) {
+          if (a[y][x] && tb[y][x]) both += 1;
+          if (a[y][x] || tb[y][x]) either += 1;
+        }
+        const sim = either ? both / either : 0;
+        if (sim > maxSim) { maxSim = sim; worst = `floors ${LEVELS[i].id}/${LEVELS[j].id}`; }
+      }
+    }
+  }
+  console.log(`anti-clone max wall-topology similarity ${(maxSim * 100).toFixed(1)}% (${worst})`);
+  check(maxSim <= 0.65, `anti-clone similarity ${(maxSim * 100).toFixed(1)}% > 65% (${worst})`);
+}
+
 console.log(summaries.join('\n'));
 if (failures.length) {
   console.error(`level-validate FAIL\n${failures.join('\n')}`);

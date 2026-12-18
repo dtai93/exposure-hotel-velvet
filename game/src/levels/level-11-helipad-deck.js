@@ -1,4 +1,4 @@
-/** Helipad Deck — Rooftop Departure. Handcrafted layout; ghost route proven by tools/ghost-route-check.mjs. */
+/** Helipad Deck — Rooftop Departure. Original handcrafted layout; ghost route proven by tools/ghost-route-check.mjs. */
 
 export const level = {
  "id": 11,
@@ -7,10 +7,10 @@ export const level = {
   "title": "Open sky, open sightlines.",
   "sub": "Wind covers a quiet crossing."
  },
- "parSeconds": 240,
+ "parSeconds": 300,
  "defaultFloor": "c",
  "ambient": {
-  "color": "#e7c9a0",
+  "color": "#c9b8a0",
   "level": 0.12
  },
  "props": {
@@ -22,6 +22,11 @@ export const level = {
   "B": {
    "name": "Fuel cabinet",
    "short": "FUEL",
+   "height": "tall"
+  },
+  "C": {
+   "name": "Deck bench",
+   "short": "BENCH",
    "height": "low"
   },
   "E": {
@@ -29,224 +34,142 @@ export const level = {
    "short": "LIFT",
    "height": "tall"
   },
+  "G": {
+   "name": "Antenna housing",
+   "short": "ANTENNA",
+   "height": "tall"
+  },
   "H": {
    "name": "Baggage trolley",
    "short": "BAGS",
-   "height": "tall"
+   "height": "low"
+  },
+  "T": {
+   "name": "Service table",
+   "short": "TABLE",
+   "height": "low"
   }
  },
  "propNotes": [],
  "lights": [
   {
-   "col": 37,
-   "row": 6,
+   "col": 6,
+   "row": 5,
    "color": "#ffc48a",
-   "radius": 3.1,
-   "type": "sconce",
-   "flicker": false,
-   "dim": false
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
   },
   {
-   "col": 33,
-   "row": 6,
-   "color": "#a86830",
-   "radius": 2.1,
-   "type": "sconce",
-   "flicker": false,
-   "dim": true
-  },
-  {
-   "col": 29,
-   "row": 6,
-   "color": "#ffc48a",
-   "radius": 3.1,
-   "type": "sconce",
-   "flicker": false,
-   "dim": false
-  },
-  {
-   "col": 25,
-   "row": 6,
-   "color": "#a86830",
-   "radius": 2.1,
-   "type": "sconce",
-   "flicker": false,
-   "dim": true
-  },
-  {
-   "col": 21,
-   "row": 6,
-   "color": "#ffc48a",
-   "radius": 3.1,
-   "type": "sconce",
-   "flicker": false,
-   "dim": false
-  },
-  {
-   "col": 17,
-   "row": 6,
-   "color": "#a86830",
-   "radius": 2.1,
-   "type": "sconce",
-   "flicker": false,
-   "dim": true
-  },
-  {
-   "col": 13,
-   "row": 6,
-   "color": "#ffc48a",
-   "radius": 3.1,
-   "type": "sconce",
-   "flicker": false,
-   "dim": false
-  },
-  {
-   "col": 9,
-   "row": 6,
-   "color": "#a86830",
-   "radius": 2.1,
-   "type": "sconce",
-   "flicker": false,
-   "dim": true
-  },
-  {
-   "col": 5,
-   "row": 6,
-   "color": "#ffc48a",
-   "radius": 3.1,
-   "type": "sconce",
-   "flicker": false,
-   "dim": false
-  },
-  {
-   "col": 1,
-   "row": 6,
-   "color": "#a86830",
-   "radius": 2.1,
-   "type": "sconce",
-   "flicker": false,
-   "dim": true
-  },
-  {
-   "col": 37,
-   "row": 18,
-   "color": "#ffc48a",
-   "radius": 3.1,
-   "type": "sconce",
-   "flicker": false,
-   "dim": false
-  },
-  {
-   "col": 33,
-   "row": 18,
-   "color": "#a86830",
-   "radius": 2.1,
-   "type": "sconce",
-   "flicker": false,
-   "dim": true
-  },
-  {
-   "col": 29,
-   "row": 18,
-   "color": "#ffc48a",
-   "radius": 3.1,
-   "type": "sconce",
-   "flicker": false,
-   "dim": false
-  },
-  {
-   "col": 25,
-   "row": 18,
-   "color": "#a86830",
-   "radius": 2.1,
-   "type": "sconce",
-   "flicker": false,
-   "dim": true
-  },
-  {
-   "col": 21,
-   "row": 18,
-   "color": "#ffc48a",
-   "radius": 3.1,
-   "type": "sconce",
-   "flicker": false,
-   "dim": false
-  },
-  {
-   "col": 17,
-   "row": 18,
-   "color": "#a86830",
-   "radius": 2.1,
-   "type": "sconce",
-   "flicker": false,
-   "dim": true
-  },
-  {
-   "col": 13,
-   "row": 18,
-   "color": "#ffc48a",
-   "radius": 3.1,
-   "type": "sconce",
-   "flicker": false,
-   "dim": false
-  },
-  {
-   "col": 9,
-   "row": 18,
-   "color": "#a86830",
-   "radius": 2.1,
-   "type": "sconce",
-   "flicker": false,
-   "dim": true
-  },
-  {
-   "col": 5,
-   "row": 18,
-   "color": "#ffc48a",
-   "radius": 3.1,
-   "type": "sconce",
-   "flicker": false,
-   "dim": false
-  },
-  {
-   "col": 1,
-   "row": 18,
-   "color": "#a86830",
-   "radius": 2.1,
-   "type": "sconce",
-   "flicker": false,
-   "dim": true
-  },
-  {
-   "col": 15,
+   "col": 6,
    "row": 11,
    "color": "#ffc48a",
    "radius": 5,
-   "type": "chandelier",
+   "type": "pendant",
    "flicker": false
   },
   {
-   "col": 4,
-   "row": 3,
-   "color": "#fff0d0",
-   "radius": 3.4,
-   "type": "downlight",
+   "col": 6,
+   "row": 16,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
    "flicker": false
   },
   {
-   "col": 4,
-   "row": 15,
-   "color": "#fff0d0",
-   "radius": 3.4,
-   "type": "downlight",
+   "col": 14,
+   "row": 5,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
    "flicker": false
   },
   {
-   "col": 1,
-   "row": 19,
-   "color": "#ff4040",
-   "radius": 2.2,
-   "type": "exit",
+   "col": 14,
+   "row": 11,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 14,
+   "row": 16,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 22,
+   "row": 5,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 22,
+   "row": 11,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 22,
+   "row": 16,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 30,
+   "row": 5,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 30,
+   "row": 11,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 30,
+   "row": 16,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 36,
+   "row": 5,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 36,
+   "row": 11,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
+   "flicker": false
+  },
+  {
+   "col": 36,
+   "row": 16,
+   "color": "#ffc48a",
+   "radius": 5,
+   "type": "pendant",
    "flicker": false
   }
  ],
@@ -255,228 +178,184 @@ export const level = {
    "id": "marge",
    "type": "marge",
    "name": "Deck Marge",
-   "facing": "west",
+   "facing": "east",
    "route": [
     {
-     "col": 37,
-     "row": 6,
-     "wait": 4
+     "col": 6,
+     "row": 8,
+     "wait": 2
     },
     {
-     "col": 2,
-     "row": 6,
-     "wait": 4
+     "col": 33,
+     "row": 8,
+     "wait": 2
     }
    ]
   },
   {
-   "id": "g2",
+   "id": "sal",
    "type": "security",
    "name": "Pad Sal",
-   "facing": "west",
+   "facing": "east",
    "route": [
     {
-     "col": 37,
-     "row": 17,
-     "wait": 0
+     "col": 14,
+     "row": 13,
+     "wait": 2
     },
     {
-     "col": 1,
-     "row": 17,
-     "wait": 0
+     "col": 28,
+     "row": 13,
+     "wait": 2
+    },
+    {
+     "col": 28,
+     "row": 16,
+     "wait": 2
+    },
+    {
+     "col": 14,
+     "row": 16,
+     "wait": 2
     }
-   ],
-   "note": "Spec east end (37,17) is a plant."
+   ]
   },
   {
    "id": "mouse",
    "type": "bodyguard",
    "name": "Mouse",
    "facing": "east",
-   "scan": 60,
    "route": [
     {
-     "col": 13,
+     "col": 34,
      "row": 12,
-     "wait": 0
+     "wait": 2
     }
-   ],
-   "note": "Spec (24,12) is the suite pool; he stands on the rim."
+   ]
   },
   {
-   "id": "maid",
+   "id": "crew",
    "type": "staff",
    "name": "Ground Crew",
-   "facing": "west",
-   "pushes": "B",
+   "facing": "east",
    "route": [
     {
-     "col": 37,
-     "row": 16,
-     "wait": 0
+     "col": 8,
+     "row": 15,
+     "wait": 2
     },
     {
-     "col": 7,
-     "row": 16,
-     "wait": 0
+     "col": 18,
+     "row": 15,
+     "wait": 2
     }
    ]
   }
  ],
  "targets": [
   {
-   "id": "victoria",
-   "name": "Victoria Sterling",
-   "facing": "east",
+   "id": "richard",
+   "name": "Richard Sterling",
+   "facing": "south",
    "path": [
     {
-     "col": 4,
-     "row": 3,
-     "wait": 0
+     "col": 10,
+     "row": 12,
+     "wait": 4
     },
     {
-     "col": 4,
-     "row": 6,
-     "wait": 0
-    },
-    {
-     "col": 16,
-     "row": 7,
-     "wait": 8,
-     "moment": "handshake-f11"
+     "col": 28,
+     "row": 12,
+     "wait": 4
     }
    ]
   },
   {
    "id": "countess",
    "name": "The Countess",
-   "facing": "north",
+   "facing": "west",
    "path": [
     {
-     "col": 11,
+     "col": 28,
      "row": 12,
-     "wait": 0
+     "wait": 4
     },
     {
-     "col": 16,
-     "row": 9,
-     "wait": 8,
-     "moment": "handshake-f11"
+     "col": 14,
+     "row": 12,
+     "wait": 4
     }
    ]
   }
  ],
  "moments": [
   {
-   "id": "handshake-f11",
+   "id": "evidence-11-1",
    "evidence": "E1",
    "label": "The departure handshake",
    "col": 16,
-   "row": 8,
-   "period": 50,
-   "duration": 8,
-   "actors": [
-    "victoria",
-    "countess"
-   ]
+   "row": 14,
+   "period": 45,
+   "duration": 9,
+   "static": true,
+   "actors": [],
+   "camera": {
+    "maxTiles": 9
+   }
   },
   {
-   "id": "manifest-f11",
+   "id": "evidence-11-2",
    "evidence": "E2",
    "label": "A manifest changes hands",
-   "col": 16,
-   "row": 8,
-   "period": 55,
-   "duration": 8,
+   "col": 29,
+   "row": 14,
+   "period": 45,
+   "duration": 9,
+   "static": true,
    "actors": [],
-   "static": true
+   "camera": {
+    "maxTiles": 9
+   }
   }
  ],
- "npcs": [
-  {
-   "id": "hollis",
-   "name": "Mr. Hollis",
-   "kind": "sleepwalker",
-   "path": [
-    {
-     "col": 34,
-     "row": 18,
-     "wait": 0
-    },
-    {
-     "col": 9,
-     "row": 18,
-     "wait": 0
-    },
-    {
-     "col": 9,
-     "row": 15,
-     "wait": 0
-    },
-    {
-     "col": 34,
-     "row": 15,
-     "wait": 0
-    }
-   ],
-   "pocket": "keycard"
-  }
- ],
- "pickups": [
-  {
-   "id": "uniform",
-   "kind": "uniform",
-   "col": 36,
-   "row": 1,
-   "ifNoDisguise": true
-  }
- ],
+ "npcs": [],
+ "pickups": [],
  "maskers": [
   {
    "id": "theme-masker",
    "name": "Idling rotor",
    "kind": "rotor",
-   "col": 16,
-   "row": 8,
-   "on": 10,
+   "col": 20,
+   "row": 18,
+   "on": 11,
    "off": 6,
-   "radius": 6,
+   "radius": 7,
    "constant": false
   }
  ],
  "cctv": [
   {
-   "id": "cam-east",
-   "col": 2,
-   "row": 5,
-   "sweep": "east",
-   "sweepHalf": 45,
-   "period": 5,
-   "cone": 40,
-   "range": 9
+   "id": "cam-1",
+   "col": 38,
+   "row": 2,
+   "sweep": "west",
+   "sweepHalf": 35,
+   "period": 10,
+   "cone": 50,
+   "range": 7
   },
   {
-   "id": "cam-west",
-   "col": 38,
-   "row": 15,
-   "sweep": "west",
-   "sweepHalf": 45,
-   "period": 5,
-   "cone": 40,
-   "range": 9
+   "id": "cam-2",
+   "col": 1,
+   "row": 2,
+   "sweep": "east",
+   "sweepHalf": 35,
+   "period": 12,
+   "cone": 50,
+   "range": 7
   }
  ],
- "gags": [
-  {
-   "id": "hollis-ice",
-   "label": "Hollis talks to the ice machine",
-   "col": 5,
-   "row": 10,
-   "period": 55,
-   "duration": 6,
-   "actor": "hollis"
-  }
- ],
+ "gags": [],
  "evidence": [
   {
    "id": "E1",
@@ -489,31 +368,22 @@ export const level = {
    "required": true
   }
  ],
- "triggers": [
-  {
-   "id": "bug-intro",
-   "on": "level-start"
-  },
-  {
-   "id": "hollis-geese",
-   "on": "hollis-bump"
-  }
- ],
+ "triggers": [],
  "zones": [
   {
    "name": "HELIPAD",
-   "col": 31,
-   "row": 2
+   "col": 20,
+   "row": 9
   },
   {
-   "name": "FUEL STORE",
-   "col": 13,
-   "row": 10
+   "name": "COMMS SHACK",
+   "col": 34,
+   "row": 4
   },
   {
    "name": "ROOF LIFT",
-   "col": 23,
-   "row": 17
+   "col": 5,
+   "row": 19
   }
  ],
  "gadgets": {
@@ -523,26 +393,26 @@ export const level = {
  },
  "rows": [
   "########################################",
-  "#,,EEEE#_______#_______#_______#,,,,,,S#",
-  "#,,,,,,#____w__#__w____#____w__#,,,,,,,#",
-  "#,,,,,,#_______#_______#_______#,,,,,,,#",
-  "#,,,,,,#####D#######D#######D###,,,,,,,#",
-  "#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#",
-  "#,,p,,,,,,,A,,,,,,,A,,,,,,,A,,,,,,,,p,,#",
-  "#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#",
-  "#,,#####D#######k#######D#######D#######",
-  "#,,#HHH#_______________#_______#_______#",
-  "#,,,,,,#_______________#__w____#____w__#",
-  "#,,,,,,#_______~~~~____#_______#_______#",
-  "#,,,,,,D_______~~~~____#_______#_______#",
-  "#,,,,,,#_______________#_______#_______#",
-  "#,,,,,,##u____________u#####D#######D###",
-  "#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#",
-  "#,,,,,B,,,,,,,,,,,,,,,,,,,,,,,,,,B,,,,,#",
-  "#,p,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,p,,,#",
-  "#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#",
-  "#X,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#",
-  "#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#",
+  "#ccccccccccccccccccccccccccccc#cccccccc#",
+  "#cccccc=cccccccc=cccccccc=cccc#ccc=cccc#",
+  "#ccccc=cccccccc=cccccccc=ccccc#cGGGGccc#",
+  "#cccBBBBcccccc=cccccccc=ccccccDcGGGGccc#",
+  "#cccBBBBccccc=cccccccc=ccccccc#=ccccccc#",
+  "#cc=cccccccc=cccAAAAAAAAcccccc#cccccccc#",
+  "#c=cccccccc=ccccAAAAAAAAccccc=####D#####",
+  "#ccccccccc=cccccAAAAAAAAcccc=cccccccc=c#",
+  "#cccccccc=ccccccAAAAAAAAccc=cccccccc=cc#",
+  "#ccccccc=cccccccc=cccccccc=cccccccc=ccc#",
+  "#c#####D#####ccc=cccccccc=cccccccc=cccc#",
+  "#ccccc=ccccc#cc=ccccTTTc=cccccccc=ccccc#",
+  "#ccccHHHHccc#c=cccccccc=cccccccc=cccccc#",
+  "#ccc=cccccccD=cccccccc=cccccccc=ccccccc#",
+  "#cc=cccccccc#cccccccc=cccccccc=ccCCCccc#",
+  "#c=cccccccc=#ccccccc=cccccccc=ccccccccc#",
+  "#####D##########D############D#####D####",
+  "#dddpddddddddddddddddpddddddddddddddpdd#",
+  "#dSddddddddddddddddddddddddddddddddddXd#",
+  "#cccccccccccccccccccccccccccccccccccccc#",
   "########################################"
  ]
 };
