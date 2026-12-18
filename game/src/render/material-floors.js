@@ -89,10 +89,10 @@ function cellsWith(world, key) {
 const MARBLE = {
   2: {
     base: '#f7f4ee',
-    cloud: 'rgba(168, 174, 182, 0.14)',
-    mist: 'rgba(255, 252, 248, 0.22)',
-    vein: 'rgba(154, 160, 168, 0.34)',
-    gold: 'rgba(186, 158, 104, 0.42)',
+    cloud: 'rgba(168, 174, 182, 0.06)',
+    mist: 'rgba(255, 252, 248, 0.1)',
+    vein: 'rgba(120, 126, 136, 0.55)',
+    gold: 'rgba(176, 142, 78, 0.55)',
   },
   6: {
     base: '#f8f5ef',

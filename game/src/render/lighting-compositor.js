@@ -11,7 +11,7 @@ const HALF_H = MAP_H / 2;
 /** Cool blue-violet night veil. Lit pools punch this back to the true floor. */
 const NIGHT = {
   1: { hex: '#10182e', alpha: 0.74 },
-  2: { hex: '#160e22', alpha: 0.7 },
+  2: { hex: '#160e22', alpha: 0.56 },
   3: { hex: '#101820', alpha: 0.8 },
   4: { hex: '#120814', alpha: 0.74 },
   5: { hex: '#1a1020', alpha: 0.7 },
@@ -482,6 +482,7 @@ function livePolygon(light, time) {
 }
 
 function fillLight(ctx, light, gain, time, mode) {
+  gain *= light.visualMul == null ? 1 : light.visualMul;
   const points = livePolygon(light, time);
   if (!points || points.length < 3 || gain < 0.03) return;
   const { x, y } = light.origin;
@@ -498,7 +499,14 @@ function fillLight(ctx, light, gain, time, mode) {
     || light.raw.type === 'moon' || light.raw.type === 'street' || light.raw.type === 'bulb';
   if (mode === 'punch') {
     const alpha = Math.min(1, gain);
-    if (wide) {
+    if (wide && light.tightPool) {
+      gradient.addColorStop(0, `rgba(255,214,160,${0.94 * alpha})`);
+      gradient.addColorStop(0.08, `rgba(255,232,196,${0.5 * alpha})`);
+      gradient.addColorStop(0.18, `rgba(255,244,220,${0.14 * alpha})`);
+      gradient.addColorStop(0.34, `rgba(255,255,255,${0.03 * alpha})`);
+      gradient.addColorStop(0.5, 'rgba(255,255,255,0)');
+      gradient.addColorStop(1, 'rgba(255,255,255,0)');
+    } else if (wide) {
       gradient.addColorStop(0, `rgba(255,246,230,${0.84 * alpha})`);
       gradient.addColorStop(0.12, `rgba(255,255,255,${0.58 * alpha})`);
       gradient.addColorStop(0.28, `rgba(255,255,255,${0.28 * alpha})`);
@@ -622,6 +630,12 @@ export function createLightingCompositor() {
       });
     }
     const lights = rawLights.map((light, index) => prepareLight(light, index, segments, world.tiles));
+    if (world.id === 2) {
+      for (const light of lights) {
+        if (light.raw.type === 'moon') light.visualMul = 0.25;
+        if (light.raw.type === 'chandelier') light.tightPool = true;
+      }
+    }
     cache = {
       id: world.id,
       lights,
@@ -694,12 +708,12 @@ export function createLightingCompositor() {
       ctx.globalAlpha = world.id === 6 ? 0.28 : 0.1;
       ctx.drawImage(punch.canvas, 0, top, MAP_W, MAP_H);
       ctx.globalCompositeOperation = 'soft-light';
-      ctx.globalAlpha = 0.82;
+      ctx.globalAlpha = world.id === 2 ? 0.5 : 0.82;
       ctx.drawImage(tint.canvas, 0, top, MAP_W, MAP_H);
       ctx.globalCompositeOperation = 'screen';
-      ctx.globalAlpha = 0.16;
+      ctx.globalAlpha = world.id === 2 ? 0.1 : 0.16;
       ctx.drawImage(tint.canvas, 0, top, MAP_W, MAP_H);
-      ctx.globalAlpha = 0.36;
+      ctx.globalAlpha = world.id === 2 ? 0.58 : 0.36;
       ctx.drawImage(data.sheen, 0, top, MAP_W, MAP_H);
       paintBloom(ctx, tint.canvas, bloomQuarter, bloomBlur, top);
       ctx.globalCompositeOperation = 'source-over';
