@@ -4,7 +4,7 @@ import { bindDifficulty } from '../core/difficulty.js';
 import { getLevel } from './level-index.js';
 import { ghostRouteSteps } from './ghost-routes.js';
 import { worldToScreen } from '../render/follow-camera.js';
-import { updateCameraCone } from '../ai/vision-cone.js';
+import { segmentHitsBlocker, updateCameraCone } from '../ai/vision-cone.js';
 import { createPlaySession, updatePlaySession } from '../world/play-session.js';
 import { loadLevel } from '../world/level-loader.js';
 import { findPath } from '../ai/patrol-routes.js';
@@ -160,16 +160,13 @@ export function driveMove(state, x, y, stance = 'sneak', limitS = 8) {
     }
     const point = path[Math.min(cursor, path.length - 1)];
     const goal = Math.hypot(session.ruby.x - x, session.ruby.y - y) < 0.45 ? { x, y } : point;
-    const worst = Math.max(0, ...session.cast.filter((a) => a.mind === 'guard').map((a) => a.suspicion || 0));
-    const aheadCovered = session.cast
-      .filter((a) => a.mind === 'guard' && a.state === 'PATROL')
-      .some((guard) => {
-        const timeline = forecastGuardTimeline(guard, world, 1, 0.25);
-        return isPointInConeAt(timeline, world, goal, 0.5)
-          && !isPointInConeAt(timeline, world, session.ruby, 0);
-      });
+    const worst = Math.max(0, ...session.cast.filter((a) => a.mind === 'guard').map((a) => a.suspicion || 0),
+      ...(session.cameras || []).map((cam) => cam.suspicion || 0));
+    const ruby = session.ruby;
+    const aheadCovered = segmentCovered(state, ruby.x, ruby.y, goal.x, goal.y, stance)
+      && !pointCovered(state, ruby.x, ruby.y);
     const exposed = session.cast.some((a) => a.mind === 'guard' && a.exposed);
-    if (!exposed && (worst > 0.22 || aheadCovered) && pausedFor < 20) {
+    if (!exposed && (worst > 0.22 || aheadCovered) && pausedFor < 30) {
       releaseMove(input);
       input.inject('ShiftLeft', true);
       const why = tickGhost(state, 6);
@@ -178,7 +175,7 @@ export function driveMove(state, x, y, stance = 'sneak', limitS = 8) {
       continue;
     }
     if (worst <= 0.05 && !aheadCovered) pausedFor = 0;
-    steer(input, session.ruby, goal.x, goal.y, stance);
+    steer(input, session.ruby, goal.x, goal.y, exposed && worst > 0.3 ? 'sprint' : stance);
     const why = tickGhost(state, 1);
     if (why) return why;
     const dist = Math.hypot(session.ruby.x - x, session.ruby.y - y);
@@ -278,6 +275,7 @@ function runStep(state, step) {
     return why;
   }
   if (step.do === 'coin') return driveCoin(state, step.to[0], step.to[1]);
+  if (step.do === 'loop') return driveLoop(state, step.at[0], step.at[1]);
   if (step.do === 'exit') return driveExit(state);
   return `unknown ${step.do}`;
 }
@@ -297,9 +295,86 @@ function driveWaitUntil(state, step) {
   return '';
 }
 
-function coversSegment(state, guard, x0, y0, x1, y1) {
-  const { sightOnRuby } = coversSegment;
-  void sightOnRuby;
+function stanceSpeed(stance) {
+  const mul = stance === 'sprint' || stance === 'run' ? CONFIG.player.sprintSpeed
+    : stance === 'sneak' ? CONFIG.player.sneakSpeed : 1;
+  return CONFIG.player.walkTilesPerSec * mul;
+}
+
+function timelines(state, horizon) {
+  const now = state.session.time;
+  if (!state._forecastCache || now - state._forecastCache.at >= 0.5
+    || state._forecastCache.horizon < horizon) {
+    const byId = new Map();
+    for (const guard of state.session.cast) {
+      if (guard.mind !== 'guard') continue;
+      byId.set(guard.id, forecastGuardTimeline(guard, state.world, Math.max(2, horizon), 0.1));
+    }
+    state._forecastCache = { at: now, horizon: Math.max(2, horizon), byId };
+  }
+  return state._forecastCache.byId;
+}
+
+/** Real segment test: any guard cone (forecast, wall-occluded) covering the
+ * straight segment at the moment the runner would be at that point. */
+function coversSegment(state, guard, x0, y0, x1, y1, stance = 'sneak') {
+  const dist = Math.hypot(x1 - x0, y1 - y0);
+  const travel = dist / stanceSpeed(stance);
+  const timeline = timelines(state, travel + 0.3).get(guard.id);
+  if (!timeline) return false;
+  const steps = Math.max(2, Math.ceil(dist / 0.25));
+  for (let i = 0; i <= steps; i += 1) {
+    const f = i / steps;
+    const point = { x: x0 + (x1 - x0) * f, y: y0 + (y1 - y0) * f };
+    if (isPointInConeAt(timeline, state.world, point, travel * f)) return true;
+  }
+  return false;
+}
+
+function cameraFacingAt(state, cam, t) {
+  if (cam.loopLeft > t) return null;
+  const time = (state.session.time || 0) + t;
+  const sweep = Math.sin(((time + cam.phase) * Math.PI * 2) / cam.period) * 0.5 + 0.5;
+  return cam.base + cam.winLo + sweep * (cam.winHi - cam.winLo);
+}
+
+function cameraCoversPoint(state, cam, x, y, t) {
+  const facing = cameraFacingAt(state, cam, t);
+  if (facing == null) return false;
+  const dx = x - cam.x;
+  const dy = y - cam.y;
+  if (Math.hypot(dx, dy) > cam.range) return false;
+  let diff = Math.atan2(dy, dx) - facing;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  if (Math.abs(diff) > ((cam.coneDeg * Math.PI) / 180) / 2) return false;
+  return !segmentHitsBlocker(state.world.tiles, cam.x, cam.y, x, y);
+}
+
+function pointCovered(state, x, y) {
+  const byId = timelines(state, 0.3);
+  for (const guard of state.session.cast) {
+    if (guard.mind !== 'guard') continue;
+    const timeline = byId.get(guard.id);
+    if (timeline && isPointInConeAt(timeline, state.world, { x, y }, 0)) return true;
+  }
+  return (state.session.cameras || []).some((cam) => cameraCoversPoint(state, cam, x, y, 0));
+}
+
+function segmentCovered(state, x0, y0, x1, y1, stance = 'sneak') {
+  for (const guard of state.session.cast) {
+    if (guard.mind !== 'guard') continue;
+    if (coversSegment(state, guard, x0, y0, x1, y1, stance)) return true;
+  }
+  const dist = Math.hypot(x1 - x0, y1 - y0);
+  const travel = dist / stanceSpeed(stance);
+  const steps = Math.max(2, Math.ceil(dist / 0.25));
+  for (const cam of state.session.cameras || []) {
+    for (let i = 0; i <= steps; i += 1) {
+      const f = i / steps;
+      if (cameraCoversPoint(state, cam, x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, travel * f)) return true;
+    }
+  }
   return false;
 }
 
@@ -313,10 +388,22 @@ function driveCoin(state, x, y) {
   return why;
 }
 
+function driveLoop(state, x, y) {
+  releaseMove(state.input);
+  state.input.mouse.right = false;
+  aimMouse(state, x, y);
+  state.input.mouse.right = false;
+  state.input.mouse.left = true;
+  const why = tickGhost(state, 1);
+  state.input.mouse.left = false;
+  tickGhost(state, 2);
+  return why;
+}
+
 function driveExit(state) {
   const exit = state.world.exit;
   if (!exit) return 'no exit';
-  const why = driveMove(state, exit.col + 0.5, exit.row + 0.5, 'sneak', 14);
+  const why = driveMove(state, exit.col + 0.5, exit.row + 0.5, 'sneak', 90);
   if (why) return why;
   const ruby = state.session.ruby;
   for (let i = 0; i < 90 && (Math.floor(ruby.x) !== exit.col || Math.floor(ruby.y) !== exit.row); i += 1) {

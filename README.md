@@ -26,10 +26,13 @@ Open http://localhost:8080. Add `?level=1` through `?level=6` to open a floor di
 
 ```
 FLOOR 1 · EVENING · PASS · 0:39 (par 2:30) · max suspicion 3% · alerts 0 · evidence ★5 ★5
-1/6 FLOORS PROVEN GHOSTABLE
+FLOOR 2 · EVENING · PASS · 2:30 (par 3:00) · max suspicion 47% · alerts 0 · evidence ★5 ★4
+FLOOR 3 · EVENING · PASS · 2:12 (par 3:30) · max suspicion 19% · alerts 0 · evidence ★5 ★5
+FLOOR 5 · EVENING · PASS · 1:19 (par 4:00) · max suspicion 40% · alerts 0 · evidence ★5
+4/6 FLOORS PROVEN GHOSTABLE
 ```
 
-The other five routes are in `game/src/levels/ghost-routes.js` and still fail the checker; they are not claimed as proven.
+Floors 4 and 6 still fail the checker (Dee and Moose raise suspicion past the limit); their routes are in `game/src/levels/ghost-routes.js` and are not claimed as proven.
 
 ## How to play
 
