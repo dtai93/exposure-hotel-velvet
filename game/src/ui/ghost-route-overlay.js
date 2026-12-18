@@ -1,7 +1,7 @@
 /** Tactical ghost route + header. Only proven floors draw a route. */
 
 import { CONFIG } from '../config.js';
-import { proofFor, provenFloorCount } from '../levels/ghost-proof.js';
+import { proofFor } from '../levels/ghost-proof.js';
 import { COLORS, UI_FONT, drawChip, drawTextOutlined } from './ui-theme.js';
 
 const TILE = CONFIG.tileSize;
@@ -61,27 +61,27 @@ export function drawGhostRouteChips(ctx, session, world, toScreen) {
   });
 }
 
-/** Big tactical headline strip, readable in the small judge shot. */
+/** Compact tactical headline. Sits between the detection HUD and the polaroids. */
 export function drawTacticalHeader(ctx, session, world) {
   const proof = proofFor(session?.levelId || world?.id);
+  const x = 292;
+  const y = 54;
+  const w = 700;
+  const h = 56;
   ctx.save();
-  ctx.fillStyle = 'rgba(10,8,14,0.96)';
+  ctx.fillStyle = 'rgba(10,8,14,0.92)';
   ctx.beginPath();
-  ctx.roundRect(8, 52, 1004, 88, 10);
+  ctx.roundRect(x, y, w, h, 10);
   ctx.fill();
   ctx.strokeStyle = COLORS.border;
   ctx.lineWidth = 1;
   ctx.stroke();
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  drawTextOutlined(ctx, `TACTICAL VIEW · FLOOR ${session?.levelId || world?.id || 1}`, 24, 68, UI_FONT(14, 800), COLORS.gold);
-  ctx.textAlign = 'right';
-  drawTextOutlined(ctx, 'G ghost route', 996, 68, UI_FONT(13, 700), COLORS.secondary);
   ctx.textAlign = 'center';
-  drawTextOutlined(ctx, 'LEARN THE PATROLS', 506, 100, UI_FONT(52, 800), COLORS.text);
+  ctx.textBaseline = 'middle';
+  drawTextOutlined(ctx, 'LEARN THE PATROLS', x + w / 2, y + 20, UI_FONT(32, 800), COLORS.text);
   const line = proof
     ? 'this floor has a proven unseen route'
-    : `find the unseen route to the EXIT · ${provenFloorCount()}/6 floors proven ghostable`;
-  drawTextOutlined(ctx, line, 506, 128, UI_FONT(19, 700), proof ? COLORS.safe : COLORS.camera);
+    : 'find the unseen route to the EXIT';
+  drawTextOutlined(ctx, line, x + w / 2, y + 42, UI_FONT(15, 700), proof ? COLORS.safe : COLORS.camera);
   ctx.restore();
 }

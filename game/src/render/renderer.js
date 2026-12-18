@@ -218,7 +218,8 @@ export function createDebugRenderer(ctx, canvas) {
         if (!session.busted) drawDetectionHud(ctx, session);
         drawLegendStrip(ctx, { session, save: frame.save });
         const bannerMinX = session.ruby?.aiming ? 332 : 0;
-        drawFloorIntroBanner(ctx, session.ui?.time || 0, bannerMinX);
+        const stagedMap = (session.camera?.blend || 0) > 0.45 || session.sneakRoute || session.coverPose;
+        if (!stagedMap) drawFloorIntroBanner(ctx, session.ui?.time || 0, bannerMinX);
       }
     },
   };
