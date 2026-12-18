@@ -275,7 +275,7 @@ function sense(guard, guards, session, world, profile, dt) {
     }
   }
   if (!seen.hit && guard.exposed && guard.suspicion >= CONFIG.alert.nearMissSuspicion && guard.suspicion < 1 && guard.state !== 'ALERT') {
-    registerNearMiss(session);
+    registerNearMiss(session, guard);
   }
   guard.wasInCone = seen.hit;
   guard.exposed = seen.hit;

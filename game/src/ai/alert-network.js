@@ -75,9 +75,11 @@ export function announceRadio(session, guard, called) {
 }
 
 /** Left a cone at high suspicion without tipping into alert. Slow-mo is 350 ms. */
-export function registerNearMiss(session) {
+export function registerNearMiss(session, guard) {
   if ((session.nearMiss || 0) > 0 || session.busted) return false;
   session.nearMiss = 1.15;
+  session.nearMissName = guard?.name || 'A guard';
+  session.nearMissPeak = Math.round((guard?.suspicion || 0) * 100);
   session.slow = 0.35;
   session.heartbeat = 0.36;
   session.stats = session.stats || {};

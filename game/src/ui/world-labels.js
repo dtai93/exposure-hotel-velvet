@@ -104,6 +104,9 @@ function guardSpoken(guard, session) {
   if (state === 'SEARCH') return { text: 'searching', color: COLORS.conePatrol, calm: false };
   if (state === 'RETURN') return { text: 'wary', color: COLORS.suspicious, calm: false };
   if (state === 'DISTRACTED') return { text: 'distracted', color: COLORS.suspicious, calm: false };
+  if (!guard.exposed && pct > 5 && state !== 'SEARCH') {
+    return { text: `lost you ${pct}% ↓`, color: COLORS.safe, calm: false };
+  }
   if (pct >= 1 && pct <= 34) return { text: `noticed? ${pct}%`, color: COLORS.conePatrol, calm: false };
   return { text: 'patrolling', color: COLORS.conePatrol, calm: true };
 }

@@ -18,6 +18,7 @@ import { holdFloorIntro, showFloorIntroBanner } from '../ui/floor-intro-banner.j
 import { bootReadableUi, tickReadableUi } from '../ui/world-labels.js';
 import { refreshNextMoves } from '../ui/next-move-advisor.js';
 import { watchTickerEvents } from '../ui/event-ticker.js';
+import { updateDetectionRecovery } from '../ui/detection-recovery.js';
 import { createCast, updateRoutes } from './actor-roster.js';
 import { createStory, stageCameraShot, updateStory } from '../story/targets-and-moments.js';
 import { createDoorState, updateDoors } from './doors-and-keycards.js';
@@ -256,6 +257,7 @@ export function updatePlaySession(session, input, world, save, dt) {
   refreshForecastCache(session, world, dt);
   refreshNextMoves(session, world, dt);
   watchTickerEvents(session, world);
+  updateDetectionRecovery(session, world, dt);
   updateHearing(session, world, dt);
   updateNpcGags(session, world, dt);
   updateEarpiece(session, world, input, dt);

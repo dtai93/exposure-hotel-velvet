@@ -17,6 +17,7 @@ import { drawWatchPanel } from '../ui/watch-panel.js';
 import { drawEtaPills, drawPatrolOverlays } from '../ui/patrol-overlays.js';
 import { drawEventTicker } from '../ui/event-ticker.js';
 import { drawGhostRouteChips, drawGhostRouteOverlay, drawTacticalHeader } from '../ui/ghost-route-overlay.js';
+import { drawDetectionHud, drawDetectionRecoveryUi, drawLastSeenMarkers } from '../ui/detection-recovery.js';
 import { worldToScreen } from './follow-camera.js';
 import {
   collectWorldLabels,
@@ -155,7 +156,7 @@ export function createDebugRenderer(ctx, canvas) {
         drawSneakRoute(ctx, session);
         drawCameraCones(ctx, session);
         paintCones(ctx, session, time);
-        if (!frame.hideChrome) drawPatrolOverlays(ctx, session, world);
+        if (!frame.hideChrome) { drawPatrolOverlays(ctx, session, world); drawLastSeenMarkers(ctx, session, time); }
         for (const actor of people) paintFlashlightPool(ctx, actor, time);
         drawUniforms(ctx, session.disguise, TOP, time);
         drawDoorOverlays(ctx, session, world, TOP, time);
@@ -213,6 +214,8 @@ export function createDebugRenderer(ctx, canvas) {
         }
         drawWatchPanel(ctx, session, world, frame.save);
         drawEventTicker(ctx, session);
+        drawDetectionRecoveryUi(ctx, session, world, (wx, wy) => worldToScreen(session.camera, wx, wy), time);
+        if (!session.busted) drawDetectionHud(ctx, session);
         drawLegendStrip(ctx, { session, save: frame.save });
         const bannerMinX = session.ruby?.aiming ? 332 : 0;
         drawFloorIntroBanner(ctx, session.ui?.time || 0, bannerMinX);

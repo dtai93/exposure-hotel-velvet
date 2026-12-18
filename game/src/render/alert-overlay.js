@@ -30,7 +30,7 @@ function drawNearMiss(ctx, session) {
   const intro = Math.min(1, (1.15 - life) / 0.18);
   ctx.save();
   ctx.globalAlpha = Math.min(1, t * 1.4);
-  ctx.translate(CONFIG.logicalWidth / 2, 168);
+  ctx.translate(506, 320);
   if (session.heartbeat > 0) {
     const beat = 1 - session.heartbeat / 0.36;
     ctx.strokeStyle = `rgba(255, 80, 96, ${0.55 * (1 - beat)})`;
@@ -49,6 +49,13 @@ function drawNearMiss(ctx, session) {
   ctx.strokeText('NEAR MISS', 0, 0);
   ctx.fillStyle = '#f4f7fb';
   ctx.fillText('NEAR MISS', 0, 0);
+  ctx.letterSpacing = '0px';
+  ctx.font = '800 18px Segoe UI, sans-serif';
+  ctx.lineWidth = 5;
+  const sub = `${session.nearMissName || 'A guard'} hit ${session.nearMissPeak || 0}% · the watch is WARY`;
+  ctx.strokeText(sub, 0, 38);
+  ctx.fillStyle = '#FFD36A';
+  ctx.fillText(sub, 0, 38);
   ctx.restore();
 }
 
