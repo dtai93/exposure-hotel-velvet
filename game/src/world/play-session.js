@@ -5,7 +5,7 @@ import { profileFor } from '../ai/guard-types.js';
 import { createHearing, emitCoinClink, emitFlashBurst, updateHearing } from '../ai/hearing-and-noise.js';
 import { tickPatrol, findPath } from '../ai/patrol-routes.js';
 import { refreshForecastCache } from '../ai/patrol-forecast.js';
-import { castCone, sightOnRuby, updateCameraCone } from '../ai/vision-cone.js';
+import { castCone, segmentHitsBlocker, sightOnRuby, updateCameraCone } from '../ai/vision-cone.js';
 import { createPhotography, pinAim, updatePhotography } from '../player/camera-photography.js';
 import { refreshPreview } from '../player/photo-scoring.js';
 import { createDisguise, updateDisguise } from '../player/disguise.js';
@@ -208,7 +208,7 @@ export function createPlaySession(world, save, pose, view) {
     story: createStory(world),
     photo: createPhotography(),
     radioLines: [],
-    stats: { nearMisses: 0, alerts: 0 },
+    stats: { nearMisses: 0, alerts: 0, closestCall: null },
     masked: 0,
   };
   session.noteEvidence = (id) => noteEvidencePhoto(session, id);
@@ -225,6 +225,28 @@ export function restartPlaySession(session, world, save) {
   for (const key of Object.keys(session)) delete session[key];
   Object.assign(session, fresh);
   session.smoke = smoke;
+}
+
+/**
+ * Closest call: nearest Ruby ever got to a guard with a clear sight
+ * line between them (tiles), tracked every tick. Walls excluded, so a
+ * guard on the other side of a wall never counts as a close call.
+ */
+function trackClosestCall(session, world) {
+  const ruby = session.ruby;
+  if (!ruby || ruby.hidden || session.busted) return;
+  if (!session.stats) session.stats = { nearMisses: 0, alerts: 0, closestCall: null };
+  for (const guard of session.cast || []) {
+    if (guard.mind !== 'guard' || guard.x == null) continue;
+    const dist = Math.hypot(ruby.x - guard.x, ruby.y - guard.y);
+    const prev = session.stats.closestCall;
+    if (prev && dist >= prev.tiles) continue;
+    if (segmentHitsBlocker(world.tiles, guard.x, guard.y, ruby.x, ruby.y)) continue;
+    session.stats.closestCall = {
+      tiles: Math.round(dist * 100) / 100,
+      guard: guard.name || guard.id,
+    };
+  }
 }
 
 export function updatePlaySession(session, input, world, save, dt) {
@@ -265,6 +287,7 @@ export function updatePlaySession(session, input, world, save, dt) {
     }
   }
   updateGuardMinds(session, world, dt);
+  trackClosestCall(session, world);
   refreshForecastCache(session, world, dt);
   refreshNextMoves(session, world, dt);
   watchTickerEvents(session, world);
@@ -519,7 +542,9 @@ function poseSneak(session, world) {
   const mouse = byId('mouse');
   const marge = byId('marge');
   park(sal, 29.35, 6.25, 0, false);
-  park(mouse, 33.95, 3.35, Math.PI / 2, false);
+  // Mouse lost her and is looking the wrong way (south-east), which is
+  // what makes the advisor's WAIT window genuinely safe on the cover.
+  park(mouse, 33.95, 3.35, Math.PI / 3, false);
   park(marge, 37.25, 4.35, Math.PI * 0.88, false);
   const pianist = byId('pianist');
   if (pianist) park(pianist, 4.5, 12.5, 0, false);

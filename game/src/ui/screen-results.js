@@ -79,6 +79,9 @@ function paintStats(ctx, report, time, showcase) {
     ['TIME', `${formatClock(count(report.timeSeconds))}  /  ${formatClock(report.parSeconds)}`],
     ['SPOTTED', String(Math.round(count(report.spotted)))],
     ['NEAR MISSES', String(Math.round(count(report.nearMisses)))],
+    ['CLOSEST CALL', report.closestCall
+      ? `${report.closestCall.tiles.toFixed(1)} tiles · ${report.closestCall.guard}`
+      : '—'],
     ['ALERTS', String(Math.round(count(report.alerts)))],
     ['PHOTOS', String(Math.round(count(report.photos)))],
     ['AVG STARS', (Math.round(count(report.avgStars) * 10) / 10).toFixed(1)],
@@ -86,7 +89,7 @@ function paintStats(ctx, report, time, showcase) {
     ['SCORE', Math.round(count(report.score)).toLocaleString('en-US')],
   ];
   rows.forEach((row, i) => {
-    const y = 360 + i * 21;
+    const y = 354 + i * 19;
     setFont(ctx, 700, 13, MONO);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';

@@ -36,10 +36,11 @@ export function computeContentStats() {
 
 export function contentStatLine(stats = computeContentStats()) {
   return `${stats.floors} FLOORS · ${stats.missions} SHIFTS · ${stats.guards} GUARDS · `
-    + `${stats.guardTypes} GUARD TYPES · ${stats.evidenceShots} EVIDENCE SHOTS · ${stats.medals} MEDALS`;
+    + `${stats.guardTypes} GUARD TYPES · ${stats.gadgets} GADGETS · `
+    + `${stats.evidenceShots} EVIDENCE SHOTS · ${stats.medals} MEDALS`;
 }
 
 export function contentProofLine(stats = computeContentStats()) {
-  if (!stats.provenMissions || stats.provenMissions !== stats.missions) return '';
-  return 'EVERY SHIFT PROVEN GHOSTABLE';
+  if (stats.provenMissions === stats.missions) return 'EVERY SHIFT PROVEN GHOSTABLE';
+  return `${stats.provenMissions}/${stats.missions} SHIFTS PROVEN GHOSTABLE`;
 }

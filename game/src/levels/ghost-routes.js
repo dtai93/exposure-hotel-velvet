@@ -87,9 +87,55 @@ export const GHOST_ROUTES = {
   ],
 };
 
-/** Steps for one floor. The same route is replayed on every shift;
- *  only shifts the checker passes earn a proof badge. */
+/**
+ * Per-shift route variants. Evening routes above stay untouched; a
+ * variant only earns its proof badge when the checker passes it.
+ * Extra waits re-phase the route against the shift's patrol timing
+ * (MIDNIGHT waits run long and a Night Owl joins; LAST CALL guards
+ * walk faster with a torch on the first security guard).
+ */
+const SHIFT_VARIANTS = {
+  '1:midnight': (base) => [{ do: 'wait', s: 4 }, ...base],
+  // Night Owl re-phases the lobby: shorter first wait, coin south-west,
+  // and a long pause before the toast leg.
+  '2:midnight': (base) => [
+    ...base.slice(0, 5).map((step) => (
+      step.do === 'wait' ? { do: 'wait', s: 34.5 }
+        : step.do === 'coin' ? { do: 'coin', to: [8.5, 16.5] } : step
+    )),
+    { do: 'wait', s: 23.5 },
+    ...base.slice(5),
+  ],
+  // Torch guard walks faster: coin pulls eyes south-west instead, and a
+  // short wait before the toast leg lets Sal's cone sweep past.
+  '2:lastcall': (base) => [
+    ...base.slice(0, 5).map((step) => (step.do === 'coin' ? { do: 'coin', to: [8.5, 16.5] } : step)),
+    { do: 'wait', s: 4 },
+    ...base.slice(5),
+  ],
+  // Faster patrols close the exit window sooner: leave after 4s, not 10s.
+  '5:lastcall': (base) => base.map(
+    (step) => (step.do === 'wait' && step.s === 10 ? { do: 'wait', s: 4 } : step),
+  ),
+  '3:lastcall': (base) => [{ do: 'wait', s: 44 }, ...base],
+  // Night Owl re-phases the kitchen: shorter first wait, a pause at the
+  // ticket spot, and a shorter laundry wait.
+  '3:midnight': (base) => [
+    { do: 'wait', s: 12.5 },
+    base[1],
+    { do: 'wait', s: 7.5 },
+    base[2],
+    base[3],
+    { do: 'wait', s: 18.5 },
+    ...base.slice(5),
+  ],
+  '6:midnight': (base) => [{ do: 'wait', s: 30 }, ...base],
+  '6:lastcall': (base) => [{ do: 'wait', s: 4 }, ...base],
+};
+
+/** Steps for one floor on one shift. */
 export function ghostRouteSteps(levelId, shiftId = 'evening') {
-  void shiftId;
-  return GHOST_ROUTES[Number(levelId)] || [];
+  const base = GHOST_ROUTES[Number(levelId)] || [];
+  const variant = SHIFT_VARIANTS[`${Number(levelId)}:${shiftId}`];
+  return variant ? variant(base) : base;
 }

@@ -35,6 +35,7 @@ for (const id of levels) {
         pass: true,
         timeSec: result.timeSec,
         maxSuspicion: result.maxSuspicion,
+        closestCall: result.closestCall,
         path: result.path,
         photos: result.photos,
       };

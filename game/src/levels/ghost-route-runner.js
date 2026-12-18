@@ -443,6 +443,7 @@ function finishGhost(state, shiftId, failReason) {
     parSeconds: world.parSeconds || 180,
     maxSuspicion: round2(book.maxSuspicion),
     peakGuard: book.peakGuard,
+    closestCall: session.stats?.closestCall || null,
     spotted: session.busted ? 1 : 0,
     alerts,
     evidenceStars,

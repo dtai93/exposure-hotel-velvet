@@ -1,7 +1,7 @@
 /** NEXT MOVE advisor: WAIT / SNEAK / DASH / COIN / HIDE, scored from the forecast. */
 
 import { CONFIG } from '../config.js';
-import { forecastFor, isPointInConeAt, sampleAt } from '../ai/patrol-forecast.js';
+import { forecastFor, forecastGuardTimeline, isPointInConeAt, sampleAt } from '../ai/patrol-forecast.js';
 import { suspicionFill } from '../ai/guard-types.js';
 import { getLightLevelAt } from '../render/lighting-compositor.js';
 import { cellAt } from '../world/tile-grid.js';
@@ -104,13 +104,13 @@ function firstExposure(session, world, points, speed, startDelay = 0) {
  * Forecast caveat: non-PATROL guards hold position in the timeline and
  * dazzle cone shrink is not modelled, so this is a forecast, not a promise.
  */
-function exposureProfile(session, world, points, speed, startDelay = 0, stance = 'walk') {
+export function exposureProfile(session, world, points, speed, startDelay = 0, stance = 'walk', timelines = null) {
   const total = pathLength(points);
   const travel = total / speed;
   const guards = (session.cast || []).filter((actor) => actor.mind === 'guard');
   let worst = { guard: null, peakSeenPct: 0, exposedSec: 0 };
   for (const guard of guards) {
-    const timeline = forecastFor(session, guard);
+    const timeline = timelines?.get(guard.id) || forecastFor(session, guard);
     if (!timeline) continue;
     const start = guard.suspicion || 0;
     let suspicion = start;
@@ -198,9 +198,17 @@ export function computeNextMoves(session, world) {
     // Best wait by predicted peak suspicion: a clean wait when one
     // exists inside the forecast horizon, else the least-bad timed wait
     // with its computed cost. Either way the triad stays honest.
+    // Long-horizon timelines for the wait search: patrols are
+    // deterministic, so a wait past the 6s preview horizon can still be
+    // priced honestly instead of clamping to the last preview sample.
+    const travelSec = legTiles / sneakSpeed;
+    const horizon = Math.min(16, 8 + travelSec + 0.5);
+    const timelines = new Map(guards.map((guard) => [
+      guard.id, forecastGuardTimeline(guard, world, horizon),
+    ]));
     let bestWait = null;
-    for (let delay = 0.5; delay <= 5.5; delay += 0.5) {
-      const profile = exposureProfile(session, world, points, sneakSpeed, delay, 'sneak');
+    for (let delay = 0.5; delay <= 8; delay += 0.5) {
+      const profile = exposureProfile(session, world, points, sneakSpeed, delay, 'sneak', timelines);
       const candidate = { delay, profile };
       if (!bestWait || profile.peakSeenPct < bestWait.profile.peakSeenPct) bestWait = candidate;
       if (profile.peakSeenPct === 0) break;

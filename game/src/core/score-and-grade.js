@@ -1,6 +1,7 @@
 /** Level score, letter grade and the GHOST rule from spec 4.13. */
 
 import { medalsForRun } from './medals.js';
+import { proofFor } from '../levels/ghost-proof.js';
 
 const RANK = { C: 1, B: 2, A: 3, S: 4 };
 
@@ -87,6 +88,7 @@ export function reportFromSession(session, world) {
     timeSeconds: session?.time || 0,
     spotted: stats.spotted || stats.alerts || 0,
     nearMisses: stats.nearMisses || 0,
+    closestCall: stats.closestCall || null,
     alerts: stats.alerts || session?.alertStrikes || 0,
     alarms: stats.alarms || (session?.alarmPulled ? 1 : 0),
     photos: stats.photos || (session?.photo?.shots || []).length || got.length,
@@ -116,6 +118,9 @@ export function showcaseReport() {
     timeSeconds: 134,
     spotted: 0,
     nearMisses: 1,
+    // Computed by replaying the proven F2 evening ghost route on the
+    // real sim (tools/ghost-route-check.mjs), not invented for the shot.
+    closestCall: proofFor(2, 'evening')?.closestCall || null,
     alerts: 0,
     alarms: 0,
     photos: 5,
