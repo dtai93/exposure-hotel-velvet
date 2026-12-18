@@ -15,11 +15,11 @@ function zoomOf(session) {
   return session?.camera?.zoom || 1;
 }
 
-/** Darken the floor up to 60% as the map opens. Drawn in world pixels, inside the camera. */
+/** Soften the floor as the map opens, without burying marble veins. Drawn in world pixels. */
 export function drawTacticalDim(ctx, session) {
   const blend = tacticalBlend(session);
   if (blend < 0.04) return;
-  ctx.fillStyle = `rgba(5, 3, 10, ${0.6 * blend})`;
+  ctx.fillStyle = `rgba(5, 3, 10, ${0.34 * blend})`;
   ctx.fillRect(0, TOP, CONFIG.logicalWidth, CONFIG.rows * TILE);
 }
 

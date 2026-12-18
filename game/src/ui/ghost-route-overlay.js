@@ -64,10 +64,10 @@ export function drawGhostRouteChips(ctx, session, world, toScreen) {
 /** Compact tactical headline. Sits between the detection HUD and the polaroids. */
 export function drawTacticalHeader(ctx, session, world) {
   const proof = proofFor(session?.levelId || world?.id);
-  const x = 292;
-  const y = 54;
-  const w = 700;
-  const h = 56;
+  const x = 430;
+  const y = 86;
+  const w = 620;
+  const h = 52;
   ctx.save();
   ctx.fillStyle = 'rgba(10,8,14,0.92)';
   ctx.beginPath();

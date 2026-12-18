@@ -11,7 +11,7 @@ const HALF_H = MAP_H / 2;
 /** Cool blue-violet night veil. Lit pools punch this back to the true floor. */
 const NIGHT = {
   1: { hex: '#10182e', alpha: 0.74 },
-  2: { hex: '#160e22', alpha: 0.56 },
+  2: { hex: '#160e22', alpha: 0.4 },
   3: { hex: '#101820', alpha: 0.8 },
   4: { hex: '#120814', alpha: 0.74 },
   5: { hex: '#1a1020', alpha: 0.7 },
