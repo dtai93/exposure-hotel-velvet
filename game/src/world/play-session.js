@@ -16,6 +16,8 @@ import { CONFIG } from '../config.js';
 import { createFollowCamera, placeFollowCamera, snapFollowCamera, updateFollowCamera, worldToScreen } from '../render/follow-camera.js';
 import { holdFloorIntro, showFloorIntroBanner } from '../ui/floor-intro-banner.js';
 import { bootReadableUi, tickReadableUi } from '../ui/world-labels.js';
+import { refreshNextMoves } from '../ui/next-move-advisor.js';
+import { watchTickerEvents } from '../ui/event-ticker.js';
 import { createCast, updateRoutes } from './actor-roster.js';
 import { createStory, stageCameraShot, updateStory } from '../story/targets-and-moments.js';
 import { createDoorState, updateDoors } from './doors-and-keycards.js';
@@ -252,6 +254,8 @@ export function updatePlaySession(session, input, world, save, dt) {
   updatePhotography(session, input, world, dt);
   updateGuardMinds(session, world, dt);
   refreshForecastCache(session, world, dt);
+  refreshNextMoves(session, world, dt);
+  watchTickerEvents(session, world);
   updateHearing(session, world, dt);
   updateNpcGags(session, world, dt);
   updateEarpiece(session, world, input, dt);
@@ -414,6 +418,8 @@ function poseSneak(session, world) {
   session.watchOn = true;
   session.forecast = null;
   refreshForecastCache(session, world, 1);
+  session.nextMove = null;
+  refreshNextMoves(session, world, 1);
   refreshGuardVision(session, world);
 
   const calm = (guard) => {

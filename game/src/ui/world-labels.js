@@ -846,6 +846,11 @@ export function tickReadableUi(session, input, world, save, realDt) {
     saveProgress(save);
   }
   if (save) session.watchOn = save.settings?.watch !== false;
+  if (input?.pressed?.('KeyH') && save) {
+    if (!save.settings) save.settings = {};
+    save.settings.advisor = !(save.settings.advisor !== false);
+    saveProgress(save);
+  }
   if (input?.pressed?.('KeyV') && save) {
     if (!save.settings) save.settings = {};
     save.settings.watch = !(save.settings.watch !== false);

@@ -4,6 +4,7 @@ import { ALERT_NAMES } from '../ai/alert-network.js';
 import { forecastFor, forecastLine, guardStateWord } from '../ai/patrol-forecast.js';
 import { difficultyNow } from '../core/difficulty.js';
 import { COLORS, LAYOUT, UI_FONT, UI_MONO, drawTextOutlined } from './ui-theme.js';
+import { drawNextMoveBox } from './next-move-advisor.js';
 
 export const WATCH_RECT = LAYOUT.watch;
 export const NEXT_MOVE_SLOT = { x: WATCH_RECT.x + 10, y: 470, w: WATCH_RECT.w - 20, h: 190 };
@@ -127,20 +128,13 @@ export function drawWatchPanel(ctx, session, world, save) {
   ctx.roundRect(slot.x, slot.y, slot.w, slot.h, 8);
   ctx.stroke();
   ctx.setLineDash([]);
-  drawTextOutlined(ctx, 'NEXT MOVE', slot.x + 12, slot.y + 20, UI_FONT(15, 800), COLORS.gold);
-  if (session.nextMove?.lines?.length) {
-    session.nextMove.lines.slice(0, 6).forEach((line, index) => {
-      drawTextOutlined(
-        ctx,
-        line.text,
-        slot.x + 12,
-        slot.y + 48 + index * 22,
-        UI_FONT(14, 700),
-        line.color || COLORS.text,
-      );
-    });
+  const advisorOff = save?.settings?.advisor === false
+    || (difficultyNow().id === 'velvet' && save?.settings?.advisor !== true && !session.sneakRoute);
+  if (advisorOff) {
+    drawTextOutlined(ctx, 'NEXT MOVE', slot.x + 12, slot.y + 20, UI_FONT(15, 800), COLORS.gold);
+    drawTextOutlined(ctx, 'Advisor off — H shows', slot.x + 12, slot.y + 48, UI_FONT(14, 700), COLORS.secondary);
   } else {
-    drawTextOutlined(ctx, 'Reading the patrols…', slot.x + 12, slot.y + 48, UI_FONT(14, 700), COLORS.secondary);
+    drawNextMoveBox(ctx, slot, session.nextMove?.options || []);
   }
 
   const footY = y + h - 34;

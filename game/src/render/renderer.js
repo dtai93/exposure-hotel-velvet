@@ -15,6 +15,7 @@ import { drawFloorIntroBanner } from '../ui/floor-intro-banner.js';
 import { drawLegendStrip } from '../ui/legend-strip.js';
 import { drawWatchPanel } from '../ui/watch-panel.js';
 import { drawEtaPills, drawPatrolOverlays } from '../ui/patrol-overlays.js';
+import { drawEventTicker } from '../ui/event-ticker.js';
 import {
   collectWorldLabels,
   drawExitGlow,
@@ -200,6 +201,7 @@ export function createDebugRenderer(ctx, canvas) {
         drawWorldLabels(ctx, placed, session.ui?.time || 0);
         drawEtaPills(ctx, session, frame.save);
         drawWatchPanel(ctx, session, world, frame.save);
+        drawEventTicker(ctx, session);
         drawLegendStrip(ctx, { session, save: frame.save });
         const bannerMinX = session.ruby?.aiming ? 332 : 0;
         drawFloorIntroBanner(ctx, session.ui?.time || 0, bannerMinX);
