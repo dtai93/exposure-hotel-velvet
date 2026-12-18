@@ -336,6 +336,13 @@ function paintMarble(ctx, world, _cells, seed) {
   sheen.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = sheen;
   ctx.fillRect(0, 0, MAP_W, MAP_H);
+  if (world.id === 2) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'soft-light';
+    ctx.fillStyle = 'rgba(255, 252, 246, 0.38)';
+    ctx.fillRect(0, 0, MAP_W, MAP_H);
+    ctx.restore();
+  }
   const slab = 64;
   for (let x = 0; x <= MAP_W; x += slab) {
     ctx.fillStyle = 'rgba(128, 132, 138, 0.2)';
@@ -560,7 +567,7 @@ function usesHerringbone(world) {
   return world.id === 2 || world.id === 6;
 }
 
-function paintHerringbone(ctx, seed) {
+function paintHerringbone(ctx, seed, boost = 0) {
   ctx.fillStyle = '#4e301c';
   ctx.fillRect(0, 0, MAP_W, MAP_H);
   const band = 8;
@@ -574,15 +581,18 @@ function paintHerringbone(ctx, seed) {
       const x0 = x + shift;
       const tone = hash01(x0 | 0, y | 0, seed + 3);
       const [r, g, b] = woodRgb(tone, false);
+      const rr = Math.min(255, r + boost);
+      const gg = Math.min(255, g + boost * 0.75);
+      const bb = Math.min(255, b + boost * 0.42);
       ctx.beginPath();
       ctx.moveTo(x0 + slant, y);
       ctx.lineTo(x0 + span, y);
       ctx.lineTo(x0 + span - slant, y + band);
       ctx.lineTo(x0, y + band);
       ctx.closePath();
-      ctx.fillStyle = `rgb(${r | 0},${g | 0},${b | 0})`;
+      ctx.fillStyle = `rgb(${rr | 0},${gg | 0},${bb | 0})`;
       ctx.fill();
-      ctx.fillStyle = 'rgba(255, 232, 206, 0.07)';
+      ctx.fillStyle = boost ? 'rgba(255, 236, 214, 0.12)' : 'rgba(255, 232, 206, 0.07)';
       ctx.beginPath();
       ctx.moveTo(x0 + slant, y);
       ctx.lineTo(x0 + span, y);
@@ -625,7 +635,7 @@ function paintLongPlanks(ctx, seed, teak) {
 
 function paintWood(ctx, world, _cells, seed) {
   if (world.id === 4) paintLongPlanks(ctx, seed, true);
-  else if (usesHerringbone(world)) paintHerringbone(ctx, seed);
+  else if (usesHerringbone(world)) paintHerringbone(ctx, seed, world.id === 2 ? 38 : 0);
   else paintLongPlanks(ctx, seed, false);
   if (world.id === 4) return;
   const sheen = ctx.createLinearGradient(0, 0, MAP_W, MAP_H * 0.65);
@@ -636,6 +646,13 @@ function paintWood(ctx, world, _cells, seed) {
   sheen.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = sheen;
   ctx.fillRect(0, 0, MAP_W, MAP_H);
+  if (world.id === 2) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'soft-light';
+    ctx.fillStyle = 'rgba(255, 224, 186, 0.22)';
+    ctx.fillRect(0, 0, MAP_W, MAP_H);
+    ctx.restore();
+  }
 }
 
 function paintKitchenTile(ctx, world, cells, seed) {

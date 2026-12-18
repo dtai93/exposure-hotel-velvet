@@ -11,7 +11,7 @@ const HALF_H = MAP_H / 2;
 /** Cool blue-violet night veil. Lit pools punch this back to the true floor. */
 const NIGHT = {
   1: { hex: '#10182e', alpha: 0.74 },
-  2: { hex: '#160e22', alpha: 0.4 },
+  2: { hex: '#160e22', alpha: 0.24 },
   3: { hex: '#101820', alpha: 0.8 },
   4: { hex: '#120814', alpha: 0.74 },
   5: { hex: '#1a1020', alpha: 0.7 },
@@ -283,6 +283,37 @@ function shadowCells(tiles) {
     for (const cell of row) if (cell.kind === 'shadow') cells.push(cell);
   }
   return cells;
+}
+
+/** Dim lobby tiles that should read as safe shade, not as more dark wood. */
+function lobbyShade(tiles, grid) {
+  const cells = [];
+  for (let row = 0; row < ROWS; row += 1) {
+    for (let col = 0; col < COLS; col += 1) {
+      const cell = tiles[row][col];
+      if (!cell || cell.kind === 'wall' || cell.kind === 'glass' || cell.kind === 'column' || cell.kind === 'water') continue;
+      const wood = cell.floor === '_' || cell.char === '_';
+      const deep = cell.kind === 'shadow';
+      if (!wood && !deep) continue;
+      const level = grid[row][col];
+      if (!deep && level >= 0.42) continue;
+      const strength = deep ? 1 : Math.max(0, Math.min(1, (0.42 - level) / 0.28));
+      cells.push({ col, row, strength });
+    }
+  }
+  return cells;
+}
+
+/** Cool blue-teal on dim wood, under the red cones. Marble stays warm. */
+function paintLobbyShade(ctx, cells, top) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'source-over';
+  for (const cell of cells) {
+    const alpha = 0.36 + 0.18 * cell.strength;
+    ctx.fillStyle = `rgba(28, 142, 162, ${alpha.toFixed(3)})`;
+    ctx.fillRect(cell.col * TILE, top + cell.row * TILE, TILE, TILE);
+  }
+  ctx.restore();
 }
 
 const CAST_SHORT = new Set(['SOFA', 'BED', 'DESK', 'CABANA']);
@@ -636,15 +667,17 @@ export function createLightingCompositor() {
         if (light.raw.type === 'chandelier') light.tightPool = true;
       }
     }
+    const grid = buildGrid(world, lights);
     cache = {
       id: world.id,
       lights,
       segments,
-      grid: buildGrid(world, lights),
+      grid,
       staticPunch: bakeStatic(lights, 'punch'),
       staticTint: bakeStatic(lights, 'color'),
       sheen: bakeSheen(world, lights),
       shadows: shadowCells(world.tiles),
+      shade: world.id === 2 ? lobbyShade(world.tiles, grid) : null,
       night: NIGHT[world.id] ?? NIGHT[1],
     };
     active = cache;
@@ -705,8 +738,9 @@ export function createLightingCompositor() {
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
       ctx.drawImage(overlay.canvas, 0, top);
+      if (data.shade?.length) paintLobbyShade(ctx, data.shade, top);
       ctx.globalCompositeOperation = 'screen';
-      ctx.globalAlpha = world.id === 6 ? 0.32 : 0.14;
+      ctx.globalAlpha = world.id === 6 ? 0.32 : world.id === 2 ? 0.2 : 0.14;
       ctx.drawImage(punch.canvas, 0, top, MAP_W, MAP_H);
       ctx.globalCompositeOperation = 'soft-light';
       ctx.globalAlpha = world.id === 2 ? 0.5 : 0.82;

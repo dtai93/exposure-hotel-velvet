@@ -326,21 +326,22 @@ export function drawHearingFloor(ctx, session) {
   for (const ring of hearing.rings) {
     const grow = Math.min(1, ring.age / LIFE);
     const fade = 1 - ring.age / ring.life;
+    const coin = ring.kind === 'coin';
     const radius = Math.max(1, ring.radius * grow * S);
     ctx.beginPath();
     ctx.arc(px(ring.x), py(ring.y), radius, 0, Math.PI * 2);
-    ctx.globalAlpha = Math.max(0, fade);
-    ctx.strokeStyle = 'rgba(8, 6, 10, 0.8)';
-    ctx.lineWidth = ring.loud > 2 ? 4.2 : 3.2;
+    ctx.globalAlpha = coin ? 1 : Math.max(0, fade);
+    ctx.strokeStyle = coin ? 'rgba(62, 40, 8, 0.95)' : 'rgba(8, 6, 10, 0.8)';
+    ctx.lineWidth = coin ? 4.6 : (ring.loud > 2 ? 4.2 : 3.2);
     ctx.stroke();
-    ctx.strokeStyle = ring.color;
-    ctx.lineWidth = ring.loud > 2 ? 2.1 : 1.45;
+    ctx.strokeStyle = coin ? '#fff0b4' : ring.color;
+    ctx.lineWidth = coin ? 3.1 : (ring.loud > 2 ? 2.1 : 1.45);
     ctx.stroke();
     if (ring.loud > 1.6) {
       ctx.beginPath();
       ctx.arc(px(ring.x), py(ring.y), radius * 0.72, 0, Math.PI * 2);
-      ctx.globalAlpha = fade * 0.45;
-      ctx.lineWidth = 1;
+      ctx.globalAlpha = coin ? Math.min(1, 0.55 + fade * 0.25) : fade * 0.45;
+      ctx.lineWidth = coin ? 1.7 : 1;
       ctx.stroke();
     }
     if (ring.kind === 'coin') drawCoinCue(ctx, session, ring, fade);
@@ -357,13 +358,23 @@ function drawCoinCue(ctx, session, ring, fade) {
   ctx.translate(x, y);
   ctx.scale(1 / zoom, 1 / zoom);
   ctx.translate(-x, -y);
-  ctx.globalAlpha = Math.min(1, 0.35 + fade);
-  ctx.fillStyle = '#ffd56a';
-  ctx.strokeStyle = 'rgba(90, 60, 10, 0.9)';
-  ctx.lineWidth = 1.2;
+  ctx.globalAlpha = Math.min(1, 0.7 + fade * 0.3);
+  ctx.fillStyle = 'rgba(255, 214, 120, 0.55)';
   ctx.beginPath();
-  ctx.arc(x, y, 5, 0, Math.PI * 2);
+  ctx.arc(x, y, 13, 0, Math.PI * 2);
   ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#ffe7a4';
+  ctx.strokeStyle = '#6a4810';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.arc(x, y, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255, 252, 230, 0.95)';
+  ctx.lineWidth = 1.15;
+  ctx.beginPath();
+  ctx.arc(x, y, 4.2, -0.2, Math.PI * 1.15);
   ctx.stroke();
   ctx.font = '800 12px Segoe UI, sans-serif';
   const text = '♪ coin clink · heard, not seen';

@@ -60,8 +60,8 @@ function sideSpot(actor, point) {
   };
 }
 
-/** Open floor gets the full curve. Past a low prop the second pass is skipped, so that band stays about half as bright. Alphas sit ~40% under the old wash so stacked cones stay airy. */
-const FILL_CURVE = [[0, 0.14], [0.28, 0.1], [0.62, 0.072], [1, 0.048]];
+/** Open floor gets the full curve. Past a low prop the second pass is skipped, so that band stays about half as bright. Fills stay light so the red reads as danger without painting out the floor. */
+const FILL_CURVE = [[0, 0.1], [0.28, 0.07], [0.62, 0.046], [1, 0.028]];
 
 function fillScale(look) {
   if (look.staff) return 0.5;
@@ -129,7 +129,7 @@ function paintFill(ctx, actor, cone, time) {
   trace(ctx, actor.px, actor.py, shown.points);
   ctx.fillStyle = gradient;
   ctx.fill();
-  ctx.globalAlpha = 0.48;
+  ctx.globalAlpha = 0.3;
   trace(ctx, actor.px, actor.py, brightSpots(actor, shown.points));
   ctx.fill();
   ctx.restore();
@@ -156,9 +156,9 @@ export function paintConeEdges(ctx, actor, cone, zoom) {
   const shown = shownPoints(actor, cone, look);
   const points = shown.points;
   const z = Math.max(1, zoom || 1);
-  const width = (look.staff ? 1.05 : 1.2) / z;
-  const nearAlpha = look.camera ? 0.72 : look.staff ? 0.4 : 0.7;
-  const farAlpha = look.camera ? 0.28 : look.staff ? 0.16 : 0.34;
+  const width = (look.staff ? 1.05 : 1.25) / z;
+  const nearAlpha = look.camera ? 0.72 : look.staff ? 0.38 : 0.64;
+  const farAlpha = look.camera ? 0.28 : look.staff ? 0.14 : 0.28;
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
@@ -179,15 +179,15 @@ export function paintConeEdges(ctx, actor, cone, zoom) {
       drawing = true;
     } else ctx.lineTo(x, y);
   }
-  ctx.strokeStyle = rgba(look.rgb, Math.min(0.92, farAlpha + 0.45));
-  ctx.lineWidth = 1.15 / z;
+  ctx.strokeStyle = rgba(look.rgb, Math.min(0.78, farAlpha + 0.34));
+  ctx.lineWidth = 1.2 / z;
   ctx.stroke();
   ctx.beginPath();
   ctx.moveTo(actor.px, actor.py);
   for (const point of points) ctx.lineTo(worldX(point.x), worldY(point.y));
   ctx.closePath();
-  ctx.strokeStyle = rgba(look.rgb, look.staff ? 0.55 : 0.88);
-  ctx.lineWidth = 1.15 / z;
+  ctx.strokeStyle = rgba(look.rgb, look.staff ? 0.4 : 0.5);
+  ctx.lineWidth = 1.05 / z;
   ctx.stroke();
   ctx.beginPath();
   drawing = false;
@@ -227,8 +227,8 @@ function paintInnerBand(ctx, actor, cone, look, zoom, shown) {
     ctx.lineWidth = 1.25 / zoom;
   } else {
     ctx.arc(actor.px, actor.py, shown.range * 0.4 * S, a0, a1);
-    ctx.strokeStyle = rgba(look.rgb, look.staff ? 0.16 : 0.26);
-    ctx.lineWidth = (look.staff ? 1.4 : 1.7) / zoom;
+    ctx.strokeStyle = rgba(look.rgb, look.staff ? 0.12 : 0.18);
+    ctx.lineWidth = (look.staff ? 1.3 : 1.45) / zoom;
   }
   ctx.stroke();
   ctx.restore();

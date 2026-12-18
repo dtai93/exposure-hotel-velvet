@@ -11,6 +11,7 @@ import { COLORS, HUD_CHROME, LAYOUT, UI_FONT, drawChip, drawTextOutlined, finder
 import { floorIntroBlock, holdFloorIntro, showFloorIntroBanner } from './floor-intro-banner.js';
 import { ghostChipWorld } from './ghost-route-overlay.js';
 import { forecastFor, forecastLine } from '../ai/patrol-forecast.js';
+import { signatureHookRect } from './signature-hook.js';
 
 /** Every label the floor wants this frame, before the cap and the collision pass. */
 export function collectWorldLabels(state) {
@@ -732,6 +733,8 @@ export function labelSafe(session) {
   }
   const ear = session?.earpiece?.box;
   if (ear?.w) safe.obstacles.push({ x: ear.x, y: ear.y, w: ear.w, h: ear.h });
+  const hook = signatureHookRect(session);
+  if (hook) safe.obstacles.push({ x: hook.x, y: hook.y, w: hook.w, h: hook.h });
   return safe;
 }
 
