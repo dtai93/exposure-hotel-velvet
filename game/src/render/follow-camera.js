@@ -103,6 +103,7 @@ export function createFollowCamera(session, view) {
 
 export function snapFollowCamera(cam, session) {
   if (!cam) return;
+  cam.hold = false;
   if (cam.lockedOverview) {
     cam.x = PLAY_X;
     cam.y = PLAY_Y;
@@ -125,7 +126,7 @@ export function snapFollowCamera(cam, session) {
 }
 
 export function updateFollowCamera(cam, session, input, dt) {
-  if (!cam || session.busted) return;
+  if (!cam || session.busted || cam.hold) return;
   const overview = cam.lockedOverview || input.held('Tab');
   const targetZoom = overview ? ZOOM_OUT : ZOOM_IN;
   let nextZoom;
@@ -147,12 +148,15 @@ export function updateFollowCamera(cam, session, input, dt) {
 }
 
 /** Park the camera on a world pixel. blend 0 is gameplay; 1 is the Tab map. */
-export function placeFollowCamera(cam, worldX, worldY, zoom, blend) {
+export function placeFollowCamera(cam, worldX, worldY, zoom, blend, options) {
   if (!cam) return;
   const z = Math.min(ZOOM_IN, Math.max(ZOOM_OUT, zoom || ZOOM_IN));
   const clamped = clampCenter(worldX, worldY, z);
   cam.lockedOverview = false;
-  cam.x = clamped.x;
+  // Staged review frames may centre past the east clamp (the watch panel
+  // covers the void) and hold still instead of easing back to Ruby.
+  cam.hold = options?.staged === true;
+  cam.x = cam.hold ? worldX : clamped.x;
   cam.y = clamped.y;
   cam.zoom = z;
   cam.vx = 0;

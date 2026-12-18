@@ -394,8 +394,7 @@ function poseSneak(session, world) {
     session.photo.flashOn = false;
   }
   session.shotScene = false;
-  session.coverPose = true;
-  session.watchOn = false;
+  session.watchOn = true;
   session.alertLevel = 0;
   session.alertStrikes = 0;
   session.busted = null;
@@ -416,10 +415,11 @@ function poseSneak(session, world) {
   }
   session.reviewHold = null;
 
-  const centerX = rx * CONFIG.tileSize + 132;
+  // Centre east of the normal clamp so the EXIT sign lands left of THE WATCH
+  // panel (x 1016) instead of under it; the panel covers the void past the map.
+  const centerX = 33.5 * CONFIG.tileSize;
   const centerY = CONFIG.hudTop + ry * CONFIG.tileSize;
-  placeFollowCamera(session.camera, centerX, centerY, 2, 0);
-  session.watchOn = true;
+  placeFollowCamera(session.camera, centerX, centerY, 2, 0, { staged: true });
   session.forecast = null;
   refreshForecastCache(session, world, 1);
   session.nextMove = null;
