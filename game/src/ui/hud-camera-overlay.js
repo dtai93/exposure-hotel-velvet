@@ -95,8 +95,14 @@ function hintList(session, input) {
     { cap: 'TAB', text: 'MAP', codes: ['Tab'] },
   ];
   if (prompt) {
-    const action = prompt.replace(/^E\s+/i, '').toUpperCase();
-    hints.unshift({ cap: 'E', text: action, codes: ['KeyE'] });
+    if (/^B\s+/i.test(prompt)) {
+      hints.unshift({ cap: 'B', text: prompt.replace(/^B\s+/i, '').toUpperCase(), codes: ['KeyB'] });
+    } else if (/^HIDE\s*\[E\]/i.test(prompt)) {
+      hints.unshift({ cap: 'E', text: 'HIDE', codes: ['KeyE'] });
+    } else {
+      const action = prompt.replace(/^E\s+/i, '').toUpperCase();
+      hints.unshift({ cap: 'E', text: action, codes: ['KeyE'] });
+    }
   }
   const nearCam = ruby && (session?.cameras || []).some((cam) => {
     return Math.hypot((cam.col + 0.5) - ruby.x, (cam.row + 0.5) - ruby.y) < 4.2;
@@ -134,6 +140,110 @@ function drawAlertPill(ctx, session, time) {
   return { x, y, w: width, h: 22 };
 }
 
+function roleDotColor(guard) {
+  const type = guard?.type || '';
+  if (type === 'security') return '#ff5d6c';
+  if (type === 'marge') return '#ffb020';
+  if (type === 'bodyguard') return '#d08cff';
+  if (type === 'seated') return '#49d6ff';
+  if (type === 'staff') return '#b6ff6a';
+  return '#9ed8ff';
+}
+
+function chipName(guard) {
+  const name = String(guard?.name || guard?.id || 'Guard').split(' ')[0];
+  return name.length > 8 ? name.slice(0, 7) : name;
+}
+
+function chipGlyph(guard, ruby) {
+  const state = guard?.state || '';
+  if (state === 'ALERT') return '!';
+  if (state === 'SUSPICIOUS' || state === 'SEARCH' || state === 'RECOVERING' || state === 'INVESTIGATE' || state === 'SHOUT') return '?';
+  if (state === 'DISTRACTED' || guard?.looking === false) return '–';
+  if (ruby && guard?.facing != null) {
+    const aim = Math.atan2(ruby.y - guard.y, ruby.x - guard.x);
+    let delta = Math.abs((guard.facing || 0) - aim);
+    if (delta > Math.PI) delta = Math.PI * 2 - delta;
+    if (delta > (100 * Math.PI) / 180) return '–';
+  }
+  return 'eye';
+}
+
+function drawMiniEye(ctx, x, y, color) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.ellipse(x, y, 4.5, 2.8, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, 1.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** Compact per-guard chips in the gap between the timer and the film counter. */
+function drawGuardChips(ctx, session, left, right) {
+  const gap = right - left;
+  if (!session || gap < 70) return;
+  const ruby = session.ruby;
+  const guards = (session.cast || [])
+    .filter((actor) => actor.mind === 'guard' || actor.role === 'guard')
+    .slice()
+    .sort((a, b) => (b.suspicion || 0) - (a.suspicion || 0) || (a.x || 0) - (b.x || 0));
+  uiFont(ctx, 700, 11);
+  const chips = [];
+  let used = 0;
+  for (const guard of guards) {
+    if (chips.length >= 6) break;
+    const name = chipName(guard);
+    const width = Math.ceil(8 + 6 + 4 + ctx.measureText(name).width + 4 + 22 + 4 + 12 + 6);
+    if (used + width > gap - 6) break;
+    chips.push({ guard, name, width });
+    used += width + 4;
+  }
+  let x = left + 6;
+  const y = 14;
+  for (const chip of chips) {
+    const guard = chip.guard;
+    const glyph = chipGlyph(guard, ruby);
+    ctx.fillStyle = 'rgba(8, 6, 12, 0.82)';
+    ctx.beginPath();
+    ctx.roundRect(x, y, chip.width, 20, 6);
+    ctx.fill();
+    ctx.strokeStyle = glyph === '!' ? '#ff3048' : 'rgba(228, 194, 122, 0.9)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    const dot = roleDotColor(guard);
+    ctx.fillStyle = dot;
+    ctx.beginPath();
+    ctx.arc(x + 9, y + 10, 3, 0, Math.PI * 2);
+    ctx.fill();
+    uiFont(ctx, 700, 11);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = INK;
+    const nameX = x + 16;
+    ctx.fillText(chip.name, nameX, y + 10);
+    const barX = nameX + ctx.measureText(chip.name).width + 4;
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.fillRect(barX, y + 8, 22, 4);
+    const fill = Math.max(0, Math.min(1, guard.suspicion || 0));
+    ctx.fillStyle = fill >= 0.99 ? '#ff3048' : fill >= 0.35 ? '#ffb020' : '#3dd68c';
+    if (fill > 0.01) ctx.fillRect(barX, y + 8, Math.max(2, 22 * fill), 4);
+    const iconX = barX + 22 + 8;
+    if (glyph === 'eye') drawMiniEye(ctx, iconX, y + 10, dot);
+    else {
+      uiFont(ctx, 800, 12);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = glyph === '!' ? '#ff3048' : glyph === '?' ? '#ffb020' : '#d5deea';
+      ctx.fillText(glyph, iconX, y + 10.5);
+    }
+    x += chip.width + 4;
+  }
+}
+
 function drawTopBar(ctx, world, frame) {
   const session = frame.session;
   const time = frame.simTime || 0;
@@ -166,16 +276,24 @@ function drawTopBar(ctx, world, frame) {
   uiFont(ctx, 700, 14, MONO);
   ctx.textAlign = 'left';
   ctx.fillStyle = over ? '#ff8d96' : INK;
-  ctx.fillText(timer, CONFIG.logicalWidth / 2 + 36, 24);
+  const timerX = CONFIG.logicalWidth / 2 + 36;
+  ctx.fillText(timer, timerX, 24);
+  const timerEnd = timerX + ctx.measureText(timer).width;
   const raise = session?.photo?.raise || 0;
-  if (!(session?.ruby?.aiming && raise > 0.45)) {
+  const aiming = !!(session?.ruby?.aiming && raise > 0.45);
+  let filmStart = CONFIG.logicalWidth - 12;
+  if (!aiming) {
     const film = session?.photo?.film ?? session?.film ?? 0;
     const max = session?.photo?.filmMax || CONFIG.camera.filmPerLevel;
+    const filmText = `EXP ${String(film).padStart(2, '0')}/${String(max).padStart(2, '0')}`;
     uiFont(ctx, 700, 13, MONO);
+    filmStart = CONFIG.logicalWidth - 18 - ctx.measureText(filmText).width;
     ctx.textAlign = 'right';
     ctx.fillStyle = film <= 2 ? '#ffb0b8' : '#d5deea';
-    ctx.fillText(`EXP ${String(film).padStart(2, '0')}/${String(max).padStart(2, '0')}`, CONFIG.logicalWidth - 18, 24);
+    ctx.fillText(filmText, CONFIG.logicalWidth - 18, 24);
   }
+  ctx.letterSpacing = '0px';
+  drawGuardChips(ctx, session, timerEnd, filmStart);
 }
 
 function drawHintRow(ctx, session, input, time) {

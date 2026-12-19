@@ -21,10 +21,10 @@ export function isGuardRole(actor) {
   return actor?.role === 'guard';
 }
 
-/** 1 / 0.6 / 0.3 from the lightmap, or 0.15 when she sneaks a deep-shadow tile. */
+/** 1 / 0.6 / 0.3 from the lightmap, or 0.15 in deep shadow or a blackout pocket. */
 export function rubyVisibility(ruby, light) {
   if (ruby.hidden) return 0;
-  if (ruby.inShadow) return CONFIG.light.shadowSneakVisibility;
+  if (ruby.inShadow || ruby.inDarkness) return CONFIG.light.shadowSneakVisibility;
   if (light >= CONFIG.light.litAt) return CONFIG.light.visibility.lit;
   if (light >= CONFIG.light.dimAt) return CONFIG.light.visibility.dim;
   return CONFIG.light.visibility.dark;

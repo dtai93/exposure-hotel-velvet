@@ -14,6 +14,8 @@ import { createRuby, updateRuby } from '../player/ruby-controller.js';
 import { createEarpiece, updateEarpiece } from '../story/earpiece-tofu.js';
 import { updateNpcGags } from '../story/npc-gags.js';
 import { CONFIG } from '../config.js';
+import { difficultyNow } from '../core/difficulty.js';
+import { createBlackoutKit, publishBlackouts, updateBlackouts } from '../systems/lamp-blackout.js';
 import { createFollowCamera, placeFollowCamera, snapFollowCamera, updateFollowCamera, worldToScreen } from '../render/follow-camera.js';
 import { holdFloorIntro, showFloorIntroBanner } from '../ui/floor-intro-banner.js';
 import { bootReadableUi, tickReadableUi } from '../ui/world-labels.js';
@@ -212,6 +214,8 @@ export function createPlaySession(world, save, pose, view) {
     hearing: createHearing(world),
     cameras: createCameras(world),
     gadgets: createGadgets(world),
+    blackout: createBlackoutKit(),
+    blackoutPockets: [],
     earpiece: createEarpiece(world),
     story: createStory(world),
     photo: createPhotography(),
@@ -220,6 +224,7 @@ export function createPlaySession(world, save, pose, view) {
     masked: 0,
   };
   session.noteEvidence = (id) => noteEvidencePhoto(session, id);
+  publishBlackouts([]);
   session.camera = createFollowCamera(session, view);
   bootReadableUi(session, world);
   return session;
@@ -299,12 +304,20 @@ export function updatePlaySession(session, input, world, save, dt) {
   session.clickLatch = input.mouse.left;
   if (session.slow > 0) dt = real * 0.6;
   session.time = (session.time || 0) + dt;
+  if (difficultyNow().strictPar && !session.shotScene && !session.smoke && world?.parSeconds > 0 && session.time > world.parSeconds) {
+    session.busted = {
+      by: 'The clock',
+      line: 'Iron Film. Past par. The night is over.',
+    };
+    return;
+  }
   session.interact.used = false;
   updateRuby(session, input, world, dt);
   updateGadgets(session, input, world, dt);
   updateHiding(session, input, world, dt);
   updateDoors(session, input, world, dt);
   updateDisguise(session, input, world, save);
+  updateBlackouts(session, input, world, dt);
   updateStory(session, world, dt);
   updateRoutes(session.cast, world, dt);
   updateCameras(session, world, dt);
@@ -331,7 +344,7 @@ export function updatePlaySession(session, input, world, save, dt) {
   updateFollowCamera(session.camera, session, input, real);
   decayJuice(session, real);
   tickAlertJuice(session, real);
-  session.prompt = session.hiding.hint || session.disguise.hint || session.doors.hint || session.gadgets?.hint || '';
+  session.prompt = session.hiding.hint || session.disguise.hint || session.doors.hint || session.gadgets?.hint || session.blackout?.hint || '';
   tickReadableUi(session, input, world, save, real);
 }
 

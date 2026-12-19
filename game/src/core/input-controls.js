@@ -1,3 +1,10 @@
+/** Dedicated blackout hotkey. Edge-triggered through pressed(), same as every other key. */
+export const BLACKOUT_CODE = 'KeyB';
+
+export function blackoutPressed(input) {
+  return !!input?.pressed?.(BLACKOUT_CODE);
+}
+
 const BLOCKED = new Set([
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
   'Space', 'Tab',

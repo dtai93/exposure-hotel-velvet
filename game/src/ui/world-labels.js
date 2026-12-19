@@ -10,7 +10,10 @@ import { cellAt } from '../world/tile-grid.js';
 import { COLORS, HUD_CHROME, LAYOUT, UI_FONT, drawChip, drawTextOutlined, finderRect, measureLabel } from './ui-theme.js';
 import { floorIntroBlock, holdFloorIntro, showFloorIntroBanner } from './floor-intro-banner.js';
 import { ghostChipWorld } from './ghost-route-overlay.js';
-import { forecastFor, forecastLine } from '../ai/patrol-forecast.js';
+import { forecastFor, forecastLine, predictiveCues } from '../ai/patrol-forecast.js';
+import { guardIsRecovering } from '../systems/guard-recovery.js';
+import { RECOVERY_BANNER, hmCalloutGuards } from './detection-recovery.js';
+import { moveCostRect } from './next-move-advisor.js';
 import { signatureHookRect } from './signature-hook.js';
 
 /** Every label the floor wants this frame, before the cap and the collision pass. */
@@ -460,6 +463,22 @@ function gatherWorldLabels(state) {
     });
   }
 
+  for (const cue of predictiveCues(session, world)) {
+    labels.push({
+      id: cue.id,
+      kind: 'predict',
+      priority: cue.priority,
+      worldX: cue.worldX,
+      worldY: cue.worldY,
+      offsetY: -0.85,
+      lines: [line(cue.text, cue.text.startsWith('Near') ? COLORS.safe : COLORS.camera, 14)],
+      size: 14,
+      border: COLORS.goldLine,
+      alpha: 1,
+      dist: Math.hypot((cue.worldX || 0) - ruby.x, (cue.worldY || 0) - ruby.y),
+    });
+  }
+
   return dedupeClusters(dedupeClusters(labels, 'hide', 2.4), 'cover', 3.2);
 }
 
@@ -512,6 +531,8 @@ function prefer(labels, tactical) {
   };
   take(labels.find((item) => item.kind === 'ruby'));
   take(labels.find((item) => item.kind === 'exit'));
+  const predicts = labels.filter((item) => item.kind === 'predict').sort((a, b) => b.priority - a.priority);
+  predicts.slice(0, 4).forEach(take);
   labels.filter((item) => item.kind === 'target' && item.inCone).forEach(take);
   const guards = labels.filter((item) => item.kind === 'guard').sort((a, b) => a.dist - b.dist);
   (tactical ? guards : guards.slice(0, 4)).forEach(take);
@@ -528,8 +549,8 @@ function prefer(labels, tactical) {
   const head = picked.filter((item) => item.kind === 'ruby' || item.kind === 'exit' || String(item.id).startsWith('cam-'));
   const tail = picked.filter((item) => item.kind !== 'ruby' && item.kind !== 'exit' && !String(item.id).startsWith('cam-'));
   tail.sort((a, b) => b.priority - a.priority);
-  const kept = head.concat(tail.filter((item) => item.kind === 'cover'));
-  const extra = tail.filter((item) => item.kind !== 'cover');
+  const kept = head.concat(tail.filter((item) => item.kind === 'cover' || item.kind === 'predict'));
+  const extra = tail.filter((item) => item.kind !== 'cover' && item.kind !== 'predict');
   const room = Math.max(0, cap - kept.length);
   return kept.concat(extra.slice(0, room)).sort((a, b) => b.priority - a.priority);
 }
@@ -735,6 +756,19 @@ export function labelSafe(session) {
   if (ear?.w) safe.obstacles.push({ x: ear.x, y: ear.y, w: ear.w, h: ear.h });
   const hook = signatureHookRect(session);
   if (hook) safe.obstacles.push({ x: hook.x, y: hook.y, w: hook.w, h: hook.h });
+  if (session?.recoveryBanner) safe.obstacles.push({ ...RECOVERY_BANNER });
+  const cost = moveCostRect(session);
+  if (cost) safe.obstacles.push(cost);
+  if ((session?.blackout?.teach || 0) > 0.05 && !session?.recoveryBanner) {
+    safe.obstacles.push({ x: 16, y: 654, w: 520, h: 22 });
+  }
+  if (camera) {
+    for (const guard of hmCalloutGuards(session)) {
+      if (!guardIsRecovering(guard) && (guard.suspicion || 0) < 0.18) continue;
+      const point = screenOf(camera, guard.x, guard.y);
+      safe.obstacles.push({ x: point.x - 110, y: point.y - 78, w: 220, h: 72, except: `hm-${guard.id}` });
+    }
+  }
   return safe;
 }
 

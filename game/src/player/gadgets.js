@@ -1,6 +1,7 @@
 /** Coins, door bug, keycard slot, fire alarm and Tofu's CCTV loop. */
 
 import { CONFIG } from '../config.js';
+import { difficultyNow } from '../core/difficulty.js';
 import { emitCoinClink } from '../ai/hearing-and-noise.js';
 import { loopCamera } from '../ai/cctv-camera.js';
 import { screenToWorld } from '../render/follow-camera.js';
@@ -44,11 +45,12 @@ function audioDoors(world) {
 
 export function createGadgets(world) {
   const kit = world.gadgets || {};
+  const quiet = !!difficultyNow().noDistraction;
   return {
     selected: 'coin',
-    coins: kit.coins ?? CONFIG.gadgets.coins,
-    bugs: kit.bug ? 1 : 0,
-    loops: kit.cameraLoop === false ? 0 : 1,
+    coins: quiet ? 0 : (kit.coins ?? CONFIG.gadgets.coins),
+    bugs: quiet ? 0 : (kit.bug ? 1 : 0),
+    loops: quiet || kit.cameraLoop === false ? 0 : 1,
     flights: [],
     dropped: [],
     planted: [],
@@ -119,6 +121,7 @@ function rubyUnseen(session) {
 
 function throwCoin(session, world, input) {
   const kit = session.gadgets;
+  if (difficultyNow().noDistraction) return;
   if (kit.coins <= 0) return;
   const aimPoint = aimTile(session, input);
   const aim = clampThrow(session.ruby, aimPoint.x, aimPoint.y);
@@ -147,6 +150,7 @@ function throwCoin(session, world, input) {
 
 function plantBug(session, door) {
   const kit = session.gadgets;
+  if (difficultyNow().noDistraction) return;
   if (kit.bugs <= 0) return;
   if (kit.planted.some((bug) => bug.col === door.col && bug.row === door.row && bug.life > 0)) return;
   kit.bugs -= 1;
@@ -165,6 +169,7 @@ function plantBug(session, door) {
 
 function pullAlarm(session, station) {
   const kit = session.gadgets;
+  if (difficultyNow().noDistraction) return;
   if (kit.alarmUsed) return;
   kit.alarmUsed = true;
   kit.alarmLeft = CONFIG.gadgets.alarmSeconds;
@@ -184,6 +189,7 @@ function select(kit, input) {
 
 function clickCamera(session, input) {
   const kit = session.gadgets;
+  if (difficultyNow().noDistraction) return;
   const click = input.mouse.left && !kit.mouseWas;
   kit.mouseWas = !!input.mouse.left;
   if (!click || session.ruby.aiming || kit.loops <= 0) return;

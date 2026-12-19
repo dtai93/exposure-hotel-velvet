@@ -4,7 +4,7 @@ import { ALERT_NAMES } from '../ai/alert-network.js';
 import { forecastFor, forecastLine, guardStateWord, intelLine } from '../ai/patrol-forecast.js';
 import { difficultyNow } from '../core/difficulty.js';
 import { COLORS, LAYOUT, UI_FONT, UI_MONO, drawTextOutlined } from './ui-theme.js';
-import { drawNextMoveBox } from './next-move-advisor.js';
+import { drawMoveCostCard } from './next-move-advisor.js';
 
 export const WATCH_RECT = LAYOUT.watch;
 export const NEXT_MOVE_SLOT = { x: WATCH_RECT.x + 10, y: 470, w: WATCH_RECT.w - 20, h: 190 };
@@ -23,8 +23,9 @@ export function watchPanelOn(session, save) {
 
 function threatScore(guard, ruby) {
   const dist = ruby ? Math.hypot(guard.x - ruby.x, guard.y - ruby.y) : 99;
-  const stateBoost = guard.state === 'ALERT' ? 100 : guard.state === 'SEARCH' ? 40
-    : guard.state === 'SUSPICIOUS' || guard.state === 'INVESTIGATE' ? 25 : 0;
+  const stateBoost = guard.state === 'ALERT' ? 100
+    : guard.state === 'SEARCH' || guard.state === 'RECOVERING' ? 40
+      : guard.state === 'SUSPICIOUS' || guard.state === 'INVESTIGATE' ? 25 : 0;
   return stateBoost + (guard.suspicion || 0) * 30 - dist;
 }
 
@@ -37,7 +38,7 @@ export function rankedGuards(session) {
 
 function stateColor(guard) {
   if (guard.state === 'ALERT') return COLORS.alert;
-  if (guard.suspicion >= 0.35 || guard.state === 'SEARCH') return COLORS.suspicious;
+  if (guard.suspicion >= 0.35 || guard.state === 'SEARCH' || guard.state === 'RECOVERING') return COLORS.suspicious;
   if ((guard.suspicion || 0) > 0.05 && !guard.exposed) return COLORS.suspicious;
   if (guard.state === 'DISTRACTED') return COLORS.hidden;
   return COLORS.safe;
@@ -131,19 +132,20 @@ export function drawWatchPanel(ctx, session, world, save) {
   }
 
   const slot = NEXT_MOVE_SLOT;
-  ctx.strokeStyle = 'rgba(201,163,90,0.45)';
-  ctx.setLineDash([5, 5]);
-  ctx.beginPath();
-  ctx.roundRect(slot.x, slot.y, slot.w, slot.h, 8);
-  ctx.stroke();
-  ctx.setLineDash([]);
   const advisorOff = save?.settings?.advisor === false
     || (difficultyNow().id === 'velvet' && save?.settings?.advisor !== true && !session.sneakRoute);
   if (advisorOff) {
+    ctx.strokeStyle = 'rgba(201,163,90,0.45)';
+    ctx.setLineDash([5, 5]);
+    ctx.beginPath();
+    ctx.roundRect(slot.x, slot.y, slot.w, slot.h, 8);
+    ctx.stroke();
+    ctx.setLineDash([]);
     drawTextOutlined(ctx, 'NEXT MOVE', slot.x + 12, slot.y + 20, UI_FONT(15, 800), COLORS.gold);
     drawTextOutlined(ctx, 'Advisor off — H shows', slot.x + 12, slot.y + 48, UI_FONT(14, 700), COLORS.secondary);
   } else {
-    drawNextMoveBox(ctx, slot, session.nextMove?.options || []);
+    const card = { x: slot.x, y: slot.y, w: slot.w, h: Math.min(128, slot.h) };
+    drawMoveCostCard(ctx, card, session.moveCosts || []);
   }
 
   const footY = y + h - 34;

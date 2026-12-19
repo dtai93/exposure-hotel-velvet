@@ -1,11 +1,43 @@
 /** Hotel Velvet in cross-section. Twelve floors, four wings, seven hours, three nights. */
 
 import { CONFIG } from '../config.js';
-import { hit, createPointerEdge } from './ui-draw.js';
+import { bindDifficulty, cycleDifficulty, difficultyOrder, difficultyProfile } from '../core/difficulty.js';
+import { saveProgress } from '../core/save-progress.js';
+import { FONT, MONO, hit, createPointerEdge, fillRound, strokeRound, setFont } from './ui-draw.js';
 import { hotelRows, paintHotelSection, missionChipRects } from './hotel-cross-section.js';
 import { warmMiniatures } from './floor-miniatures.js';
 import { HOURS, NIGHTS, WINGS } from '../levels/shift-variants.js';
 import { proofFor } from '../levels/ghost-proof.js';
+
+/** Top-right of the hotel sky, clear of the moon and the neon title. */
+const MODE_CHIP = { x: 836, y: 10, w: 300, h: 28 };
+
+function cycleMode(save) {
+  if (!save.settings) save.settings = {};
+  save.settings.difficulty = cycleDifficulty(save.settings.difficulty, 1);
+  bindDifficulty(save);
+  saveProgress(save);
+}
+
+function drawModeChip(ctx, save) {
+  const profile = difficultyProfile(save?.settings?.difficulty);
+  const modes = difficultyOrder().length;
+  const box = MODE_CHIP;
+  fillRound(ctx, box.x, box.y, box.w, box.h, 8, 'rgba(12, 8, 14, 0.88)');
+  strokeRound(ctx, box.x, box.y, box.w, box.h, 8, '#e4c27a', 1);
+  setFont(ctx, 800, 12, MONO);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#1a120c';
+  fillRound(ctx, box.x + 8, box.y + 5, 18, 18, 4, '#e4c27a');
+  ctx.fillStyle = '#1a120c';
+  ctx.textAlign = 'center';
+  ctx.fillText('N', box.x + 17, box.y + 14.5);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#f6f1e8';
+  setFont(ctx, 700, 13, FONT);
+  ctx.fillText(`${modes} MODES  ·  ${profile.label}`, box.x + 34, box.y + 14.5);
+}
 
 const SHOWCASE_GRADES = {
   '1:evening': { grade: 'S', stars: 5, ghost: true, medals: { ghost: true, underPar: true, perfect: true } },
@@ -107,10 +139,12 @@ export function createLevelSelect({ ctx, input, save, showcase, onPick, onBack }
         if (chip.kind === 'night') nightIndex = chip.index;
       }
       const click = pointer.click(input);
+      const modeHit = !!(click && hit(MODE_CHIP, input.mouse.x, input.mouse.y));
+      if (input.pressed('KeyN') || input.pressed('BracketRight') || modeHit) cycleMode(save);
       const floorId = list[index].floor.id;
       const spec = missionSpec(wingIndex, hourIndex, nightIndex);
       const choose = input.pressed('Enter') || input.pressed('Space')
-        || (click && hover === index && chipHover < 0);
+        || (click && !modeHit && hover === index && chipHover < 0);
       if (input.pressed('Escape')) onBack();
       else if (choose && missionUnlocked(save, floorId, showcase)) onPick(floorId, spec);
       input.endFrame();
@@ -153,6 +187,7 @@ export function createLevelSelect({ ctx, input, save, showcase, onPick, onBack }
           chips,
         };
       });
+      drawModeChip(ctx, save);
     },
   };
 }

@@ -7,7 +7,8 @@ import { getLightLevelAt } from '../render/lighting-compositor.js';
 import { cellAt } from '../world/tile-grid.js';
 import { findPath } from '../ai/patrol-routes.js';
 import { evidenceComplete, subjectPoint } from '../story/targets-and-moments.js';
-import { COLORS, UI_FONT, drawTextOutlined } from './ui-theme.js';
+import { COLORS, UI_FONT, UI_MONO, drawTextOutlined } from './ui-theme.js';
+import { BLACKOUT_HOLD } from '../systems/lamp-blackout.js';
 
 const RISK_COLOR = { SAFE: COLORS.safe, RISKY: COLORS.suspicious, LOUD: '#FF7A3B' };
 const SPOT_WORD = {
@@ -298,12 +299,193 @@ export function computeNextMoves(session, world) {
   return top;
 }
 
+function aheadPoint(world, ruby, dist) {
+  const facing = ruby?.facing || 0;
+  let x = ruby?.x || 0;
+  let y = ruby?.y || 0;
+  if (!world?.tiles) return { x: x + Math.cos(facing) * dist, y: y + Math.sin(facing) * dist };
+  let left = dist;
+  while (left > 0.05) {
+    const hop = Math.min(0.35, left);
+    const nx = x + Math.cos(facing) * hop;
+    const ny = y + Math.sin(facing) * hop;
+    const cell = cellAt(world.tiles, Math.floor(nx), Math.floor(ny));
+    if (!cell || cell.blocksMove) break;
+    x = nx;
+    y = ny;
+    left -= hop;
+  }
+  return { x, y };
+}
+
+function lightSeconds(world, points, speed) {
+  const total = pathLength(points);
+  let lit = 0;
+  const travel = Math.min(total / Math.max(0.05, speed), 2.4);
+  for (let t = 0; t <= travel + 0.001; t += 0.1) {
+    const at = pointAlong(points, Math.min(total, speed * t));
+    const cell = world?.tiles ? cellAt(world.tiles, Math.floor(at.x), Math.floor(at.y)) : null;
+    let light = getLightLevelAt(at.x * CONFIG.tileSize, at.y * CONFIG.tileSize);
+    if (cell?.kind === 'shadow') light = Math.min(light, CONFIG.light.deepShadowCap);
+    if (light >= CONFIG.light.litAt) lit += 0.1;
+  }
+  return Math.round(lit * 10) / 10;
+}
+
+function riskBand(pct, litSec = 0) {
+  if (pct >= 20) return 'risky';
+  if (pct > 0 || litSec >= 0.8) return 'caution';
+  return 'safe';
+}
+
+function timelinesFor(session, world) {
+  const guards = (session.cast || []).filter((actor) => actor.mind === 'guard');
+  return new Map(guards.map((guard) => [
+    guard.id,
+    forecastFor(session, guard) || forecastGuardTimeline(guard, world, 6),
+  ]));
+}
+
+/**
+ * WHAT EACH MOVE COSTS rows. Each row is { key, action, cost, risk, suspicionPct }.
+ * Priced from the live forecast, the lightmap and the hearing radius.
+ */
+export function computeMoveCosts(session, world) {
+  const ruby = session?.ruby;
+  if (!ruby || !world) return [];
+  const guards = (session.cast || []).filter((actor) => actor.mind === 'guard');
+  const timelines = timelinesFor(session, world);
+  const sneakSpeed = CONFIG.player.walkTilesPerSec * CONFIG.player.sneakSpeed;
+  const dashSpeed = CONFIG.player.walkTilesPerSec * CONFIG.player.sprintSpeed;
+  const sneakLeg = [{ x: ruby.x, y: ruby.y }, aheadPoint(world, ruby, sneakSpeed * 1.4)];
+  const dashLeg = [{ x: ruby.x, y: ruby.y }, aheadPoint(world, ruby, Math.min(4.5, dashSpeed * 0.9))];
+  const sneak = exposureProfile(session, world, sneakLeg, sneakSpeed, 0, 'sneak', timelines);
+  const dash = exposureProfile(session, world, dashLeg, dashSpeed, 0, 'sprint', timelines);
+  const sneakLit = lightSeconds(world, sneakLeg, sneakSpeed);
+  const sneakPct = sneak.peakSeenPct || 0;
+  const dashPct = dash.peakSeenPct || 0;
+  const hear = CONFIG.noise.coin;
+  let coinPct = 0;
+  let coinName = '';
+  for (const guard of guards) {
+    if (guard.reports === false || guard.state === 'ALERT') continue;
+    const dist = Math.hypot(guard.x - ruby.x, guard.y - ruby.y);
+    if (dist > hear) continue;
+    const jump = Math.max(0, Math.round((0.42 - (guard.suspicion || 0)) * 100));
+    if (jump > coinPct) {
+      coinPct = jump;
+      coinName = String(guard.name || 'Guard').split(' ')[0];
+    }
+  }
+  const dashName = String(dash.guard?.name || coinName || 'Guard').split(' ')[0];
+  return [
+    {
+      key: 'Shift',
+      action: 'SNEAK',
+      cost: `${sneakLit.toFixed(1)} s in light · +${sneakPct}%`,
+      risk: riskBand(sneakPct, sneakLit),
+      suspicionPct: sneakPct,
+      lightSec: sneakLit,
+    },
+    {
+      key: 'Space',
+      action: 'DASH',
+      cost: dashPct > 0 ? `${dashName} +${dashPct}%` : '+0%',
+      risk: riskBand(dashPct, 0),
+      suspicionPct: dashPct,
+      guardName: dashPct > 0 ? dashName : '',
+    },
+    {
+      key: 'Click',
+      action: 'COIN',
+      cost: coinPct > 0 ? `${coinName} +${coinPct}% · noise ${hear} tiles` : `+0% · noise ${hear} tiles`,
+      risk: riskBand(coinPct, 0),
+      suspicionPct: coinPct,
+      noiseTiles: hear,
+    },
+    {
+      key: 'B',
+      action: 'BLACKOUT',
+      cost: `holds ${BLACKOUT_HOLD.toFixed(1)} s · +0%`,
+      risk: 'safe',
+      suspicionPct: 0,
+      hold: BLACKOUT_HOLD,
+    },
+  ];
+}
+
+/** Floating card when THE WATCH is closed. Null while the watch panel owns the slot. */
+export function moveCostRect(session) {
+  if (!session || session.busted || session.headless) return null;
+  if (session.coverPose || (session.camera?.blend || 0) > 0.2) return null;
+  const watchOn = session.watchOn !== false;
+  if (watchOn) return null;
+  return { x: 974, y: 600, w: 290, h: 120 };
+}
+
+const COST_INK = { safe: COLORS.safe, caution: COLORS.suspicious, risky: '#FF6B6B' };
+
+/** Dark velvet card. Fits the rect it is given (about 290×120, or the watch slot). */
+export function drawMoveCostCard(ctx, rect, rows) {
+  if (!ctx || !rect) return;
+  ctx.save();
+  ctx.fillStyle = 'rgba(16, 10, 14, 0.94)';
+  ctx.beginPath();
+  ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 8);
+  ctx.fill();
+  ctx.strokeStyle = COLORS.goldLine;
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  drawTextOutlined(ctx, 'WHAT EACH MOVE COSTS', rect.x + 10, rect.y + 14, UI_FONT(11, 800), COLORS.gold);
+  const list = rows || [];
+  if (!list.length) {
+    drawTextOutlined(ctx, 'Reading the floor…', rect.x + 10, rect.y + 40, UI_FONT(12, 700), COLORS.secondary);
+    ctx.restore();
+    return;
+  }
+  const rowH = Math.min(24, (rect.h - 28) / list.length);
+  list.slice(0, 4).forEach((row, index) => {
+    const y = rect.y + 28 + index * rowH;
+    const ink = COST_INK[row.risk] || COLORS.safe;
+    ctx.fillStyle = ink;
+    ctx.fillRect(rect.x + 8, y + 2, 3, Math.max(8, rowH - 6));
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(rect.x + 16, y + 1, 46, rowH - 4, 3);
+    ctx.fill();
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    drawTextOutlined(ctx, row.key, rect.x + 39, y + rowH / 2 - 1, UI_MONO(10, 700), COLORS.text);
+    ctx.textAlign = 'left';
+    const text = `${row.action}  ·  ${row.cost}`;
+    let size = 11;
+    ctx.font = UI_FONT(size, 700);
+    while (size > 9 && ctx.measureText(text).width > rect.w - 78) {
+      size -= 1;
+      ctx.font = UI_FONT(size, 700);
+    }
+    drawTextOutlined(ctx, text, rect.x + 68, y + rowH / 2 - 1, UI_FONT(size, 700), ink);
+  });
+  ctx.restore();
+}
+
+export function drawMoveCostFloat(ctx, session) {
+  const rect = moveCostRect(session);
+  if (!rect) return;
+  drawMoveCostCard(ctx, rect, session.moveCosts || []);
+}
+
 /** Recompute at 4 Hz with hysteresis so the box does not flicker. */
 export function refreshNextMoves(session, world, dt) {
   if (!session) return;
   session.advisorClock = (session.advisorClock || 0) + (dt || 0);
   if (session.nextMove && session.advisorClock < 0.25) return;
   session.advisorClock = 0;
+  if (!session.headless) session.moveCosts = computeMoveCosts(session, world);
   const fresh = computeNextMoves(session, world);
   const prev = session.nextMove?.options || [];
   const sameLead = prev[0] && fresh[0] && prev[0].verb === fresh[0].verb;

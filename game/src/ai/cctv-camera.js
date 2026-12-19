@@ -1,6 +1,7 @@
 /** Sweeping ceiling cameras. A full read calls the nearest guard into SEARCH. */
 import { CONFIG } from '../config.js';
 import { profileFor, suspicionFill } from './guard-types.js';
+import { difficultyNow } from '../core/difficulty.js';
 import { castCone, sightOnRuby } from './vision-cone.js';
 import { paintConeEdges } from '../render/cone-painter.js';
 import { getLightLevelAt } from '../render/lighting-compositor.js';
@@ -178,7 +179,8 @@ export function updateCameras(session, world, dt) {
       continue;
     }
     cam.frozen = false;
-    const sweep = Math.sin(((time + cam.phase) * Math.PI * 2) / cam.period) * 0.5 + 0.5;
+    const cycle = difficultyNow().lampCycle || 1;
+    const sweep = Math.sin(((time + cam.phase) * Math.PI * 2) / cam.period * (cycle === 1 ? 1 : cycle)) * 0.5 + 0.5;
     cam.facing = cam.base + cam.winLo + sweep * (cam.winHi - cam.winLo);
     if (!session.headless) {
       cam.cone = castCone(world.tiles, cam.x, cam.y, cam.facing, angle, cam.range);

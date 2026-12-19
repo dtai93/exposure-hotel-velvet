@@ -1,4 +1,6 @@
 import { CONFIG } from '../config.js';
+import { difficultyNow } from '../core/difficulty.js';
+import { blackoutDarknessAt } from '../systems/lamp-blackout.js';
 
 const TILE = CONFIG.tileSize;
 const COLS = CONFIG.cols;
@@ -39,6 +41,21 @@ export function hasLightmap() {
   return !!active?.grid;
 }
 
+/** Flat grid for tests and headless probes. Does not bake fixtures. */
+export function installFlatLightmap(level = 0.85) {
+  const grid = [];
+  const value = Math.max(0, Math.min(1, level));
+  for (let row = 0; row < ROWS; row += 1) grid.push(new Array(COLS).fill(value));
+  active = { grid, id: 'flat' };
+  return grid;
+}
+
+function scaleLampTime(time) {
+  const cycle = difficultyNow().lampCycle || 1;
+  if (cycle === 1) return time || 0;
+  return (time || 0) * cycle;
+}
+
 /** Light 0..1 at a map pixel. y starts at the top row of the level, under the HUD. */
 export function getLightLevelAt(x, y) {
   const grid = active?.grid;
@@ -55,6 +72,13 @@ export function getLightLevelAt(x, y) {
       const fall = 1 - dist / reach;
       level = Math.min(1, level + burst.power * fall * fall * 1.15);
     }
+  }
+  const depth = difficultyNow().shadowDepth || 1;
+  if (depth !== 1 && level <= CONFIG.light.deepShadowCap + 0.02) level /= depth;
+  const dark = blackoutDarknessAt(x, y);
+  if (dark > 0) {
+    const cap = CONFIG.light.deepShadowCap * 0.85;
+    level = level * (1 - dark) + Math.min(level, cap) * dark;
   }
   return level;
 }
@@ -125,9 +149,10 @@ function rayDistance(ox, oy, dx, dy, maxDist, segments) {
 }
 
 function coneSpan(raw, index, time) {
+  const scaled = scaleLampTime(time);
   const radius = Math.max(14, raw.radius * TILE);
   if (raw.type === 'spot') {
-    const sweep = Math.sin(time * 0.55 + index * 1.7) * 0.55;
+    const sweep = Math.sin(scaled * 0.55 + index * 1.7) * 0.55;
     const aim = -Math.PI / 2 + (index % 2 === 0 ? -0.35 : 0.42) + sweep;
     return { a0: aim - 0.36, a1: aim + 0.36, reach: radius };
   }
@@ -207,13 +232,15 @@ function flickerWave(time, seed) {
 }
 
 function visualGain(raw, time) {
+  if (raw.suppressed) return 0.04;
+  const scaled = scaleLampTime(time);
   let gain = nominalGain(raw);
-  if (raw.broken) gain = (raw.dim ? 0.4 : 1) * (time < 0.04 ? 0.42 : flickerWave(time, raw.col * 13 + raw.row));
-  else if (raw.flicker) gain *= flickerWave(time, raw.col * 9 + raw.row);
-  if (raw.type === 'underwater' || raw.type === 'aquarium') gain *= 0.84 + 0.16 * Math.sin(time * 1.6 + raw.col);
-  if (raw.type === 'candle') gain *= 0.8 + 0.2 * Math.sin(time * 7.5 + raw.row);
+  if (raw.broken) gain = (raw.dim ? 0.4 : 1) * (scaled < 0.04 ? 0.42 : flickerWave(scaled, raw.col * 13 + raw.row));
+  else if (raw.flicker) gain *= flickerWave(scaled, raw.col * 9 + raw.row);
+  if (raw.type === 'underwater' || raw.type === 'aquarium') gain *= 0.84 + 0.16 * Math.sin(scaled * 1.6 + raw.col);
+  if (raw.type === 'candle') gain *= 0.8 + 0.2 * Math.sin(scaled * 7.5 + raw.row);
   if (raw.type === 'neon' && raw.label) {
-    gain *= time < 0.04 || Math.sin(time * 0.7) < 0.93 ? 1 : (Math.sin(time * 42) > 0 ? 1 : 0.12);
+    gain *= scaled < 0.04 || Math.sin(scaled * 0.7) < 0.93 ? 1 : (Math.sin(scaled * 42) > 0 ? 1 : 0.12);
   }
   return gain;
 }

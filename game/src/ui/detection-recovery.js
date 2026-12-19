@@ -2,7 +2,11 @@
 
 import { CONFIG } from '../config.js';
 import { STAGE_COLORS, detectionStageOf, isLosingYou } from '../ai/detection-stages.js';
+import { guardIsRecovering, recoveryBannerLines } from '../systems/guard-recovery.js';
 import { COLORS, UI_FONT, UI_MONO, drawChip, drawTextOutlined } from './ui-theme.js';
+
+/** Bottom-left banner. Sits above the signature hook, the legend and the bottom bar. */
+export const RECOVERY_BANNER = { x: 16, y: 596, w: 340, h: 78 };
 
 const TILE = CONFIG.tileSize;
 const TOP = CONFIG.hudTop;
@@ -17,7 +21,7 @@ export function updateDetectionRecovery(session, world, dt) {
   session.lastSeenMarks = session.lastSeenMarks || [];
   for (const guard of guardsOf(session)) {
     if (guard.exposed && (guard.suspicion || 0) >= 0.35) {
-      guard.lastSeen = { x: ruby.x, y: ruby.y, t: session.time };
+      guard.lastSeen = { x: ruby.x, y: ruby.y, at: session.time, t: session.time };
       guard.sawRubyHot = true;
     } else if (guard.sawRubyHot && guard.lastSeen) {
       guard.sawRubyHot = false;
@@ -31,7 +35,9 @@ export function updateDetectionRecovery(session, world, dt) {
   session.lastSeenMarks = session.lastSeenMarks.filter((mark) => {
     const guard = guardsOf(session).find((g) => g.id === mark.guardId);
     if (!guard) return false;
-    if (guard.state === 'SEARCH' || guard.state === 'INVESTIGATE') { mark.gaveUpAt = 0; return true; }
+    const hunting = guard.state === 'SEARCH' || guard.state === 'INVESTIGATE'
+      || guard.state === 'RECOVERING' || guard.recovery;
+    if (hunting) { mark.gaveUpAt = 0; return true; }
     if (!mark.gaveUpAt) mark.gaveUpAt = session.time;
     return session.time - mark.gaveUpAt < 1.9;
   });
@@ -46,6 +52,8 @@ export function updateDetectionRecovery(session, world, dt) {
     if (seenHot) { toast.kind = 'break'; toast.life = 2.5; toast.cooldown = 8; }
     else if (losing) { toast.kind = 'broken'; toast.life = 1.5; toast.cooldown = 8; }
   }
+  const concealed = !!(ruby && (ruby.hidden || ruby.inShadow || ruby.inDarkness));
+  session.recoveryBanner = !!(concealed && bannerGuard(session));
   void world;
 }
 
@@ -70,25 +78,134 @@ export function drawLastSeenMarkers(ctx, session, time = 0) {
     ctx.arc(x, y - 18 / zoom, 11 / zoom, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillRect(x - 9 / zoom, y - 8 / zoom, 18 / zoom, 26 / zoom);
+    const pulse = 0.7 + 0.3 * Math.sin(time * 3.2);
+    ctx.globalAlpha = pulse;
+    ctx.strokeStyle = '#e4c27a';
+    ctx.lineWidth = 1.5 / zoom;
+    const arm = 12 / zoom;
+    const box = 16 / zoom;
+    ctx.beginPath();
+    ctx.moveTo(x - box, y - box + arm); ctx.lineTo(x - box, y - box); ctx.lineTo(x - box + arm, y - box);
+    ctx.moveTo(x + box - arm, y - box); ctx.lineTo(x + box, y - box); ctx.lineTo(x + box, y - box + arm);
+    ctx.moveTo(x - box, y + box - arm); ctx.lineTo(x - box, y + box); ctx.lineTo(x - box + arm, y + box);
+    ctx.moveTo(x + box - arm, y + box); ctx.lineTo(x + box, y + box); ctx.lineTo(x + box, y + box - arm);
+    ctx.stroke();
     ctx.restore();
     void guard;
   }
 }
 
+function firstName(guard) {
+  return String(guard?.name || 'Guard').split(' ')[0];
+}
+
+/** Up to two wary or searching guards, nearest first. */
+export function hmCalloutGuards(session) {
+  const ruby = session?.ruby;
+  return guardsOf(session)
+    .filter((guard) => {
+      const wary = (guard.suspicion || 0) >= 0.18
+        && (guard.state === 'SUSPICIOUS' || guard.state === 'INVESTIGATE'
+          || guard.state === 'SEARCH' || guard.state === 'RECOVERING');
+      return guardIsRecovering(guard) || wary;
+    })
+    .map((guard) => ({
+      guard,
+      dist: ruby ? Math.hypot(guard.x - ruby.x, guard.y - ruby.y) : 0,
+    }))
+    .sort((a, b) => a.dist - b.dist)
+    .slice(0, 2)
+    .map((item) => item.guard);
+}
+
+function bannerGuard(session) {
+  const list = guardsOf(session).filter((guard) => {
+    const left = guard.giveUpTimer ?? guard.recovery?.giveUpTimer ?? 0;
+    return guardIsRecovering(guard) && left > 0;
+  });
+  list.sort((a, b) => (a.giveUpTimer ?? 9) - (b.giveUpTimer ?? 9));
+  return list[0] || null;
+}
+
+function rubyConcealed(ruby) {
+  return !!(ruby && (ruby.hidden || ruby.inShadow || ruby.inDarkness));
+}
+
+function pulseBracket(ctx, rect, time) {
+  if (!rect) return;
+  const pulse = 0.55 + 0.45 * Math.sin((time || 0) * 3.4);
+  const pad = 3;
+  const arm = 7;
+  const x0 = rect.x - pad;
+  const y0 = rect.y - pad;
+  const x1 = rect.x + rect.w + pad;
+  const y1 = rect.y + rect.h + pad;
+  ctx.save();
+  ctx.strokeStyle = `rgba(228, 194, 122, ${0.45 + pulse * 0.55})`;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x0, y0 + arm); ctx.lineTo(x0, y0); ctx.lineTo(x0 + arm, y0);
+  ctx.moveTo(x1 - arm, y0); ctx.lineTo(x1, y0); ctx.lineTo(x1, y0 + arm);
+  ctx.moveTo(x0, y1 - arm); ctx.lineTo(x0, y1); ctx.lineTo(x0 + arm, y1);
+  ctx.moveTo(x1 - arm, y1); ctx.lineTo(x1, y1); ctx.lineTo(x1, y1 - arm);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawRecoveryBanner(ctx, session) {
+  const concealed = rubyConcealed(session?.ruby);
+  const guard = concealed ? bannerGuard(session) : null;
+  session.recoveryBanner = !!guard;
+  if (!guard) return;
+  const lines = recoveryBannerLines(guard, session.ruby);
+  const box = RECOVERY_BANNER;
+  ctx.save();
+  ctx.fillStyle = 'rgba(12, 8, 14, 0.94)';
+  ctx.beginPath();
+  ctx.roundRect(box.x, box.y, box.w, box.h, 8);
+  ctx.fill();
+  ctx.strokeStyle = '#e4c27a';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  drawTextOutlined(ctx, lines.headline, box.x + 12, box.y + 18, UI_FONT(16, 800), COLORS.text);
+  drawTextOutlined(ctx, lines.stay, box.x + 12, box.y + 40, UI_FONT(13, 700), COLORS.gold);
+  drawTextOutlined(ctx, lines.countdown, box.x + 12, box.y + 60, UI_MONO(13, 700), COLORS.suspicious);
+  ctx.restore();
+}
+
 /** Screen-space chips for markers + recovery toast + edge chevrons. */
 export function drawDetectionRecoveryUi(ctx, session, world, toScreen, time = 0) {
+  drawRecoveryBanner(ctx, session);
   for (const mark of session.lastSeenMarks || []) {
     const guard = guardsOf(session).find((g) => g.id === mark.guardId);
     const pos = toScreen(mark.x * TILE, TOP + (mark.y - 3) * TILE);
     if (pos.x < 40 || pos.x > 980 || pos.y < 60 || pos.y > 700) continue;
-    const searching = guard && (guard.state === 'SEARCH' || guard.state === 'INVESTIGATE');
-    const remain = guard?.searchLeft ?? guard?.stateTimer ?? 0;
-    const text = searching
-      ? `last seen · searching ${Math.max(0, Math.ceil(remain))}s`
-      : 'gave up — back to patrol';
-    drawChip(ctx, pos.x, pos.y, text, {
+    const searching = guard && (guard.state === 'SEARCH' || guard.state === 'INVESTIGATE'
+      || guard.state === 'RECOVERING' || guard.recovery);
+    const text = searching ? 'last seen here' : 'gave up — back to patrol';
+    const chip = drawChip(ctx, pos.x, pos.y, text, {
       size: 14, color: searching ? COLORS.camera : COLORS.safe, align: 'center',
+      border: searching ? '#e4c27a' : COLORS.border,
     });
+    if (searching) pulseBracket(ctx, chip, time);
+  }
+  for (const guard of hmCalloutGuards(session)) {
+    const pos = toScreen(guard.x * TILE, TOP + guard.y * TILE);
+    if (pos.x < 20 || pos.x > 1000 || pos.y < 56 || pos.y > 720) continue;
+    const name = firstName(guard);
+    const pct = Math.round((guard.suspicion || 0) * 100);
+    const searching = !!(guard.recovery || guard.state === 'SEARCH' || guard.state === 'RECOVERING');
+    const hm = drawChip(ctx, pos.x, pos.y - (searching ? 54 : 36), `${name} · Hm? · ${pct}%`, {
+      size: 13, color: COLORS.suspicious, align: 'center', border: '#e4c27a',
+    });
+    void hm;
+    if (searching) {
+      drawChip(ctx, pos.x, pos.y - 28, `${name}: "Where did they go?"`, {
+        size: 13, color: COLORS.text, align: 'center', border: '#FFB23E',
+      });
+    }
   }
 
   const toast = session.recoveryToast;
@@ -193,7 +310,7 @@ export function drawDetectionHud(ctx, session) {
   drawTextOutlined(ctx, `${Math.round(shown * 100)}%`, 152, 104, UI_MONO(13, 700), COLORS.text);
   const ruby = session.ruby;
   const light = ruby.hidden ? ['LIGHT: HIDDEN', COLORS.hidden]
-    : ruby.inShadow ? ['LIGHT: IN SHADOW', COLORS.safe]
+    : (ruby.inDarkness || ruby.inShadow) ? ['LIGHT: IN SHADOW', COLORS.safe]
       : (ruby.lightLevel ?? 1) < 0.55 ? ['LIGHT: DIM', '#E8D27A'] : ['LIGHT: LIT', COLORS.suspicious];
   drawTextOutlined(ctx, light[0], 192, 90, UI_FONT(12, 800), light[1]);
   ctx.restore();

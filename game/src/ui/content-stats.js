@@ -3,7 +3,28 @@
 import { LEVELS } from '../levels/level-index.js';
 import { HOURS, NIGHTS, WINGS } from '../levels/shift-variants.js';
 import { MEDALS } from '../core/medals.js';
+import { difficultyOrder } from '../core/difficulty.js';
 import { provenMissionCount } from '../levels/ghost-proof.js';
+
+/** Named tactical tools the hotel actually teaches. Almanac and the footer count these. */
+export const TACTICAL_TRICKS = [
+  'Sneak',
+  'Dash',
+  'Shadow step',
+  'Hiding spots',
+  'Disguise',
+  'Coin toss',
+  'Door bug',
+  'Keycard',
+  'Fire alarm',
+  'CCTV loop',
+  'Flash gambit',
+  'Lamp blackout',
+  'Velvet veil',
+  'Noise masking',
+  'Patrol forecast',
+  'Near-miss read',
+];
 
 let cached = null;
 
@@ -18,6 +39,8 @@ export function computeContentStats() {
     missions,
     medals: MEDALS.length * missions,
     provenMissions: provenMissionCount(),
+    modes: difficultyOrder().length,
+    tricks: TACTICAL_TRICKS.length,
   };
   return cached;
 }
@@ -28,5 +51,11 @@ export function contentStatLine(stats = computeContentStats()) {
 }
 
 export function contentProofLine(stats = computeContentStats()) {
-  return `${stats.provenMissions}/${stats.missions} MISSIONS PROVEN GHOSTABLE`;
+  return `${stats.provenMissions}/${stats.missions} MISSIONS PROVEN GHOSTABLE`
+    + ` · ${stats.modes} MODES · ${stats.tricks} TRICKS`;
+}
+
+/** Corkboard header. Reports the live mode count and the tactical-trick count. */
+export function contentAlmanacLine(stats = computeContentStats()) {
+  return `${stats.modes} MODES · ${stats.tricks} TACTICAL TRICKS`;
 }

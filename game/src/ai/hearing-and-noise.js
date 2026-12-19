@@ -1,5 +1,6 @@
 /** Footstep rings, coin / shutter / flash hooks, and cycling noise maskers. */
 import { CONFIG } from '../config.js';
+import { difficultyNow } from '../core/difficulty.js';
 import { worldToScreen } from '../render/follow-camera.js';
 import { cellAt, footstepRadius, sightIsClear } from '../world/tile-grid.js';
 
@@ -76,6 +77,8 @@ function pushRing(hearing, ring) {
 /** Shared emit. kind is step, guard, coin, shutter or flash. Guard steps are visual only. */
 export function emitNoise(session, x, y, radius, kind, extra = {}) {
   const hearing = session.hearing;
+  const hear = difficultyNow().hearing || 1;
+  if (hear !== 1) radius *= hear;
   if (!hearing || radius <= 0.05) return null;
   const ring = {
     x, y, radius, kind,
@@ -99,6 +102,7 @@ function disturb(guard, x, y, kind) {
   }
   if ((guard.suspicion || 0) < 0.42) guard.suspicion = 0.42;
   guard.grace = CONFIG.suspicion.graceSeconds;
+  guard.heardUnseen = !guard.exposed;
   const idle = guard.state === 'PATROL' || guard.state === 'RETURN' || guard.state === 'DISTRACTED';
   if (idle) {
     guard.state = 'SUSPICIOUS';

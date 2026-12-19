@@ -3,6 +3,7 @@
 import { profileFor } from './guard-types.js';
 import { tickPatrol } from './patrol-routes.js';
 import { segmentHitsBlocker } from './vision-cone.js';
+import { difficultyNow } from '../core/difficulty.js';
 
 function cloneGuard(guard) {
   const copy = { ...guard };
@@ -97,6 +98,17 @@ export function sampleAt(timeline, t) {
   return timeline.samples[index];
 }
 
+/** First forecast time the cone covers the point. 0 if it already does. Null if not within the horizon. */
+export function timeUntilSeen(timeline, world, point) {
+  if (!timeline || !point) return null;
+  if (isPointInConeAt(timeline, world, point, 0)) return 0;
+  for (const sample of timeline.samples) {
+    if (sample.t <= 0) continue;
+    if (isPointInConeAt(timeline, world, point, sample.t)) return sample.t;
+  }
+  return null;
+}
+
 /** If the point is watched now, when does the cone leave it? Null if already clear. */
 export function timeToLookAway(timeline, world, point) {
   if (!isPointInConeAt(timeline, world, point, 0)) return null;
@@ -136,11 +148,150 @@ const STATE_WORD = {
   SUSPICIOUS: 'suspicious',
   INVESTIGATE: 'investigating',
   SEARCH: 'searching',
+  RECOVERING: 'recovering',
   ALERT: 'ALERT',
   RETURN: 'returning',
   DISTRACTED: 'distracted',
   SHOUT: 'shouting',
 };
+
+function angleDelta(a, b) {
+  let diff = a - b;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  return diff;
+}
+
+/** Seconds until a sweeping camera or spot lamp crosses Ruby. Null if nothing shifts inside 6s. */
+export function lightShiftEta(session, world, ruby) {
+  if (!ruby) return null;
+  let best = null;
+  const note = (eta) => {
+    if (eta == null || eta <= 0.05 || eta > 6) return;
+    if (best == null || eta < best) best = eta;
+  };
+  const cycle = difficultyNow().lampCycle || 1;
+  const now = session?.time || 0;
+  for (const cam of session?.cameras || []) {
+    if (!cam || cam.frozen || cam.loopLeft > 0) continue;
+    const dx = ruby.x - cam.x;
+    const dy = ruby.y - cam.y;
+    const dist = Math.hypot(dx, dy);
+    if (dist > (cam.range || 9) + 0.2 || dist < 0.2) continue;
+    const want = Math.atan2(dy, dx);
+    const half = ((cam.coneDeg || 40) * Math.PI) / 180 / 2;
+    const period = cam.period || 5;
+    for (let t = 0.2; t <= 6; t += 0.2) {
+      const sweep = Math.sin((((now + t) + (cam.phase || 0)) * Math.PI * 2) / period * (cycle === 1 ? 1 : cycle)) * 0.5 + 0.5;
+      const facing = cam.base + cam.winLo + sweep * ((cam.winHi ?? 0) - (cam.winLo ?? 0));
+      if (Math.abs(angleDelta(want, facing)) <= half) {
+        note(t);
+        break;
+      }
+    }
+  }
+  (world?.lights || []).forEach((light, index) => {
+    if (!light || light.type !== 'spot' || light.suppressed) return;
+    const lx = (light.col ?? 0) + 0.5;
+    const ly = (light.row ?? 0) + 0.5;
+    const dx = ruby.x - lx;
+    const dy = ruby.y - ly;
+    const dist = Math.hypot(dx, dy);
+    const reach = light.radius || 4;
+    if (dist > reach || dist < 0.2) return;
+    const want = Math.atan2(dy, dx);
+    for (let t = 0.3; t <= 6; t += 0.3) {
+      const scaled = (now + t) * (cycle === 1 ? 1 : cycle);
+      const sweep = Math.sin(scaled * 0.55 + index * 1.7) * 0.55;
+      const aim = -Math.PI / 2 + (index % 2 === 0 ? -0.35 : 0.42) + sweep;
+      if (Math.abs(angleDelta(want, aim)) <= 0.36) {
+        note(t);
+        break;
+      }
+    }
+  });
+  return best;
+}
+
+/**
+ * Highest-priority predictive cues for the world labels.
+ * At most four. Does not move guards.
+ */
+export function predictiveCues(session, world) {
+  const ruby = session?.ruby;
+  if (!ruby || ruby.x == null) return [];
+  const cues = [];
+  const point = { x: ruby.x, y: ruby.y };
+  const concealed = !!(ruby.hidden || ruby.inShadow || ruby.inDarkness);
+  if (concealed) {
+    cues.push({
+      id: 'ruby-shadow',
+      priority: 92,
+      text: 'Ruby · hidden in shadow',
+      worldX: ruby.x,
+      worldY: ruby.y + 0.85,
+    });
+  }
+  for (const guard of session.cast || []) {
+    if (guard.mind !== 'guard' || guard.x == null) continue;
+    const timeline = forecastFor(session, guard);
+    const name = String(guard.name || 'Guard').split(' ')[0];
+    if (timeline) {
+      const now = isPointInConeAt(timeline, world, point, 0);
+      if (now && concealed) {
+        cues.push({
+          id: `miss-${guard.id}`,
+          priority: 96,
+          text: 'Near miss · shadow saved you',
+          worldX: ruby.x,
+          worldY: ruby.y - 0.35,
+        });
+      } else if (!now) {
+        const eta = timeUntilSeen(timeline, world, point);
+        if (eta != null && eta > 0.05 && eta <= 6) {
+          cues.push({
+            id: `seen-${guard.id}`,
+            priority: 90 - eta,
+            text: `${name} · wary · sees you in ${eta.toFixed(1)} s`,
+            worldX: guard.x,
+            worldY: guard.y,
+          });
+        }
+      } else {
+        const away = timeToLookAway(timeline, world, point);
+        if (away != null && away > 0.05 && away <= 6) {
+          cues.push({
+            id: `shadow-${guard.id}`,
+            priority: 84,
+            text: `this shadow in ${away.toFixed(1)} s`,
+            worldX: ruby.x,
+            worldY: ruby.y - 0.55,
+          });
+        }
+      }
+    }
+    if (guard.heardUnseen && !guard.exposed) {
+      cues.push({
+        id: `heard-${guard.id}`,
+        priority: 88,
+        text: 'heard, not seen',
+        worldX: guard.x,
+        worldY: guard.y,
+      });
+    }
+  }
+  const shift = lightShiftEta(session, world, ruby);
+  if (shift != null) {
+    cues.push({
+      id: 'light-shift',
+      priority: 80,
+      text: `light shifts in ${shift.toFixed(1)} s`,
+      worldX: ruby.x + 0.7,
+      worldY: ruby.y,
+    });
+  }
+  return cues.sort((a, b) => b.priority - a.priority).slice(0, 4);
+}
 
 /** DEVELOP & DEDUCE: patrol loop length from the real route + waits. */
 export function loopSeconds(guard) {

@@ -8,6 +8,7 @@ import { announceRadio, linkRadio, pulseAlert, registerNearMiss, reinforcementsD
 import { profileFor, suspicionFill } from './guard-types.js';
 import { ensureDestination, nearestWaypoint, stepToward, tickPatrol } from './patrol-routes.js';
 import { castCone, sightOnRuby } from './vision-cone.js';
+import { noteGuardSight, openRecovery, tickGuardRecovery } from '../systems/guard-recovery.js';
 
 const BARK = {
   suspicious: GUARD_BARKS.suspicious,
@@ -254,11 +255,13 @@ function sense(guard, guards, session, world, profile, dt) {
   const seen = guard.looking
     ? sightOnRuby(world.tiles, guard, ruby, angle, range)
     : { hit: false, distance: 99, inner: false };
+  const mods = difficultyNow();
   if (seen.hit) {
     const fill = suspicionFill(guard, ruby, profile, seen.distance, seen.inner, lightAtRuby(world, ruby));
     guard.suspicion = Math.min(1, guard.suspicion + fill * (dazzled ? 0.15 : 1) * dt);
-    guard.grace = CONFIG.suspicion.graceSeconds;
+    guard.grace = CONFIG.suspicion.graceSeconds * (mods.forgiving ? 1.4 : 1);
     remember(guard, ruby);
+    noteGuardSight(guard, ruby, true, session.time || 0);
     if (!guard.wasInCone) {
       guard.coneFlash = 0.12;
       nudgeToward(guard, ruby);
@@ -277,7 +280,8 @@ function sense(guard, guards, session, world, profile, dt) {
     if (guard.grace > 0) guard.grace -= dt;
     else {
       const floor = guard.raised > 0 ? 0.2 : 0;
-      guard.suspicion = Math.max(floor, guard.suspicion - CONFIG.suspicion.decayPerSec * dt);
+      const decay = CONFIG.suspicion.decayPerSec * (mods.forgiving ? 1.35 : 1);
+      guard.suspicion = Math.max(floor, guard.suspicion - decay * dt);
     }
   }
   if (!seen.hit && guard.exposed && guard.suspicion >= CONFIG.alert.nearMissSuspicion && guard.suspicion < 1 && guard.state !== 'ALERT') {
@@ -327,6 +331,33 @@ function checkHiding(guard, session, world) {
   return false;
 }
 
+function stepRecovery(guard, guards, session, world, profile, dt, seen) {
+  if (!guard.recovery) return false;
+  const ruby = session.ruby;
+  if (seen && guard.suspicion >= 1) {
+    guard.recovery = null;
+    guard.giveUpTimer = 0;
+    enterAlert(guard, guards, session, ruby);
+    return true;
+  }
+  tickGuardRecovery(guard, dt, seen);
+  if (!guard.recovery) return false;
+  const spot = guard.lastSeen || guard.stimulus || { x: guard.x, y: guard.y };
+  const speed = guard.walkSpeed || profile.walk || 0;
+  if (guard.state === 'SEARCH' && speed > 0) {
+    ensureDestination(guard, world, spot.x, spot.y, 'recover');
+    stepToward(guard, world, dt, speed * 1.05);
+  } else {
+    guard.moving = false;
+    guard.nav = null;
+    faceToward(guard, spot.x, spot.y, dt, 2.2);
+  }
+  setIcon(guard, '?', session);
+  guard.bark = guard.barkLife > 0.2 ? guard.bark : 'Where did they go?';
+  if (!(guard.barkLife > 0.2)) guard.barkLife = 1.6;
+  return true;
+}
+
 function stepPatrol(guard, session, world, profile, dt, seen) {
   if (seen && guard.suspicion >= 1) return 'alert';
   if (guard.suspicion >= CONFIG.suspicion.investigateAt) {
@@ -355,6 +386,7 @@ function takeSummon(guard, session, profile) {
 
 function stepMobile(guard, guards, session, world, profile, dt, seen) {
   const ruby = session.ruby;
+  if (stepRecovery(guard, guards, session, world, profile, dt, seen)) return;
   if (takeSummon(guard, session, profile)) return;
   if (guard.distractUntil > 0) {
     guard.distractUntil -= dt;
@@ -468,6 +500,7 @@ function stepMobile(guard, guards, session, world, profile, dt, seen) {
 }
 
 function stepStaff(guard, guards, session, world, profile, dt, seen) {
+  if (stepRecovery(guard, guards, session, world, profile, dt, seen)) return;
   if (guard.distractUntil > 0) {
     guard.distractUntil -= dt;
     guard.state = 'DISTRACTED';
@@ -521,6 +554,7 @@ function stepStaff(guard, guards, session, world, profile, dt, seen) {
 }
 
 function stepSeated(guard, guards, session, world, profile, dt, seen) {
+  if (stepRecovery(guard, guards, session, world, profile, dt, seen)) return;
   guard.moving = false;
   if (!guard.looking) {
     guard.facing = (guard.baseFacing || 0) + 1.05;
@@ -605,7 +639,11 @@ export function updateGuardMinds(session, world, dt) {
     const profile = profileFor(guard);
     if (guard.type === 'seated') updateSudoku(guard, profile, dt);
     else guard.looking = true;
+    const wasExposed = !!guard.exposed;
     const seen = sense(guard, guards, session, world, profile, dt);
+    if (!seen && wasExposed && guard.state !== 'ALERT' && (guard.spotPeak || 0) >= 0.5) {
+      openRecovery(guard, session.time || 0);
+    }
     if (guard.type === 'staff') stepStaff(guard, guards, session, world, profile, dt, seen);
     else if (guard.type === 'seated' || (guard.walkSpeed || 0) <= 0) stepSeated(guard, guards, session, world, profile, dt, seen);
     else stepMobile(guard, guards, session, world, profile, dt, seen);
@@ -613,6 +651,9 @@ export function updateGuardMinds(session, world, dt) {
     footCell(guard, world);
     refreshCone(guard, world, profile, !session.headless);
     skipIfStuck(guard);
+    if (difficultyNow().ghostBust && !session.busted && (guard.exposed || guard.state === 'ALERT')) {
+      bust(session, guard);
+    }
     if (session.smoke && guard.blocked > 2.5 && !guard.blockedLogged) {
       guard.blockedLogged = true;
       console.error(`guard ${guard.id} stuck in ${guard.state} at ${guard.x.toFixed(1)},${guard.y.toFixed(1)}`);

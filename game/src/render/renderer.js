@@ -19,6 +19,8 @@ import { drawEtaPills, drawPatrolOverlays } from '../ui/patrol-overlays.js';
 import { drawEventTicker } from '../ui/event-ticker.js';
 import { drawGhostRouteChips, drawGhostRouteOverlay, drawTacticalHeader } from '../ui/ghost-route-overlay.js';
 import { drawDetectionHud, drawDetectionRecoveryUi, drawLastSeenMarkers } from '../ui/detection-recovery.js';
+import { drawBlackoutFloor, drawBlackoutLabels, drawBlackoutTeach } from '../systems/lamp-blackout.js';
+import { drawMoveCostFloat } from '../ui/next-move-advisor.js';
 import { worldToScreen } from './follow-camera.js';
 import {
   collectWorldLabels,
@@ -154,6 +156,7 @@ export function createDebugRenderer(ctx, canvas) {
         }
         people.sort((a, b) => a.py - b.py);
         drawHearingFloor(ctx, session);
+        drawBlackoutFloor(ctx, session);
         drawSneakRoute(ctx, session);
         drawCameraCones(ctx, session);
         paintCones(ctx, session, time);
@@ -165,6 +168,7 @@ export function createDebugRenderer(ctx, canvas) {
         for (const actor of people) paintOverheadIcon(ctx, actor);
         drawNpcGags(ctx, session, time);
         drawGadgetWorld(ctx, session, frame.input, time);
+        if (!frame.hideChrome) drawBlackoutLabels(ctx, session);
         drawCameraBodies(ctx, session);
         drawHearingChrome(ctx, session, frame);
         drawAlertNet(ctx, session);
@@ -197,6 +201,7 @@ export function createDebugRenderer(ctx, canvas) {
       }
       if (!frame.hideChrome) {
         drawCameraHud(ctx, world, frame);
+        drawBlackoutTeach(ctx, session);
         drawViewfinderChrome(ctx, session, time);
         drawPhotoChrome(ctx, session, time);
         drawEarpiece(ctx, session);
@@ -214,6 +219,7 @@ export function createDebugRenderer(ctx, canvas) {
           drawTacticalHeader(ctx, session, world);
         }
         drawWatchPanel(ctx, session, world, frame.save);
+        drawMoveCostFloat(ctx, session);
         drawEventTicker(ctx, session);
         drawDetectionRecoveryUi(ctx, session, world, (wx, wy) => worldToScreen(session.camera, wx, wy), time);
         if (!session.busted) drawDetectionHud(ctx, session);
