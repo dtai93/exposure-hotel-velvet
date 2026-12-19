@@ -107,10 +107,41 @@ function paintDossier(ctx, report, stats) {
     const cy = 390 + Math.floor(i / 2) * 78;
     ctx.beginPath();
     ctx.arc(cx, cy, 22, 0, Math.PI * 2);
-    ctx.fillStyle = on ? '#f4c97a' : 'rgba(255,255,255,0.06)';
+    if (on) {
+      const metal = ctx.createRadialGradient(cx - 7, cy - 8, 2, cx + 2, cy + 4, 24);
+      metal.addColorStop(0, '#fff8dc');
+      metal.addColorStop(0.4, '#f6c445');
+      metal.addColorStop(0.76, '#d89a22');
+      metal.addColorStop(1, '#8a5a12');
+      ctx.fillStyle = metal;
+    } else ctx.fillStyle = 'rgba(255,255,255,0.06)';
     ctx.fill();
+    if (on) {
+      ctx.save();
+      ctx.globalAlpha = 0.42;
+      ctx.fillStyle = '#fff6d0';
+      ctx.beginPath();
+      for (let k = 0; k < 8; k += 1) {
+        const ang = -Math.PI / 2 + (k * Math.PI) / 4;
+        const rad = k % 2 === 0 ? 9 : 3.6;
+        const sx = cx + Math.cos(ang) * rad;
+        const sy = cy + Math.sin(ang) * rad;
+        if (k === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(cx - 4, cy - 5, 10, Math.PI * 1.15, Math.PI * 1.75);
+      ctx.stroke();
+    }
     ctx.lineWidth = 2;
     ctx.strokeStyle = on ? '#fff4d2' : 'rgba(255,255,255,0.2)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 22, 0, Math.PI * 2);
     ctx.stroke();
     setFont(ctx, 800, 10, MONO);
     ctx.textAlign = 'center';
@@ -272,7 +303,11 @@ export function createResultsScreen({ ctx, input, save, onNext, onRetry, onAlbum
       if (!report || !world) return;
       const dpr = ctx.canvas.width / CONFIG.logicalWidth;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = '#070b16';
+      const bg = ctx.createLinearGradient(0, 0, 0, CONFIG.logicalHeight);
+      bg.addColorStop(0, '#241438');
+      bg.addColorStop(0.5, '#2a1828');
+      bg.addColorStop(1, '#140e18');
+      ctx.fillStyle = bg;
       ctx.fillRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
       const stats = dossierOf(report, route);
       const lines = narrativeLines(report, stats);
@@ -287,7 +322,7 @@ export function createResultsScreen({ ctx, input, save, onNext, onRetry, onAlbum
       ctx.moveTo(36, 68);
       ctx.lineTo(876, 68);
       ctx.stroke();
-      fillRound(ctx, 36, 80, 840, 400, 8, '#0d1428');
+      fillRound(ctx, 36, 80, 840, 400, 8, '#1a1230');
       paintRouteReplay(ctx, world, route, 36, 80, 840, 400, report.ghost, { noir: true, beats: route?.beats });
       paintLightTimeline(ctx, route, report, 36, 492, 840, 32);
       setFont(ctx, 700, 11, MONO);

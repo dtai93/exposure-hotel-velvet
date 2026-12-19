@@ -234,11 +234,11 @@ function paintFountainRim(ctx, box, time) {
   const y = box.y + 6;
   const w = box.w - 12;
   const h = box.h - 12;
-  ctx.strokeStyle = '#efe6d4';
+  ctx.strokeStyle = '#f3e6d0';
   ctx.lineWidth = 5;
   traceRound(ctx, x, y, w, h, 10);
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+  ctx.strokeStyle = '#e5b85c';
   ctx.lineWidth = 1.2;
   traceRound(ctx, x + 2, y + 2, w - 4, h - 4, 8);
   ctx.stroke();
@@ -327,8 +327,8 @@ function paintBody(ctx, world, body, time, layerA, layerB) {
   const cy = box.y + box.h / 2;
   ctx.save();
   clipBody(ctx, body);
-  const shallow = style === 'hottub' ? '#147888' : style === 'fountain' ? '#3ec4d4' : '#2ec4d0';
-  const deep = style === 'hottub' ? '#06343e' : style === 'fountain' ? '#127888' : '#08345c';
+  const shallow = style === 'hottub' ? '#1aa8c0' : style === 'fountain' ? '#2ed8e8' : '#3ad4e4';
+  const deep = style === 'hottub' ? '#0a6070' : style === 'fountain' ? '#18a0c4' : '#1498c0';
   ctx.fillStyle = shallow;
   ctx.fillRect(box.x, box.y, box.w, box.h);
   if (style === 'pool') paintPoolFloor(ctx, box, world.id === 4 && box.w > 400);

@@ -37,6 +37,26 @@ export const COLORS = {
   pipEmpty: '#3A3440',
 };
 
+/** Jewel accent per floor. Almanac cards and header pills only. */
+export const FLOOR_ACCENTS = {
+  1: '#e0b15a',
+  2: '#e5b85c',
+  3: '#e07a3a',
+  4: '#2ec8d8',
+  5: '#d42c44',
+  6: '#e5c56a',
+  7: '#a82844',
+  8: '#1fa86a',
+  9: '#3ecfc4',
+  10: '#e08a6a',
+  11: '#4aa3e8',
+  12: '#b06ad4',
+  13: '#e8a040',
+  14: '#c42838',
+  15: '#3a6ec8',
+  16: '#3a4ad4',
+};
+
 /** Logical 1280×720. Scale by canvas/1280 when the backbuffer is not that size. */
 export function layoutFor(width = 1280) {
   const s = width / 1280;

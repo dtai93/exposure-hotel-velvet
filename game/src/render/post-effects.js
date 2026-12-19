@@ -1,7 +1,7 @@
 import { CONFIG } from '../config.js';
 import { playfield } from './playfield.js';
 
-const WARMTH = { 1: 0.015, 2: 0.012, 3: 0.015, 4: 0.012, 5: 0.02, 6: 0.015 };
+const WARMTH = { 1: 0.02, 2: 0.035, 3: 0.028, 4: 0.03, 5: 0.03, 6: 0.028 };
 
 function buildGrain() {
   const canvas = document.createElement('canvas');
@@ -30,7 +30,7 @@ function buildVignette() {
   const gradient = ctx.createRadialGradient(640, 349, 180, 640, 349, 620);
   gradient.addColorStop(0, 'rgba(0,0,0,0)');
   gradient.addColorStop(0.72, 'rgba(0,0,0,0)');
-  gradient.addColorStop(1, 'rgba(0,0,0,0.22)');
+  gradient.addColorStop(1, 'rgba(12, 8, 28, 0.16)');
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   return canvas;
@@ -44,7 +44,7 @@ export function createPostEffects() {
   return {
     apply(ctx, world, time) {
       const field = playfield();
-      const warm = WARMTH[world.id] ?? 0.02;
+      const warm = WARMTH[world.id] ?? 0.028;
       const shiftX = Math.floor((time * 37) % 128);
       const shiftY = Math.floor((time * 19) % 128);
       ctx.save();

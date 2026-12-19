@@ -39,16 +39,16 @@ function paintFolds(ctx, look, sway) {
 }
 
 export function paintShadows(ctx, actor, scale, look) {
-  const wide = (look.gown === 'huge' ? 15 : look.hat === 'huge' ? 12.5 : look.broad ? 12.2 : 10.4) * scale;
+  const wide = (look.gown === 'huge' ? 16.4 : look.hat === 'huge' ? 13.6 : look.broad ? 13.2 : 11.4) * scale;
   ctx.save();
-  ctx.translate(actor.px, actor.py + 2.1 * scale);
-  ctx.fillStyle = 'rgba(8, 5, 12, 0.2)';
+  ctx.translate(actor.px, actor.py + 2.4 * scale);
+  ctx.fillStyle = 'rgba(18, 10, 28, 0.46)';
   ctx.beginPath();
-  ctx.ellipse(0, 1.5 * scale, Math.max(2, wide * 1.02), Math.max(1, wide * 0.36), 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 1.6 * scale, Math.max(2.4, wide * 1.08), Math.max(1.2, wide * 0.4), 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = 'rgba(8, 5, 12, 0.38)';
+  ctx.fillStyle = 'rgba(18, 10, 28, 0.72)';
   ctx.beginPath();
-  ctx.ellipse(0, 0.35 * scale, Math.max(1.4, wide * 0.58), Math.max(0.7, wide * 0.2), 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0.3 * scale, Math.max(1.6, wide * 0.62), Math.max(0.9, wide * 0.22), 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
@@ -104,7 +104,7 @@ export function paintTorso(ctx, look, gait, light) {
     traceCoat(ctx, sway * 0.2, { ...look, flare: false, broad: false });
     litFill(ctx, 0, 0, 12, 8, light, tintHex(look.top, 0.04), look.shade);
     ctx.fill();
-    ink(ctx, 0.65);
+    ink(ctx, 0.82);
     return;
   }
   if (look.robe) {
@@ -120,7 +120,7 @@ export function paintTorso(ctx, look, gait, light) {
   traceCoat(ctx, sway, look);
   litFill(ctx, 0, 1, 14, 9, light, look.top, look.shade);
   ctx.fill();
-  ink(ctx, 0.68);
+  ink(ctx, 0.86);
   paintFolds(ctx, look, sway);
   if (look.flare && !look.fur) {
     fillEllipse(ctx, 0, -4.7, 3.1, 2.3, light, look.skin, shadeHex(look.skin, 0.18), 0);
@@ -151,6 +151,14 @@ export function paintTorso(ctx, look, gait, light) {
     ctx.lineTo(1.15, -2.6);
     ctx.closePath();
     ctx.fill();
+  }
+  if (look.badge) {
+    ctx.fillStyle = '#f2c14a';
+    ctx.fillRect(-9.2, -5.2, 4.4, 2.2);
+    ctx.fillRect(4.8, -5.2, 4.4, 2.2);
+    ctx.fillStyle = '#fff6d0';
+    ctx.fillRect(-8.6, -5.0, 1.3, 0.8);
+    ctx.fillRect(5.4, -5.0, 1.3, 0.8);
   }
   if (look.collar || look.camera || look.badge || look.tie) {
     ctx.strokeStyle = look.camera ? 'rgba(255, 246, 230, 0.9)' : (look.collar || 'rgba(255, 246, 230, 0.82)');
@@ -343,13 +351,13 @@ export function paintRim(ctx, light, look) {
   const ang = Math.atan2(light.y, light.x);
   const radius = look.broad ? 14.8 : look.camera ? 13.5 : 13.05;
   ctx.lineCap = 'round';
-  ctx.strokeStyle = 'rgba(255, 226, 180, 0.8)';
-  ctx.lineWidth = 1.2;
+  ctx.strokeStyle = 'rgba(255, 214, 120, 0.95)';
+  ctx.lineWidth = 1.45;
   ctx.beginPath();
   ctx.arc(0, -1.35, radius, ang - 0.7, ang + 0.7);
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(176, 210, 255, 0.52)';
-  ctx.lineWidth = 1.05;
+  ctx.strokeStyle = 'rgba(64, 210, 255, 0.82)';
+  ctx.lineWidth = 1.25;
   ctx.beginPath();
   ctx.arc(0, -1.35, radius, ang + Math.PI - 0.48, ang + Math.PI + 0.48);
   ctx.stroke();

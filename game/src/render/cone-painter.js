@@ -7,13 +7,13 @@ function worldX(x) { return x * S; }
 function worldY(y) { return TOP + y * S; }
 
 const RGB = {
-  calm: [255, 90, 110],
-  suspicious: [255, 179, 64],
-  alert: [255, 42, 58],
-  camera: [198, 226, 255],
-  cctv: [120, 220, 255],
-  staff: [196, 140, 150],
-  frozen: [180, 188, 196],
+  calm: [255, 196, 64],
+  suspicious: [255, 72, 86],
+  alert: [232, 32, 64],
+  camera: [220, 248, 255],
+  cctv: [32, 236, 255],
+  staff: [255, 186, 88],
+  frozen: [186, 206, 220],
 };
 
 function rgba(rgb, alpha) {

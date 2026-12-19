@@ -162,20 +162,20 @@ export function paintCamera(ctx, actor, time) {
   const lx = x + (aim ? 1.5 : 1.6);
   ctx.beginPath();
   ctx.arc(lx, y + 0.2, aim ? 2.15 : 1.7, 0, Math.PI * 2);
-  ctx.fillStyle = '#d5dde6';
+  ctx.fillStyle = '#7ef4ff';
   ctx.fill();
   ink(ctx, 0.55);
   ctx.beginPath();
   ctx.arc(lx, y + 0.2, aim ? 1.15 : 0.85, 0, Math.PI * 2);
-  ctx.fillStyle = '#121418';
+  ctx.fillStyle = '#063038';
   ctx.fill();
   ctx.strokeStyle = '#e6c56a';
   ctx.lineWidth = 0.7;
   ctx.beginPath();
   ctx.arc(lx, y + 0.2, aim ? 2.15 : 1.7, 0, Math.PI * 2);
   ctx.stroke();
-  const glint = 0.55 + 0.45 * Math.abs(Math.sin((time || 0) * 4));
-  ctx.fillStyle = `rgba(255,255,255,${glint})`;
+  const glint = 0.65 + 0.35 * Math.abs(Math.sin((time || 0) * 4));
+  ctx.fillStyle = `rgba(210, 255, 255, ${glint})`;
   ctx.fillRect(lx - 0.45, y - 0.85, 1.15, 1.15);
   if (aim) {
     ctx.fillStyle = 'rgba(186, 220, 255, 0.85)';

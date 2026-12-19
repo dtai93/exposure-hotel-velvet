@@ -40,6 +40,7 @@ import { createLightingCompositor } from './lighting-compositor.js';
 import { createMaterialBakery } from './material-bakery.js';
 import { createPostEffects } from './post-effects.js';
 import { createWaterSurface } from './water-surface.js';
+import { paintPropLift } from './prop-painter.js';
 
 const S = CONFIG.tileSize;
 const TOP = CONFIG.hudTop;
@@ -129,7 +130,7 @@ export function createDebugRenderer(ctx, canvas) {
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
       ctx.clearRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
-      ctx.fillStyle = '#0d1428';
+      ctx.fillStyle = '#161028';
       ctx.fillRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
       const baked = bakery.canvasFor(world);
       const shake = shakeOffset(session, time);
@@ -154,6 +155,10 @@ export function createDebugRenderer(ctx, canvas) {
         for (const actor of [session.ruby, ...session.cast]) placeActor(actor, alpha);
       }
       lighting.composite(ctx, world, time);
+      ctx.save();
+      ctx.translate(0, TOP);
+      paintPropLift(ctx, world);
+      ctx.restore();
       if (session?.ruby?.aiming) refreshPreview(session, world);
       if (session) {
         paintConeFills(ctx, session, time);

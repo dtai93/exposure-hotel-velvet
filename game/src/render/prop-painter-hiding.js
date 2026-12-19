@@ -1,13 +1,19 @@
 import { TILE, at } from './material-floors.js';
-import { traceRound, groundShadow } from './prop-painter.js';
+import { traceRound, groundShadow, scaleAbout, propInk } from './prop-painter.js';
 
 /** Tall walnut armoire. The dark centre gap is the way in. */
 export function paintArmoire(ctx, col, row) {
+  const cx = (col + 0.5) * TILE;
+  const cy = (row + 0.5) * TILE;
+  scaleAbout(ctx, cx, cy, 1.28, () => paintArmoireBody(ctx, col, row));
+}
+
+function paintArmoireBody(ctx, col, row) {
   const x = col * TILE + 2;
   const y = row * TILE + 1;
   const w = TILE - 4;
   const h = TILE - 2;
-  groundShadow(ctx, x, y, w, h, 0.42);
+  groundShadow(ctx, x, y, w, h, 0.48);
   const wood = ctx.createLinearGradient(x, y, x + w, y);
   wood.addColorStop(0, '#7a5340');
   wood.addColorStop(0.18, '#4a2e1e');
@@ -17,9 +23,10 @@ export function paintArmoire(ctx, col, row) {
   traceRound(ctx, x, y, w, h, 2);
   ctx.fillStyle = wood;
   ctx.fill();
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = '#0c0806';
+  ctx.strokeStyle = '#f0d48a';
+  ctx.lineWidth = 1.2;
   ctx.stroke();
+  propInk(ctx, 1.65);
   ctx.fillStyle = '#e6c56a';
   ctx.fillRect(x + 2, y + 2, w - 4, 2.2);
   ctx.fillStyle = '#3d2818';
@@ -36,9 +43,9 @@ export function paintArmoire(ctx, col, row) {
 }
 
 const DRAPE = {
-  emerald: ['#145c40', '#1e8a5c', '#08281c'],
+  emerald: ['#1c7c4a', '#2ea866', '#0e4a30'],
   ivory: ['#f6f1e6', '#e7dcc8', '#b7a88c'],
-  burgundy: ['#7a2844', '#a83858', '#3c1424'],
+  burgundy: ['#a82844', '#e24a62', '#6e1830'],
   blush: ['#ffd0e0', '#f08aaa', '#a85870'],
   navy: ['#dfe4f4', '#f7f4ee', '#8ea0c8'],
 };
@@ -49,6 +56,12 @@ export function paintDrapeSpan(ctx, col, row, cols, tone = 'emerald') {
     paintDrape(ctx, col, row, tone);
     return;
   }
+  const cx = (col + cols / 2) * TILE;
+  const cy = (row + 0.5) * TILE;
+  scaleAbout(ctx, cx, cy, 1.22, () => paintDrapeSpanBody(ctx, col, row, cols, tone));
+}
+
+function paintDrapeSpanBody(ctx, col, row, cols, tone) {
   const [mid, light, deep] = DRAPE[tone] || DRAPE.emerald;
   const x = col * TILE + 1;
   const y = row * TILE + 1;
@@ -74,10 +87,22 @@ export function paintDrapeSpan(ctx, col, row, cols, tone = 'emerald') {
   panel(x + pw + gap, true);
   ctx.fillStyle = 'rgba(6, 4, 8, 0.9)';
   ctx.fillRect(x + pw, y + 6, gap, h - 8);
+  ctx.strokeStyle = '#120a1c';
+  ctx.lineWidth = 1.45;
+  ctx.strokeRect(x, y, w, h);
+  ctx.strokeStyle = '#f0d48a';
+  ctx.lineWidth = 1.2;
+  ctx.strokeRect(x + 1.2, y + 1.2, w - 2.4, h - 2.4);
 }
 
 /** Parted curtain. The dark slit marks a hiding spot. */
 export function paintDrape(ctx, col, row, tone = 'emerald') {
+  const cx = (col + 0.5) * TILE;
+  const cy = (row + 0.5) * TILE;
+  scaleAbout(ctx, cx, cy, 1.24, () => paintDrapeBody(ctx, col, row, tone));
+}
+
+function paintDrapeBody(ctx, col, row, tone) {
   const [mid, light, deep] = DRAPE[tone] || DRAPE.emerald;
   const x = col * TILE + 1;
   const y = row * TILE + 1;
@@ -109,8 +134,11 @@ export function paintDrape(ctx, col, row, tone = 'emerald') {
   panel(x + pw + gap, true);
   ctx.fillStyle = 'rgba(6, 4, 8, 0.88)';
   ctx.fillRect(x + pw, y + 7, gap, h - 11);
-  ctx.strokeStyle = '#e6c56a';
-  ctx.lineWidth = 1.1;
+  ctx.strokeStyle = '#120a1c';
+  ctx.lineWidth = 1.35;
+  ctx.strokeRect(x + 0.5, y + 3.5, w - 1, h - 4);
+  ctx.strokeStyle = '#f0d48a';
+  ctx.lineWidth = 1.25;
   ctx.beginPath();
   ctx.arc(x + pw * 0.45, y + h * 0.62, 3, 0.5, Math.PI - 0.3);
   ctx.stroke();
@@ -143,6 +171,7 @@ export function paintHideMarks(ctx, world) {
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate(Math.PI / 4);
+      ctx.scale(1.28, 1.28);
       ctx.fillStyle = 'rgba(0,0,0,0.4)';
       ctx.fillRect(-3.5, -2.6, 8.2, 8.2);
       ctx.fillStyle = '#b8893e';

@@ -88,18 +88,25 @@ function cellsWith(world, key) {
 
 const MARBLE = {
   2: {
-    base: '#f3d7a4',
-    cloud: 'rgba(244, 201, 122, 0.1)',
-    mist: 'rgba(255, 236, 200, 0.16)',
-    vein: 'rgba(122, 78, 40, 0.5)',
-    gold: 'rgba(196, 140, 48, 0.72)',
+    base: '#e8d5b0',
+    cloud: 'rgba(217, 190, 140, 0.42)',
+    mist: 'rgba(255, 244, 214, 0.32)',
+    vein: 'rgba(160, 108, 42, 0.42)',
+    gold: 'rgba(201, 156, 74, 0.92)',
   },
   6: {
-    base: '#f8f5ef',
-    cloud: 'rgba(162, 170, 178, 0.13)',
-    mist: 'rgba(255, 253, 250, 0.2)',
-    vein: 'rgba(148, 156, 164, 0.32)',
-    gold: 'rgba(190, 164, 108, 0.4)',
+    base: '#f4e6d4',
+    cloud: 'rgba(214, 168, 120, 0.22)',
+    mist: 'rgba(255, 248, 236, 0.26)',
+    vein: 'rgba(150, 96, 52, 0.32)',
+    gold: 'rgba(201, 156, 74, 0.62)',
+  },
+  10: {
+    base: '#f6d4c4',
+    cloud: 'rgba(232, 140, 112, 0.22)',
+    mist: 'rgba(255, 236, 220, 0.26)',
+    vein: 'rgba(168, 84, 64, 0.34)',
+    gold: 'rgba(212, 156, 64, 0.75)',
   },
 };
 
@@ -273,8 +280,16 @@ function paintOilStains(ctx, world, cells, seed) {
 }
 
 function paintConcrete(ctx, world, cells, seed) {
-  const cool = world.id !== 3;
-  ctx.fillStyle = cool ? '#656e76' : '#8a827a';
+  if (world.id === 14) {
+    paintLongPlanks(ctx, seed, false);
+    ctx.fillStyle = 'rgba(176, 28, 42, 0.18)';
+    ctx.fillRect(0, 0, MAP_W, MAP_H);
+    return;
+  }
+  const wine = world.id === 7;
+  const pad = world.id === 11;
+  const cool = false;
+  ctx.fillStyle = wine ? '#7a3044' : pad ? '#d7c4a4' : '#8d7464';
   ctx.fillRect(0, 0, MAP_W, MAP_H);
   for (let i = 0; i < 16; i += 1) {
     const cell = cells[(hash01(i, seed, 1) * cells.length) | 0];
@@ -284,8 +299,8 @@ function paintConcrete(ctx, world, cells, seed) {
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
     const light = hash01(i, seed, 3) > 0.5;
     g.addColorStop(0, light
-      ? (cool ? 'rgba(186, 198, 208, 0.16)' : 'rgba(236, 228, 216, 0.14)')
-      : (cool ? 'rgba(28, 32, 36, 0.2)' : 'rgba(48, 40, 32, 0.16)'));
+      ? (wine ? 'rgba(232, 120, 130, 0.2)' : pad ? 'rgba(255, 236, 200, 0.22)' : 'rgba(236, 210, 180, 0.18)')
+      : (wine ? 'rgba(48, 12, 20, 0.22)' : 'rgba(48, 32, 24, 0.16)'));
     g.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.beginPath();
@@ -295,8 +310,8 @@ function paintConcrete(ctx, world, cells, seed) {
   paintAggregate(ctx, cells, seed, cool);
   if (world.id === 1) paintTyreMarks(ctx, seed);
   paintOilStains(ctx, world, cells, seed);
-  const joint = cool ? 'rgba(28, 32, 36, 0.55)' : 'rgba(48, 42, 36, 0.4)';
-  const jointHi = cool ? 'rgba(210, 218, 224, 0.16)' : 'rgba(255,255,255,0.12)';
+  const joint = wine ? 'rgba(40, 12, 18, 0.45)' : pad ? 'rgba(40, 90, 110, 0.35)' : 'rgba(72, 42, 28, 0.4)';
+  const jointHi = wine ? 'rgba(232, 160, 120, 0.2)' : 'rgba(255, 220, 160, 0.22)';
   for (let x = TILE * 8; x < MAP_W; x += TILE * 8) {
     ctx.fillStyle = joint;
     ctx.fillRect(x, 0, 2, MAP_H);
@@ -339,9 +354,10 @@ function paintMarble(ctx, world, _cells, seed) {
   if (world.id === 2) {
     ctx.save();
     ctx.globalCompositeOperation = 'soft-light';
-    ctx.fillStyle = 'rgba(255, 252, 246, 0.38)';
+    ctx.fillStyle = 'rgba(255, 236, 196, 0.46)';
     ctx.fillRect(0, 0, MAP_W, MAP_H);
     ctx.restore();
+    paintBrassInlay(ctx);
   }
   const slab = 64;
   for (let x = 0; x <= MAP_W; x += slab) {
@@ -358,9 +374,29 @@ function paintMarble(ctx, world, _cells, seed) {
   }
 }
 
-/** Rooftop deck: warm limestone pavers, not veined marble. */
+/** Subtle diamond brass inlay. Drawn inside the marble clip. */
+function paintBrassInlay(ctx) {
+  ctx.save();
+  ctx.strokeStyle = 'rgba(201, 156, 74, 0.72)';
+  ctx.lineWidth = 1;
+  const step = 64;
+  for (let y = 0; y < MAP_H; y += step) {
+    for (let x = 0; x < MAP_W; x += step) {
+      ctx.beginPath();
+      ctx.moveTo(x + step / 2, y + 10);
+      ctx.lineTo(x + step - 10, y + step / 2);
+      ctx.lineTo(x + step / 2, y + step - 10);
+      ctx.lineTo(x + 10, y + step / 2);
+      ctx.closePath();
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+/** Rooftop deck: sunlit sandstone pavers, not veined marble. */
 function paintTravertine(ctx, seed) {
-  ctx.fillStyle = '#b7a690';
+  ctx.fillStyle = '#e4c48e';
   ctx.fillRect(0, 0, MAP_W, MAP_H);
   const pw = 104;
   const ph = 52;
@@ -369,9 +405,9 @@ function paintTravertine(ctx, seed) {
     for (let x = -pw; x < MAP_W + pw; x += pw) {
       const sx = x + shift;
       const tone = hash01((sx / pw) | 0, row, seed + 4);
-      const r = 206 + tone * 32;
-      const g = 184 + tone * 28;
-      const b = 156 + tone * 22;
+      const r = 228 + tone * 22;
+      const g = 188 + tone * 24;
+      const b = 128 + tone * 22;
       ctx.fillStyle = `rgb(${r | 0},${g | 0},${b | 0})`;
       ctx.fillRect(sx + 1, y + 1, pw - 2, ph - 2);
       const blot = ctx.createRadialGradient(sx + pw * 0.42, y + ph * 0.4, 2, sx + pw * 0.5, y + ph * 0.5, 26);
@@ -394,19 +430,32 @@ function paintTravertine(ctx, seed) {
 
 function paintStoneFloor(ctx, world, cells, seed) {
   if (world.id === 4) paintTravertine(ctx, seed);
-  else paintMarble(ctx, world, cells, seed);
+  else if (world.id === 13) {
+    paintLongPlanks(ctx, seed, false);
+    const glow = ctx.createLinearGradient(0, 0, 0, MAP_H);
+    glow.addColorStop(0, 'rgba(255, 186, 64, 0.16)');
+    glow.addColorStop(1, 'rgba(255, 140, 40, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, MAP_W, MAP_H);
+  } else paintMarble(ctx, world, cells, seed);
 }
 
 const CARPET = {
-  2: { base: [16, 72, 56], deep: [8, 46, 36], gold: '#d4b06a' },
-  3: { base: [92, 34, 46], deep: [60, 18, 30], gold: '#e2c48a' },
-  4: { base: [44, 34, 62], deep: [28, 20, 44], gold: '#d4b56e' },
-  5: { base: [98, 30, 44], deep: [64, 16, 28], gold: '#e4c490' },
-  6: { base: [26, 38, 74], deep: [14, 22, 48], gold: '#d4bc7a' },
-  13: { base: [72, 18, 36], deep: [42, 8, 22], gold: '#e4b06a' },
-  14: { base: [78, 28, 32], deep: [48, 12, 16], gold: '#c45a4a' },
-  15: { base: [28, 36, 48], deep: [16, 22, 32], gold: '#8aa4c0' },
-  16: { base: [36, 48, 62], deep: [18, 28, 42], gold: '#d4e2ee' },
+  2: { base: [142, 31, 56], deep: [168, 40, 68], gold: '#e5b85c' },
+  3: { base: [196, 92, 48], deep: [232, 140, 72], gold: '#f0d08a' },
+  4: { base: [196, 72, 88], deep: [232, 112, 104], gold: '#f0d08a' },
+  5: { base: [176, 28, 52], deep: [214, 48, 72], gold: '#e5b85c' },
+  6: { base: [42, 58, 148], deep: [78, 98, 196], gold: '#e5c56a' },
+  7: { base: [128, 28, 48], deep: [168, 42, 62], gold: '#e5b85c' },
+  8: { base: [176, 24, 48], deep: [214, 40, 64], gold: '#e5b85c' },
+  9: { base: [24, 140, 142], deep: [56, 196, 186], gold: '#f0d08a' },
+  10: { base: [184, 56, 84], deep: [220, 92, 108], gold: '#e5b85c' },
+  11: { base: [36, 96, 168], deep: [64, 148, 210], gold: '#e5c56a' },
+  12: { base: [104, 36, 140], deep: [150, 64, 186], gold: '#e5c56a' },
+  13: { base: [148, 24, 44], deep: [196, 48, 64], gold: '#e8b04a' },
+  14: { base: [156, 22, 36], deep: [196, 36, 48], gold: '#e08a55' },
+  15: { base: [36, 64, 118], deep: [58, 98, 168], gold: '#e0b45a' },
+  16: { base: [32, 48, 148], deep: [56, 78, 196], gold: '#e8d48a' },
 };
 
 function clampByte(value) {
@@ -505,8 +554,8 @@ function paintCarpet(ctx, world, cells, seed) {
 
 function woodRgb(h, teak) {
   const tone = Math.pow(h, 1.25);
-  if (teak) return [78 + tone * 28, 72 + tone * 24, 64 + tone * 18];
-  return [54 + tone * 32, 32 + tone * 20, 18 + tone * 12];
+  if (teak) return [168 + tone * 36, 118 + tone * 28, 72 + tone * 18];
+  return [122 + tone * 42, 52 + tone * 30, 28 + tone * 16];
 }
 
 function paintGrain(ctx, x, y, w, h, salt, teak) {
@@ -572,7 +621,7 @@ function usesHerringbone(world) {
 }
 
 function paintHerringbone(ctx, seed, boost = 0) {
-  ctx.fillStyle = '#4e301c';
+  ctx.fillStyle = '#7a3b24';
   ctx.fillRect(0, 0, MAP_W, MAP_H);
   const band = 8;
   const span = 26;
@@ -620,7 +669,7 @@ function paintHerringbone(ctx, seed, boost = 0) {
 }
 
 function paintLongPlanks(ctx, seed, teak) {
-  ctx.fillStyle = teak ? '#51483e' : '#4a2e1c';
+  ctx.fillStyle = teak ? '#c49258' : '#7a3b24';
   ctx.fillRect(0, 0, MAP_W, MAP_H);
   const plankH = teak ? 8 : 10;
   let row = 0;
@@ -637,9 +686,96 @@ function paintLongPlanks(ctx, seed, teak) {
   }
 }
 
+/** Casino floor: emerald felt with a ruby diamond nap. */
+function paintEmeraldFelt(ctx, seed) {
+  ctx.fillStyle = '#1f9a5c';
+  ctx.fillRect(0, 0, MAP_W, MAP_H);
+  const step = 28;
+  for (let y = 0; y < MAP_H; y += step) {
+    for (let x = 0; x < MAP_W; x += step) {
+      const flip = hash01(x, y, seed) > 0.5;
+      ctx.fillStyle = flip ? 'rgba(16, 110, 64, 0.35)' : 'rgba(46, 196, 112, 0.18)';
+      ctx.beginPath();
+      ctx.moveTo(x + step / 2, y + 4);
+      ctx.lineTo(x + step - 4, y + step / 2);
+      ctx.lineTo(x + step / 2, y + step - 4);
+      ctx.lineTo(x + 4, y + step / 2);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+  ctx.strokeStyle = 'rgba(168, 32, 52, 0.55)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(18, 18, MAP_W - 36, MAP_H - 36);
+  ctx.strokeStyle = '#e5b85c';
+  ctx.lineWidth = 1.25;
+  ctx.strokeRect(24, 24, MAP_W - 48, MAP_H - 48);
+}
+
+/** Security annex: brushed slate with amber brass seams. */
+function paintSlateDeck(ctx) {
+  const g = ctx.createLinearGradient(0, 0, MAP_W, MAP_H);
+  g.addColorStop(0, '#4a6284');
+  g.addColorStop(0.5, '#3a5274');
+  g.addColorStop(1, '#5a7094');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, MAP_W, MAP_H);
+  ctx.strokeStyle = 'rgba(224, 180, 90, 0.55)';
+  ctx.lineWidth = 1;
+  for (let x = 0; x <= MAP_W; x += 64) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, MAP_H);
+    ctx.stroke();
+  }
+  for (let y = 0; y <= MAP_H; y += 64) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(MAP_W, y);
+    ctx.stroke();
+  }
+}
+
+/** Observatory: royal sapphire terrazzo and brushed gold stars. */
+function paintSapphire(ctx, seed) {
+  ctx.fillStyle = '#243f9a';
+  ctx.fillRect(0, 0, MAP_W, MAP_H);
+  for (let i = 0; i < 420; i += 1) {
+    const x = hash01(i, seed, 2) * MAP_W;
+    const y = hash01(seed, i, 3) * MAP_H;
+    const roll = hash01(i, 9, seed);
+    ctx.fillStyle = roll > 0.72 ? '#e8d48a' : roll > 0.4 ? '#7eb0ff' : '#f4f7ff';
+    ctx.fillRect(x, y, roll > 0.85 ? 2 : 1, roll > 0.85 ? 2 : 1);
+  }
+  ctx.fillStyle = '#f0d78a';
+  for (let i = 0; i < 18; i += 1) {
+    const x = 40 + hash01(i, seed, 11) * (MAP_W - 80);
+    const y = 28 + hash01(seed, i, 12) * (MAP_H - 56);
+    ctx.beginPath();
+    ctx.moveTo(x, y - 5);
+    ctx.lineTo(x + 1.4, y - 1.2);
+    ctx.lineTo(x + 5, y);
+    ctx.lineTo(x + 1.4, y + 1.2);
+    ctx.lineTo(x, y + 5);
+    ctx.lineTo(x - 1.4, y + 1.2);
+    ctx.lineTo(x - 5, y);
+    ctx.lineTo(x - 1.4, y - 1.2);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
 function paintWood(ctx, world, _cells, seed) {
+  if (world.id === 8) {
+    paintEmeraldFelt(ctx, seed);
+    return;
+  }
+  if (world.id === 15) {
+    paintSlateDeck(ctx);
+    return;
+  }
   if (world.id === 4) paintLongPlanks(ctx, seed, true);
-  else if (usesHerringbone(world)) paintHerringbone(ctx, seed, world.id === 2 ? 38 : 0);
+  else if (usesHerringbone(world)) paintHerringbone(ctx, seed, world.id === 2 ? 16 : 0);
   else paintLongPlanks(ctx, seed, false);
   if (world.id === 4) return;
   const sheen = ctx.createLinearGradient(0, 0, MAP_W, MAP_H * 0.65);
@@ -660,13 +796,16 @@ function paintWood(ctx, world, _cells, seed) {
 }
 
 function paintKitchenTile(ctx, world, cells, seed) {
-  ctx.fillStyle = '#c5ced1';
+  const spa = world.id === 9;
+  ctx.fillStyle = spa ? '#b7ece8' : '#f3e2cc';
   ctx.fillRect(0, 0, MAP_W, MAP_H);
   const size = 16;
   for (let y = 0; y < MAP_H; y += size) {
     for (let x = 0; x < MAP_W; x += size) {
       const h = hash01(x, y, seed + 6);
-      ctx.fillStyle = h > 0.93 ? '#d5dee2' : h > 0.78 ? '#e4ebed' : h > 0.4 ? '#eef3f4' : '#f7fafa';
+      ctx.fillStyle = spa
+        ? (h > 0.75 ? '#7ed8e4' : h > 0.4 ? '#3ec8d4' : '#1aa8c4')
+        : (h > 0.93 ? '#f7c9a4' : h > 0.78 ? '#e7a06a' : h > 0.4 ? '#f6ead8' : '#fff6ec');
       ctx.fillRect(x + 1, y + 1, size - 2, size - 2);
       ctx.fillStyle = 'rgba(255,255,255,0.7)';
       ctx.fillRect(x + 1, y + 1, size - 2, 1);
@@ -773,6 +912,10 @@ function paintDiamond(ctx, x, y) {
 }
 
 function paintGrate(ctx, _world, _cells, seed) {
+  if (_world.id === 16) {
+    paintSapphire(ctx, seed);
+    return;
+  }
   const g = ctx.createLinearGradient(0, 0, MAP_W, MAP_H);
   g.addColorStop(0, '#6a7580');
   g.addColorStop(0.5, '#59636e');
@@ -796,15 +939,21 @@ function paintGrate(ctx, _world, _cells, seed) {
 }
 
 function paintWater(ctx, world, cells) {
-  const deep = world.id === 5 ? '#0c4e58' : world.id === 2 ? '#168898' : '#0a6e86';
+  const deep = world.id === 4 ? '#1498c4' : world.id === 2 ? '#18a0c4' : world.id === 9 ? '#14b0c0' : '#0e78a4';
   ctx.fillStyle = deep;
   ctx.fillRect(0, 0, MAP_W, MAP_H);
-  ctx.strokeStyle = 'rgba(220, 245, 245, 0.16)';
-  ctx.lineWidth = 1;
   const minC = Math.min(...cells.map((cell) => cell.col));
   const minR = Math.min(...cells.map((cell) => cell.row));
   const maxC = Math.max(...cells.map((cell) => cell.col));
   const maxR = Math.max(...cells.map((cell) => cell.row));
+  const mosaic = ['#2ed8e8', '#18a0c4', '#7eecf4', '#1490c8'];
+  for (const cell of cells) {
+    const tone = mosaic[(cell.col + cell.row * 2) % mosaic.length];
+    ctx.fillStyle = tone;
+    ctx.fillRect(cell.col * TILE + 1, cell.row * TILE + 1, TILE - 2, TILE - 2);
+  }
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+  ctx.lineWidth = 1;
   for (let col = minC; col <= maxC + 1; col += 1) {
     ctx.beginPath();
     ctx.moveTo(col * TILE, minR * TILE);
@@ -834,7 +983,7 @@ const FLOOR_KEYS = ['c', ':', ',', '_', 't', '=', '~'];
 /** Floors, including the material hidden under props, doors and glass. */
 export function paintFloorMaterials(ctx, world) {
   const seed = world.id * 9973 + 17;
-  ctx.fillStyle = '#161310';
+  ctx.fillStyle = '#1c1424';
   ctx.fillRect(0, 0, MAP_W, MAP_H);
   for (const key of FLOOR_KEYS) {
     const cells = cellsWith(world, key);
@@ -859,7 +1008,7 @@ export function paintFloorMaterials(ctx, world) {
     paint(ctx, world, stray, seed);
     ctx.restore();
   }
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.04)';
+  ctx.fillStyle = 'rgba(22, 27, 68, 0.16)';
   for (const line of world.tiles) {
     for (const cell of line) {
       if (cell.kind !== 'shadow') continue;

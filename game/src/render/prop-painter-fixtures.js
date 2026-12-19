@@ -1,5 +1,5 @@
 import { TILE, at, hash01 } from './material-floors.js';
-import { traceRound, groundShadow } from './prop-painter.js';
+import { traceRound, groundShadow, scaleAbout, propInk } from './prop-painter.js';
 
 function cellsOf(world, prop) {
   const cells = [];
@@ -214,7 +214,8 @@ function paintLeaf(ctx, x, y, len, width, angle, color) {
   ctx.beginPath();
   ctx.ellipse(0, 0, len * 0.5, width, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(6, 30, 14, 0.35)';
+  propInk(ctx, 0.95);
+  ctx.strokeStyle = 'rgba(232, 255, 220, 0.55)';
   ctx.lineWidth = 0.7;
   ctx.beginPath();
   ctx.moveTo(-len * 0.32, 0);
@@ -226,14 +227,18 @@ function paintLeaf(ctx, x, y, len, width, angle, color) {
 function paintPlant(ctx, cell) {
   const cx = (cell.col + 0.5) * TILE;
   const cy = (cell.row + 0.42) * TILE;
-  ctx.fillStyle = 'rgba(0,0,0,0.32)';
+  scaleAbout(ctx, cx, cy + 4, 1.32, () => paintPlantBody(ctx, cell, cx, cy));
+}
+
+function paintPlantBody(ctx, cell, cx, cy) {
+  ctx.fillStyle = 'rgba(18,10,28,0.4)';
   ctx.beginPath();
   ctx.ellipse(cx + 2, cy + 16, 22, 8, 0, 0, Math.PI * 2);
   ctx.fill();
   const layers = [
-    [7, 24, 5.4, '#0c3a22', -2],
-    [8, 18, 4.2, '#1a7040', -4],
-    [6, 12, 3.2, '#5ec87a', -6],
+    [8, 28, 6.4, '#1e8c50', -2],
+    [9, 21, 5.1, '#34c474', -5],
+    [7, 14, 3.8, '#8dffb4', -7],
   ];
   for (const [count, len, width, color, lift] of layers) {
     for (let i = 0; i < count; i += 1) {
@@ -251,26 +256,30 @@ function paintPlant(ctx, cell) {
       );
     }
   }
-  ctx.fillStyle = '#5c3424';
+  ctx.fillStyle = '#e07848';
   ctx.beginPath();
-  ctx.moveTo(cx - 11, cy + 4);
-  ctx.lineTo(cx + 11, cy + 4);
-  ctx.lineTo(cx + 8, cy + 18);
-  ctx.lineTo(cx - 8, cy + 18);
+  ctx.moveTo(cx - 13, cy + 3);
+  ctx.lineTo(cx + 13, cy + 3);
+  ctx.lineTo(cx + 9, cy + 20);
+  ctx.lineTo(cx - 9, cy + 20);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#3e2218';
+  propInk(ctx, 1.35);
+  ctx.fillStyle = '#a84828';
   ctx.beginPath();
-  ctx.moveTo(cx + 1, cy + 4);
-  ctx.lineTo(cx + 11, cy + 4);
-  ctx.lineTo(cx + 8, cy + 18);
-  ctx.lineTo(cx + 1, cy + 18);
+  ctx.moveTo(cx + 1, cy + 3);
+  ctx.lineTo(cx + 13, cy + 3);
+  ctx.lineTo(cx + 9, cy + 20);
+  ctx.lineTo(cx + 1, cy + 20);
   ctx.closePath();
   ctx.fill();
-  ctx.fillStyle = '#8d5844';
-  ctx.fillRect(cx - 12, cy + 2, 24, 3.4);
-  ctx.fillStyle = '#e0b090';
-  ctx.fillRect(cx - 12, cy + 2, 24, 1.2);
+  ctx.fillStyle = '#f0d48a';
+  ctx.fillRect(cx - 14, cy + 1, 28, 4.2);
+  ctx.fillStyle = '#fff6d4';
+  ctx.fillRect(cx - 14, cy + 1, 28, 1.6);
+  ctx.strokeStyle = '#120a1c';
+  ctx.lineWidth = 1.15;
+  ctx.strokeRect(cx - 14, cy + 1, 28, 4.2);
   ctx.fillStyle = '#2a1a10';
   ctx.beginPath();
   ctx.ellipse(cx, cy + 5, 6.5, 2.2, 0, 0, Math.PI * 2);
@@ -344,8 +353,8 @@ function paintCurtain(ctx, cells) {
     const fx = x + 2 + (i * (w - 4)) / folds;
     const fw = (w - 6) / folds;
     const cloth = ctx.createLinearGradient(fx, y, fx + fw, y);
-    cloth.addColorStop(0, i % 2 ? '#0c4a34' : '#167a52');
-    cloth.addColorStop(1, '#08281c');
+    cloth.addColorStop(0, i % 2 ? '#8e1f38' : '#d24a5c');
+    cloth.addColorStop(1, '#6e1830');
     ctx.fillStyle = cloth;
     ctx.beginPath();
     ctx.moveTo(fx, y + 6);
@@ -361,6 +370,14 @@ function paintCurtain(ctx, cells) {
   ctx.fill();
 }
 
+/** Potted palms and ferns. Also drawn again above the night veil. */
+export function paintPlants(ctx, world) {
+  if (world.id === 4) return;
+  for (const row of world.tiles) {
+    for (const cell of row) if (cell.char === 'p') paintPlant(ctx, cell);
+  }
+}
+
 /** Booths, barriers, lifts, plants and the other single-tile fixtures. */
 export function paintFixtures(ctx, world) {
   if (world.id === 1 || world.id === 2) {
@@ -370,11 +387,7 @@ export function paintFixtures(ctx, world) {
       if (prop.name === 'Elevator doors' || prop.name === 'Elevator bank') paintElevator(ctx, world, prop);
     }
   }
-  if (world.id !== 4) {
-    for (const row of world.tiles) {
-      for (const cell of row) if (cell.char === 'p') paintPlant(ctx, cell);
-    }
-  }
+  paintPlants(ctx, world);
   if (world.id === 1) {
     for (const row of world.tiles) {
       for (const cell of row) if (cell.char === '$') paintCoins(ctx, cell);

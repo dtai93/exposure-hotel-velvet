@@ -1,10 +1,10 @@
-/** Shared fills. Outlines stay about 1.4px once the 2× camera scales them. */
+/** Shared fills. A 0.72 local stroke is about 2px once the 1.40 pop and 2× camera scale it. */
 
 import { tintHex } from './character-looks.js';
 
-export const INK = 'rgba(16, 9, 12, 0.78)';
+export const INK = '#120a1c';
 
-export function ink(ctx, width = 0.7) {
+export function ink(ctx, width = 0.74) {
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   ctx.lineWidth = width;
@@ -26,7 +26,7 @@ export function litFill(ctx, x, y, rx, ry, light, base, shade) {
   ctx.fillStyle = g;
 }
 
-export function fillEllipse(ctx, x, y, rx, ry, light, base, shade, stroke = 0.65) {
+export function fillEllipse(ctx, x, y, rx, ry, light, base, shade, stroke = 0.74) {
   ctx.beginPath();
   ctx.ellipse(x, y, Math.max(0.35, rx), Math.max(0.35, ry), 0, 0, Math.PI * 2);
   litFill(ctx, x, y, Math.max(rx, 1), Math.max(ry, 1), light, base, shade);
@@ -68,7 +68,7 @@ export function fillLimb(ctx, a, b, r0, r1, base, shade, light) {
   ctx.fill();
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  ctx.lineWidth = 0.55;
+  ctx.lineWidth = 0.74;
   ctx.strokeStyle = INK;
   ctx.stroke();
   ctx.strokeStyle = 'rgba(255, 248, 236, 0.35)';

@@ -19,16 +19,16 @@ const FACE = {
 function floorColor(cell) {
   if (!cell || cell.kind === 'wall' || cell.kind === 'column') return '#1a1416';
   if (cell.kind === 'glass') return '#8fd0dc';
-  if (cell.kind === 'water') return '#1f8a96';
-  if (cell.kind === 'prop' || cell.kind === 'hiding') return '#3a2a28';
-  if (cell.kind === 'door' || cell.kind === 'keydoor') return '#6a5030';
+  if (cell.kind === 'water') return '#2ed8e8';
+  if (cell.kind === 'prop' || cell.kind === 'hiding') return '#2ea866';
+  if (cell.kind === 'door' || cell.kind === 'keydoor') return '#c99c4a';
   const floor = cell.floor;
-  if (floor === ',') return '#7a3040';
-  if (floor === '_') return '#8a5a32';
-  if (floor === 't') return '#c5c8c2';
-  if (floor === 'c') return '#6e7278';
-  if (floor === '=') return '#465058';
-  if (floor === ':') return '#d9cbb6';
+  if (floor === ',') return '#a82844';
+  if (floor === '_') return '#9c4e2e';
+  if (floor === 't') return '#f3e2cc';
+  if (floor === 'c') return '#c4a07a';
+  if (floor === '=') return '#243f9a';
+  if (floor === ':') return '#e8d5b0';
   if (floor === 'd') return '#2a2428';
   return '#4a4448';
 }
@@ -164,7 +164,7 @@ export function paintRouteReplay(ctx, world, route, x, y, w, h, unseen, options 
   ctx.beginPath();
   ctx.rect(x, y, w, h);
   ctx.clip();
-  ctx.fillStyle = noir ? '#0d1428' : '#120e10';
+  ctx.fillStyle = noir ? '#1a1230' : '#1a1218';
   ctx.fillRect(x, y, w, h);
   const plate = world?.id ? fullPlate(world.id) : null;
   let mapX = x + pad;
@@ -180,11 +180,11 @@ export function paintRouteReplay(ctx, world, route, x, y, w, h, unseen, options 
     mapW = dw;
     mapH = dh;
     ctx.save();
-    ctx.filter = 'brightness(0.7)';
+    ctx.filter = 'brightness(1.14) saturate(1.28)';
     ctx.drawImage(plate, mapX, mapY, mapW, mapH);
     ctx.filter = 'none';
     if (noir) {
-      ctx.fillStyle = 'rgba(8, 12, 28, 0.38)';
+      ctx.fillStyle = 'rgba(22, 16, 40, 0.1)';
       ctx.fillRect(mapX, mapY, mapW, mapH);
     }
     ctx.restore();

@@ -7,6 +7,10 @@ import { paintCamera, paintHat, paintScarfKnot, paintScarfTail, paintWardrobe } 
 
 export { CHARACTER_LOOKS };
 
+/** Render-only pop. +20% over GB-3c (1.17), about 1.40× the pre-GB-3c baseline.
+ *  Physics and collision stay on the actor radius. */
+const RENDER_POP = 1.404;
+
 /** Screen-space warm pool in front of a guard. Call before the body. */
 export function paintFlashlightPool(ctx, actor, time) {
   const look = CHARACTER_LOOKS[actor.look];
@@ -35,7 +39,7 @@ export function paintOverheadIcon(ctx, actor) {
   const suspicion = actor.suspicion || 0;
   if (!actor.icon && suspicion < 0.02) return;
   const look = CHARACTER_LOOKS[actor.look] || CHARACTER_LOOKS.staff;
-  const scale = actor.scale || look.scale || 1;
+  const scale = (actor.scale || look.scale || 1) * RENDER_POP;
   const crouch = actor.stance === 'sneak' ? 0.9 : 1;
   const y = actor.py - crownLift(look) * scale * crouch;
   const pop = actor.iconPop ?? 1;
@@ -82,7 +86,7 @@ export function paintCharacter(ctx, actor, time) {
   const gait = gaitOf(actor, time);
   const pose = limbPose(look, gait);
   const feet = footPose(look, gait, actor.seated);
-  let scale = actor.scale || look.scale || 1;
+  let scale = (actor.scale || look.scale || 1) * RENDER_POP;
   scale *= 1 + Math.sin(time * 1.88 + (actor.x || 0)) * (gait.moving ? 0.004 : 0.015);
   const duck = fade < 0.98 ? 1 - fade : 0;
   ctx.save();
@@ -125,5 +129,12 @@ export function paintCharacter(ctx, actor, time) {
     }
   }
   paintRim(ctx, light, look);
+  if (actor.hidden || actor.inDarkness) {
+    ctx.strokeStyle = 'rgba(64, 220, 255, 0.95)';
+    ctx.lineWidth = 1.7;
+    ctx.beginPath();
+    ctx.arc(0, -1.2, 14.6, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   ctx.restore();
 }

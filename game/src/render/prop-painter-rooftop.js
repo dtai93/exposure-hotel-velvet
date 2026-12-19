@@ -155,7 +155,7 @@ function paintPalm(ctx, col, row) {
   ctx.beginPath();
   ctx.arc(cx, cy + 2, 3.2, 0, Math.PI * 2);
   ctx.fill();
-  const colors = ['#0d4a2c', '#1c7a48', '#3aaa62'];
+  const colors = ['#1c7c4a', '#2ea866', '#5ee08a'];
   for (let i = 0; i < 9; i += 1) {
     const angle = (i / 9) * Math.PI * 2 + hash01(col, row, i) * 0.2;
     const len = 13 + hash01(col, i, 3) * 5;

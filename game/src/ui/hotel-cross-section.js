@@ -7,6 +7,7 @@ import { proofFor } from '../levels/ghost-proof.js';
 import { HOURS, NIGHTS, WINGS } from '../levels/shift-variants.js';
 import { computeContentStats, contentScaleLine } from './content-stats.js';
 import { FONT, MONO, fillRound, strokeRound, setFont } from './ui-draw.js';
+import { FLOOR_ACCENTS } from './ui-theme.js';
 
 export const BUILDING = { x: 16, y: 112, w: 1248, h: 560 };
 
@@ -109,9 +110,9 @@ function shortName(floor) {
 
 function sky(ctx) {
   const g = ctx.createLinearGradient(0, 0, 0, CONFIG.logicalHeight);
-  g.addColorStop(0, '#070b18');
-  g.addColorStop(0.45, '#12182e');
-  g.addColorStop(1, '#1a1020');
+  g.addColorStop(0, '#2a1848');
+  g.addColorStop(0.45, '#3a2040');
+  g.addColorStop(1, '#241820');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
 }
@@ -150,8 +151,8 @@ function statCards(ctx) {
   const w = (CONFIG.logicalWidth - 32 - gap * 4) / 5;
   labels.forEach((label, i) => {
     const x = 16 + i * (w + gap);
-    fillRound(ctx, x, y, w, h, 8, 'rgba(18, 10, 18, 0.92)');
-    strokeRound(ctx, x, y, w, h, 8, i === 0 ? '#f4c97a' : 'rgba(201, 163, 90, 0.7)', 1);
+    fillRound(ctx, x, y, w, h, 8, 'rgba(62, 36, 22, 0.78)');
+    strokeRound(ctx, x, y, w, h, 8, '#e5b85c', i === 0 ? 2 : 1.25);
     setFont(ctx, 800, 12, MONO);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -174,7 +175,7 @@ function paintThumb(ctx, floorId, quarter, rect, on) {
     ctx.fillStyle = '#1a2748';
     ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
   }
-  ctx.fillStyle = 'rgba(8, 10, 22, 0.28)';
+  ctx.fillStyle = 'rgba(28, 12, 16, 0.06)';
   ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
   ctx.restore();
   strokeRound(ctx, rect.x, rect.y, rect.w, rect.h, 3, on ? '#f4c97a' : 'rgba(255,255,255,0.28)', on ? 2 : 1);
@@ -185,11 +186,23 @@ function paintThumb(ctx, floorId, quarter, rect, on) {
   ctx.fillText(WING_LABELS[quarter] || '', rect.x + rect.w / 2, rect.y + rect.h - 1);
 }
 
+function accentOf(id) {
+  return FLOOR_ACCENTS[id] || '#e5b85c';
+}
+
 function paintFloor(ctx, row, selected, info) {
   const card = row.card;
   const open = info?.open !== false;
-  fillRound(ctx, card.x, card.y, card.w, card.h, 6, selected ? 'rgba(42, 16, 28, 0.96)' : 'rgba(10, 14, 28, 0.92)');
-  strokeRound(ctx, card.x, card.y, card.w, card.h, 6, selected ? '#f4c97a' : 'rgba(201, 163, 90, 0.45)', selected ? 2 : 1);
+  const accent = accentOf(row.floor.id);
+  fillRound(ctx, card.x, card.y, card.w, card.h, 6, selected ? 'rgba(58, 28, 28, 0.96)' : 'rgba(36, 20, 28, 0.92)');
+  strokeRound(ctx, card.x, card.y, card.w, card.h, 6, selected ? '#f4c97a' : 'rgba(229, 184, 92, 0.55)', selected ? 2 : 1);
+  ctx.fillStyle = accent;
+  ctx.fillRect(card.x + 2, card.y + 8, 4, card.h - 16);
+  const rgb = parseInt(accent.slice(1), 16);
+  ctx.fillStyle = `rgba(${(rgb >> 16) & 255},${(rgb >> 8) & 255},${rgb & 255},0.28)`;
+  ctx.beginPath();
+  ctx.roundRect(card.x + 10, card.y + 28, 132, 18, 8);
+  ctx.fill();
   ctx.save();
   ctx.beginPath();
   ctx.rect(card.x + 4, card.y + 2, 148, card.h - 4);

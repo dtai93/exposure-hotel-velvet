@@ -1,5 +1,5 @@
 import { TILE, at, hash01 } from './material-floors.js';
-import { traceRound, groundShadow } from './prop-painter.js';
+import { traceRound, groundShadow, scaleAbout, propInk } from './prop-painter.js';
 
 function cellsOf(world, prop) {
   const cells = [];
@@ -49,24 +49,29 @@ function tuft(ctx, x, y) {
 
 /** Chesterfield in local space: back along the top, arms at the sides. */
 function paintChesterfield(ctx, length, depth) {
-  groundShadow(ctx, 0, 1, length, depth, 0.36);
+  scaleAbout(ctx, length / 2, depth / 2, 1.3, () => paintChesterfieldBody(ctx, length, depth));
+}
+
+function paintChesterfieldBody(ctx, length, depth) {
+  groundShadow(ctx, 0, 1, length, depth, 0.4);
   const arm = Math.max(6, Math.min(11, depth * 0.32));
   const back = Math.max(7, depth * 0.36);
   const cloth = ctx.createLinearGradient(0, 0, 0, depth);
-  cloth.addColorStop(0, '#187456');
-  cloth.addColorStop(0.45, '#0c4030');
-  cloth.addColorStop(1, '#071e16');
+  cloth.addColorStop(0, '#ff6a78');
+  cloth.addColorStop(0.45, '#e23a52');
+  cloth.addColorStop(1, '#9a1834');
   traceRound(ctx, 0, 0, length, depth, 4);
   ctx.fillStyle = cloth;
   ctx.fill();
-  ctx.lineWidth = 1.3;
-  ctx.strokeStyle = '#04140e';
+  ctx.lineWidth = 1.7;
+  ctx.strokeStyle = '#f0d48a';
   ctx.stroke();
+  propInk(ctx, 1.7);
 
   const roll = ctx.createLinearGradient(0, 0, 0, back);
-  roll.addColorStop(0, '#2a9470');
-  roll.addColorStop(0.55, '#0e4e36');
-  roll.addColorStop(1, '#083226');
+  roll.addColorStop(0, '#ffd0a8');
+  roll.addColorStop(0.55, '#ff7a62');
+  roll.addColorStop(1, '#d43848');
   traceRound(ctx, 1, 1, length - 2, back, 3);
   ctx.fillStyle = roll;
   ctx.fill();
@@ -97,17 +102,18 @@ function paintChesterfield(ctx, length, depth) {
   const ch = depth - cy - 2.5;
   for (let i = 0; i < cushions; i += 1) {
     const cx = innerX + i * (cw + gap);
-    ctx.fillStyle = i % 2 ? '#103c2c' : '#186044';
+    ctx.fillStyle = i % 2 ? '#ff8a6a' : '#ff4d62';
     traceRound(ctx, cx, cy, cw, ch, 2.5);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(230, 198, 120, 0.4)';
-    ctx.lineWidth = 0.8;
+    ctx.strokeStyle = '#f6e0a0';
+    ctx.lineWidth = 1.15;
     ctx.stroke();
+    propInk(ctx, 1.15);
     tuft(ctx, cx + cw / 2, cy + ch / 2);
   }
   const sheen = ctx.createLinearGradient(0, cy, length, cy + ch);
   sheen.addColorStop(0, 'rgba(255,255,255,0)');
-  sheen.addColorStop(0.42, 'rgba(255,255,255,0.08)');
+  sheen.addColorStop(0.42, 'rgba(255,255,255,0.28)');
   sheen.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = sheen;
   ctx.fillRect(innerX, cy, innerW, ch);
@@ -115,21 +121,27 @@ function paintChesterfield(ctx, length, depth) {
 
 /** One armchair, back along the top of the box. */
 function paintArmchairLocal(ctx, length, depth) {
-  groundShadow(ctx, 0, 1, length, depth, 0.34);
+  scaleAbout(ctx, length / 2, depth / 2, 1.3, () => paintArmchairBody(ctx, length, depth));
+}
+
+function paintArmchairBody(ctx, length, depth) {
+  groundShadow(ctx, 0, 1, length, depth, 0.4);
   const back = Math.max(8, depth * 0.42);
   const arm = Math.max(5, length * 0.22);
   const cloth = ctx.createLinearGradient(0, 0, 0, depth);
-  cloth.addColorStop(0, '#1c7a58');
-  cloth.addColorStop(1, '#071e16');
+  cloth.addColorStop(0, '#ff7a88');
+  cloth.addColorStop(0.5, '#ff4d62');
+  cloth.addColorStop(1, '#c42848');
   traceRound(ctx, 0, 0, length, depth, 5);
   ctx.fillStyle = cloth;
   ctx.fill();
-  ctx.lineWidth = 1.2;
-  ctx.strokeStyle = '#04140e';
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = '#f6e0a0';
   ctx.stroke();
+  propInk(ctx, 1.65);
   const roll = ctx.createLinearGradient(0, 0, 0, back);
-  roll.addColorStop(0, '#34a078');
-  roll.addColorStop(1, '#0c4030');
+  roll.addColorStop(0, '#3ec8b8');
+  roll.addColorStop(1, '#0e6e62');
   traceRound(ctx, 1, 1, length - 2, back, 4);
   ctx.fillStyle = roll;
   ctx.fill();
@@ -144,12 +156,13 @@ function paintArmchairLocal(ctx, length, depth) {
   const sw = length - arm * 2 - 2;
   const sy = back;
   const sh = depth - back - 2;
-  ctx.fillStyle = '#14543c';
+  ctx.fillStyle = '#ffb090';
   traceRound(ctx, sx, sy, sw, sh, 3);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(230, 198, 120, 0.38)';
-  ctx.lineWidth = 0.8;
+  ctx.strokeStyle = '#f6e0a0';
+  ctx.lineWidth = 1.15;
   ctx.stroke();
+  propInk(ctx, 1.05);
   tuft(ctx, sx + sw / 2, sy + sh / 2);
 }
 
@@ -215,17 +228,22 @@ function paintCoffeeTable(ctx, world, west, east) {
   const th = 22;
   const x = cx - tw / 2;
   const y = cy - th / 2;
-  groundShadow(ctx, x, y, tw, th, 0.32);
+  scaleAbout(ctx, cx, cy, 1.28, () => paintCoffeeTop(ctx, x, y, tw, th));
+}
+
+function paintCoffeeTop(ctx, x, y, tw, th) {
+  groundShadow(ctx, x, y, tw, th, 0.36);
   const top = ctx.createLinearGradient(x, y, x, y + th);
   top.addColorStop(0, '#d8b88a');
   top.addColorStop(1, '#7a5230');
   traceRound(ctx, x, y, tw, th, 4);
   ctx.fillStyle = top;
   ctx.fill();
-  ctx.strokeStyle = '#3a2414';
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#f0d48a';
+  ctx.lineWidth = 1.4;
   ctx.stroke();
-  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  propInk(ctx, 1.45);
+  ctx.fillStyle = 'rgba(255,255,255,0.4)';
   ctx.fillRect(x + 4, y + 3, tw * 0.4, 2);
   ctx.fillStyle = '#6e2438';
   traceRound(ctx, x + tw * 0.55, y + 5, 12, 9, 1);
@@ -254,6 +272,10 @@ function paintPiano(ctx, prop) {
   const y = prop.row * TILE + 2;
   const L = prop.w * TILE - 4;
   const W = prop.h * TILE - 4;
+  scaleAbout(ctx, x + L / 2, y + W / 2, 1.26, () => paintPianoBody(ctx, x, y, L, W));
+}
+
+function paintPianoBody(ctx, x, y, L, W) {
   ctx.fillStyle = 'rgba(0,0,0,0.42)';
   ctx.beginPath();
   ctx.ellipse(x + L * 0.5, y + W * 0.62, L * 0.46, W * 0.38, 0, 0, Math.PI * 2);
@@ -271,9 +293,10 @@ function paintPiano(ctx, prop) {
   body.addColorStop(1, '#070708');
   ctx.fillStyle = body;
   ctx.fill();
-  ctx.strokeStyle = '#000';
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#f0d48a';
+  ctx.lineWidth = 1.3;
   ctx.stroke();
+  propInk(ctx, 1.5);
   ctx.beginPath();
   ctx.moveTo(x + L * 0.4, y + 11);
   ctx.lineTo(x + L * 0.72, y + 13);
@@ -330,23 +353,35 @@ function sameChar(world, prop, col, row) {
 }
 
 function paintReception(ctx, world, prop) {
+  const x = prop.col * TILE;
+  const y = prop.row * TILE;
+  const w = prop.w * TILE;
+  const h = prop.h * TILE;
+  scaleAbout(ctx, x + w / 2, y + h / 2, 1.28, () => paintReceptionBody(ctx, world, prop));
+}
+
+function paintReceptionBody(ctx, world, prop) {
   for (const cell of cellsOf(world, prop)) {
     const x = cell.col * TILE;
     const y = cell.row * TILE;
     ctx.fillStyle = 'rgba(0,0,0,0.22)';
     ctx.fillRect(x + 2, y + 4, TILE - 2, TILE - 2);
     const top = ctx.createLinearGradient(x, y, x + TILE, y + TILE);
-    top.addColorStop(0, '#f8f4ec');
-    top.addColorStop(1, '#e4d9c8');
+    top.addColorStop(0, '#a85a32');
+    top.addColorStop(0.55, '#6b3018');
+    top.addColorStop(1, '#3a160c');
     ctx.fillStyle = top;
     ctx.fillRect(x + 1, y + 1, TILE - 2, TILE - 2);
-    ctx.strokeStyle = 'rgba(140, 130, 110, 0.55)';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = '#120a1c';
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(x + 1, y + 1, TILE - 2, TILE - 2);
+    ctx.strokeStyle = '#f0d48a';
+    ctx.lineWidth = 1.35;
     ctx.beginPath();
     ctx.moveTo(x + 5, y + 10);
     ctx.quadraticCurveTo(x + 16, y + 20, x + 28, y + 12);
     ctx.stroke();
-    ctx.fillStyle = '#b7aa96';
+    ctx.fillStyle = '#e5b85c';
     if (!sameChar(world, prop, cell.col, cell.row - 1)) ctx.fillRect(x + 1, y + 1, TILE - 2, 4);
     if (!sameChar(world, prop, cell.col, cell.row + 1)) ctx.fillRect(x + 1, y + TILE - 5, TILE - 2, 4);
     if (!sameChar(world, prop, cell.col - 1, cell.row)) ctx.fillRect(x + 1, y + 1, 4, TILE - 2);
@@ -384,10 +419,16 @@ function paintReception(ctx, world, prop) {
   ctx.arc(bellX - 1.5, bellY - 1, 1.4, 0, Math.PI * 2);
   ctx.fill();
   const monX = bellX + 16;
+  ctx.fillStyle = '#120a1c';
+  traceRound(ctx, monX - 1, bookY - 1, 18, 15, 2);
+  ctx.fill();
   ctx.fillStyle = '#1c242c';
   traceRound(ctx, monX, bookY, 16, 12, 2);
   ctx.fill();
-  ctx.fillStyle = '#9fd7c8';
+  ctx.strokeStyle = '#f0d48a';
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
+  ctx.fillStyle = '#e8fff6';
   ctx.fillRect(monX + 2, bookY + 2, 12, 7);
   ctx.fillStyle = '#d8dee4';
   ctx.fillRect(monX + 5, bookY + 10, 6, 2);
@@ -398,12 +439,23 @@ function paintBar(ctx, world, prop) {
   const y = prop.row * TILE;
   const w = prop.w * TILE;
   const h = prop.h * TILE;
-  groundShadow(ctx, x, y, w, h, 0.3);
+  scaleAbout(ctx, x + w / 2, y + h / 2, 1.26, () => paintBarBody(ctx, world, prop, x, y, w, h));
+}
+
+function paintBarBody(ctx, world, prop, x, y, w, h) {
+  groundShadow(ctx, x, y, w, h, 0.4);
   const wood = ctx.createLinearGradient(x, y, x, y + h);
-  wood.addColorStop(0, '#4a301c');
-  wood.addColorStop(1, '#2a1a10');
+  wood.addColorStop(0, '#8a4a28');
+  wood.addColorStop(0.45, '#5c2c14');
+  wood.addColorStop(1, '#2a1208');
   ctx.fillStyle = wood;
   ctx.fillRect(x + 2, y + 4, w - 4, h - 6);
+  ctx.strokeStyle = '#120a1c';
+  ctx.lineWidth = 1.7;
+  ctx.strokeRect(x + 2, y + 4, w - 4, h - 6);
+  ctx.strokeStyle = '#f0d48a';
+  ctx.lineWidth = 1.35;
+  ctx.strokeRect(x + 4, y + 6, w - 8, h - 10);
   const top = ctx.createLinearGradient(x, y, x + w, y + h);
   top.addColorStop(0, '#f4efe6');
   top.addColorStop(1, '#d9d0c4');
@@ -492,7 +544,11 @@ function paintTrolley(ctx, prop) {
   const y = prop.row * TILE + 4;
   const w = prop.w * TILE - 4;
   const h = prop.h * TILE - 8;
-  groundShadow(ctx, x, y, w, h, 0.3);
+  scaleAbout(ctx, x + w / 2, y + h / 2, 1.28, () => paintTrolleyBody(ctx, x, y, w, h));
+}
+
+function paintTrolleyBody(ctx, x, y, w, h) {
+  groundShadow(ctx, x, y, w, h, 0.38);
   ctx.strokeStyle = '#c6a15a';
   ctx.lineWidth = 2;
   ctx.strokeRect(x + 2, y + 4, w - 4, h - 6);
@@ -571,6 +627,10 @@ function paintBanquetChair(ctx) {
 function paintBanquetTable(ctx, col, row) {
   const cx = col * TILE;
   const cy = row * TILE;
+  scaleAbout(ctx, cx, cy, 1.26, () => paintBanquetBody(ctx, cx, cy));
+}
+
+function paintBanquetBody(ctx, cx, cy) {
   const tableR = 28;
   const chairOrbit = 46;
   const count = 6;

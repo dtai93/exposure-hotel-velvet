@@ -1,15 +1,16 @@
 import { TILE, MAP_W, MAP_H, at, floorAt, hash01, clipCells } from './material-floors.js';
 
 const GOLD = {
-  2: '#e8c56a',
-  3: '#f0d2a4',
-  4: '#e6c478',
-  5: '#f3d29a',
-  6: '#e4c27a',
-  13: '#e8b0c8',
-  14: '#d07060',
-  15: '#9eb4c8',
-  16: '#d5e6f2',
+  2: '#e5b85c',
+  3: '#f0c48a',
+  4: '#f0d08a',
+  5: '#e5b85c',
+  6: '#e5c56a',
+  8: '#e5b85c',
+  13: '#e8b04a',
+  14: '#e08a55',
+  15: '#e0b45a',
+  16: '#e8d48a',
 };
 
 function paintLabel(ctx, text, x, y, color, size) {
@@ -72,7 +73,7 @@ function paintCarpetBorders(ctx, world) {
         const other = nFloor && nFloor !== ',' && nFloor !== '~';
         if (!blocked && !other) continue;
         const [bx, by, bw, bh] = band(bandWidth);
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+        ctx.fillStyle = 'rgba(90, 24, 40, 0.28)';
         ctx.fillRect(bx, by, bw, bh);
         ctx.save();
         ctx.globalAlpha = 0.5;
@@ -461,47 +462,48 @@ function paintGaragePillar(ctx, cx, cy) {
 }
 
 function paintRoundColumn(ctx, cx, cy) {
-  ctx.fillStyle = 'rgba(0,0,0,0.42)';
+  const size = 34;
+  const x = cx - size / 2;
+  const y = cy - size / 2;
+  ctx.fillStyle = 'rgba(18, 10, 28, 0.5)';
   ctx.beginPath();
-  ctx.ellipse(cx + 2.5, cy + 4.5, 15, 11.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx + 2.2, cy + 5, 16, 11, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#d5cbbd';
-  ctx.beginPath();
-  ctx.arc(cx, cy, 13.5, 0, Math.PI * 2);
+  ctx.fillStyle = '#e6c56a';
+  traceChamfer(ctx, x - 1.2, y - 1.2, size + 2.4, 8);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255, 250, 242, 0.8)';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.arc(cx - 0.4, cy - 0.4, 12.6, Math.PI * 1.15, Math.PI * 1.85);
+  const face = ctx.createLinearGradient(x, y, x + size, y + size);
+  face.addColorStop(0, '#fff8ec');
+  face.addColorStop(0.42, '#f3e4cc');
+  face.addColorStop(1, '#d7c09a');
+  ctx.fillStyle = face;
+  traceChamfer(ctx, x, y, size, 7);
+  ctx.fill();
+  ctx.lineWidth = 1.7;
+  ctx.strokeStyle = '#120a1c';
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(78, 64, 48, 0.45)';
-  ctx.beginPath();
-  ctx.arc(cx, cy, 12.6, 0.1, Math.PI * 0.72);
+  ctx.strokeStyle = '#f6e2a4';
+  ctx.lineWidth = 1.15;
+  traceChamfer(ctx, x + 2.2, y + 2.2, size - 4.4, 6);
   ctx.stroke();
-  ctx.strokeStyle = 'rgba(96, 82, 66, 0.42)';
-  ctx.lineWidth = 1.6;
+  ctx.fillStyle = '#f0d48a';
+  for (const [dx, dy] of [[-1, -1], [size - 5, -1], [-1, size - 5], [size - 5, size - 5]]) {
+    ctx.fillRect(x + dx, y + dy, 5.2, 5.2);
+  }
+  ctx.fillStyle = '#fffaf2';
   ctx.beginPath();
-  ctx.arc(cx, cy, 11.1, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 6.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#120a1c';
+  ctx.lineWidth = 1.15;
   ctx.stroke();
-  ctx.fillStyle = '#efe6da';
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
   ctx.beginPath();
-  ctx.arc(cx, cy, 9.8, 0, Math.PI * 2);
-  ctx.fill();
-  const shade = ctx.createLinearGradient(cx - 8, cy - 8, cx + 8, cy + 8);
-  shade.addColorStop(0, 'rgba(255,255,255,0.16)');
-  shade.addColorStop(0.55, 'rgba(255,255,255,0)');
-  shade.addColorStop(1, 'rgba(70, 56, 42, 0.16)');
-  ctx.fillStyle = shade;
-  ctx.beginPath();
-  ctx.arc(cx, cy, 9.8, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = 'rgba(255,255,255,0.5)';
-  ctx.beginPath();
-  ctx.ellipse(cx - 3.4, cy - 3.1, 2.1, 1.05, -0.6, 0, Math.PI * 2);
+  ctx.ellipse(cx - 2.2, cy - 2.2, 2.4, 1.2, -0.6, 0, Math.PI * 2);
   ctx.fill();
 }
 
-function paintPillars(ctx, world) {
+export function paintPillars(ctx, world) {
   for (const line of world.tiles) {
     for (const cell of line) {
       if (cell.kind !== 'column') continue;
@@ -614,55 +616,103 @@ function paintGlassWalls(ctx, world) {
 }
 
 function wallStyle(id) {
-  if (id === 1) return 'concrete';
+  if (id === 1 || id === 11) return 'concrete';
   if (id === 3) return 'plaster';
-  if (id === 4) return 'stone';
+  if (id === 4) return 'sand';
+  if (id === 2 || id === 10) return 'deco';
+  if (id === 8) return 'emerald';
   if (id === 5 || id === 6 || id === 13) return 'lacquer';
-  if (id === 14) return 'plaster';
-  if (id === 15) return 'concrete';
-  if (id === 16) return 'stone';
+  if (id === 14) return 'safelight';
+  if (id === 15) return 'slate';
+  if (id === 16) return 'sapphire';
   return 'walnut';
 }
 
 function fillCap(ctx, x, y, style, h) {
   if (style === 'concrete') {
-    const tone = 92 + (h * 18) | 0;
-    ctx.fillStyle = `rgb(${tone},${tone + 1},${tone - 2})`;
+    const tone = 128 + (h * 22) | 0;
+    ctx.fillStyle = `rgb(${tone},${tone - 10},${tone - 28})`;
     ctx.fillRect(x, y, TILE, TILE);
-    ctx.fillStyle = `rgba(40,42,44,${0.18 + h * 0.15})`;
+    ctx.fillStyle = `rgba(72,42,28,${0.16 + h * 0.1})`;
     ctx.fillRect(x + 4, y + 6 + (h * 8), 14, 2);
-    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    ctx.fillStyle = 'rgba(255,220,160,0.12)';
     ctx.fillRect(x + 2, y + 3, TILE - 6, 1);
     return;
   }
   if (style === 'plaster') {
-    const tone = 198 + (h * 16) | 0;
-    ctx.fillStyle = `rgb(${tone},${tone - 3},${tone - 8})`;
+    const tone = 214 + (h * 16) | 0;
+    ctx.fillStyle = `rgb(${tone},${tone - 8},${tone - 28})`;
     ctx.fillRect(x, y, TILE, TILE);
-    ctx.fillStyle = `rgba(120,110,100,${0.08 + h * 0.08})`;
+    ctx.fillStyle = `rgba(180,90,40,${0.08 + h * 0.06})`;
     ctx.fillRect(x + 3, y + 8, 18, 3);
     return;
   }
-  if (style === 'stone') {
-    ctx.fillStyle = `rgb(${132 + (h * 16) | 0},${124 + (h * 12) | 0},${110 + (h * 8) | 0})`;
+  if (style === 'deco') {
+    ctx.fillStyle = h > 0.5 ? '#f3e4c8' : '#e8d5b0';
     ctx.fillRect(x, y, TILE, TILE);
-    ctx.fillStyle = 'rgba(70,60,50,0.45)';
+    ctx.fillStyle = '#c99c4a';
+    ctx.fillRect(x, y + 6, TILE, 1.5);
+    ctx.fillRect(x, y + TILE - 8, TILE, 1.5);
+    return;
+  }
+  if (style === 'sand') {
+    ctx.fillStyle = `rgb(${214 + (h * 18) | 0},${176 + (h * 16) | 0},${112 + (h * 12) | 0})`;
+    ctx.fillRect(x, y, TILE, TILE);
+    ctx.fillStyle = 'rgba(120,72,32,0.28)';
+    ctx.fillRect(x, y + 15, TILE, 1);
+    return;
+  }
+  if (style === 'emerald') {
+    ctx.fillStyle = h > 0.5 ? '#146844' : '#0e5234';
+    ctx.fillRect(x, y, TILE, TILE);
+    ctx.fillStyle = 'rgba(229, 184, 92, 0.7)';
+    ctx.fillRect(x + 2, y + 4, TILE - 4, 1.25);
+    return;
+  }
+  if (style === 'slate') {
+    ctx.fillStyle = h > 0.5 ? '#4a6288' : '#3a5274';
+    ctx.fillRect(x, y, TILE, TILE);
+    ctx.fillStyle = '#e0b45a';
+    ctx.fillRect(x + 3, y + 7, TILE - 6, 1.2);
+    return;
+  }
+  if (style === 'sapphire') {
+    ctx.fillStyle = h > 0.5 ? '#2a46a4' : '#1e3484';
+    ctx.fillRect(x, y, TILE, TILE);
+    ctx.fillStyle = '#e8d48a';
+    ctx.fillRect(x + TILE / 2 - 1, y + 6, 2, 2);
+    ctx.fillRect(x + 8, y + 16, 2, 2);
+    return;
+  }
+  if (style === 'safelight') {
+    ctx.fillStyle = '#e4cbb4';
+    ctx.fillRect(x, y, TILE, TILE);
+    ctx.fillStyle = '#c42838';
+    ctx.fillRect(x, y + TILE - 6, TILE, 4);
+    return;
+  }
+  if (style === 'stone') {
+    ctx.fillStyle = `rgb(${168 + (h * 20) | 0},${132 + (h * 16) | 0},${86 + (h * 10) | 0})`;
+    ctx.fillRect(x, y, TILE, TILE);
+    ctx.fillStyle = 'rgba(90,50,24,0.35)';
     ctx.fillRect(x, y + 15, TILE, 1);
     ctx.fillRect(x + 15, y, 1, 15);
     ctx.fillRect(x + 8, y + 16, 1, TILE - 16);
     return;
   }
   if (style === 'lacquer') {
-    ctx.fillStyle = '#14110e';
+    ctx.fillStyle = '#3a2016';
     ctx.fillRect(x, y, TILE, TILE);
     const gloss = ctx.createLinearGradient(x, y, x + TILE, y + 8);
-    gloss.addColorStop(0, 'rgba(255,236,200,0.14)');
-    gloss.addColorStop(1, 'rgba(255,236,200,0)');
+    gloss.addColorStop(0, 'rgba(255,210,120,0.28)');
+    gloss.addColorStop(1, 'rgba(255,210,120,0)');
     ctx.fillStyle = gloss;
     ctx.fillRect(x, y, TILE, 8);
+    ctx.fillStyle = '#e5b85c';
+    ctx.fillRect(x + 2, y + TILE - 5, TILE - 4, 1.2);
     return;
   }
-  const tone = 62 + (h * 18) | 0;
+  const tone = 118 + (h * 28) | 0;
   ctx.fillStyle = `rgb(${tone},${(tone * 0.62) | 0},${(tone * 0.38) | 0})`;
   ctx.fillRect(x, y, TILE, TILE);
   ctx.strokeStyle = 'rgba(40,22,10,0.35)';
@@ -715,8 +765,12 @@ function roomSide(world, cell, dc, dr) {
 
 function paintWallCaps(ctx, world) {
   const style = wallStyle(world.id);
-  const trim = style === 'lacquer' ? '#e2c56e' : style === 'walnut' ? '#c6a15a' : null;
-  const hi = style === 'plaster' ? 'rgba(255,255,255,0.72)' : style === 'lacquer' ? 'rgba(255,228,180,0.32)' : 'rgba(255,248,236,0.38)';
+  const trim = (style === 'lacquer' || style === 'deco' || style === 'emerald' || style === 'sapphire' || style === 'slate' || style === 'sand')
+    ? '#e5b85c'
+    : style === 'walnut' ? '#e0b45a'
+      : style === 'safelight' ? '#c42838'
+        : null;
+  const hi = style === 'plaster' || style === 'deco' ? 'rgba(255,255,255,0.78)' : style === 'lacquer' ? 'rgba(255,214,140,0.4)' : 'rgba(255,236,200,0.42)';
   for (const line of world.tiles) {
     for (const cell of line) {
       if (cell.kind !== 'wall') continue;
