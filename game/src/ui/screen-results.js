@@ -11,10 +11,9 @@ import {
   showcaseGuards, showcasePhotos, showcaseReport, showcaseRoute,
 } from '../core/score-and-grade.js';
 import { stillsFor } from '../player/photo-stills.js';
-import { FONT, MONO, fillRound, strokeRound, setFont, hit, drawGhostBadge, createPointerEdge } from './ui-draw.js';
-import { paintCork, paintPolaroid } from './polaroid-card.js';
-import { paintGuardReport } from './guard-report.js';
-import { paintRouteReplay } from './route-replay.js';
+import { FONT, MONO, fillRound, strokeRound, setFont, hit, createPointerEdge } from './ui-draw.js';
+import { computeContentStats } from './content-stats.js';
+import { paintRouteReplay, paintLightTimeline } from './route-replay.js';
 
 const BUTTONS = [
   { id: 'next', label: 'Next Floor' },
@@ -29,8 +28,105 @@ const INK = {
   C: ['#fff0e8', '#e0a090', '#8a5048'],
 };
 
+const MEDAL_LABEL = {
+  ghost: 'UNSEEN',
+  noGadgets: 'NO GADGETS',
+  underPar: 'UNDER PAR',
+  perfect: 'CLEAN SWEEP',
+};
+
 function buttonRects() {
-  return BUTTONS.map((_, i) => ({ x: 250 + i * 270, y: 724, w: 246, h: 48 }));
+  return BUTTONS.map((_, i) => ({ x: 36 + i * 286, y: 668, w: 272, h: 36 }));
+}
+
+function dossierOf(report, route) {
+  const points = route?.points || [];
+  const lit = points.filter((point) => point.lit || point.heat === 'sus' || point.heat === 'seen').length;
+  const shadowFrac = points.length ? (points.length - lit) / points.length : 0.62;
+  const time = report.timeSeconds || 0;
+  return {
+    shadow: report.shadowSeconds ?? time * shadowFrac,
+    waited: report.waitedSeconds ?? 0,
+    margin: report.lightMarginSeconds ?? Math.max(0, (report.parSeconds || 0) - time),
+    tiles: report.closestCall?.tiles,
+    guard: report.closestCall?.guard || 'the cone',
+  };
+}
+
+function narrativeLines(report, stats) {
+  const tiles = stats.tiles == null ? 'the open floor' : `${Number(stats.tiles).toFixed(1)} tiles`;
+  const waited = stats.waited > 0 ? `waited ${stats.waited.toFixed(1)} s in your own dark,` : 'stayed in the dark,';
+  return [
+    `You cut the corridor breaker, ${waited}`,
+    `and slipped past ${tiles} before the cone swept back.`,
+  ];
+}
+
+function paintDossier(ctx, report, stats) {
+  const x = 900;
+  const earned = MEDALS.filter((medal) => report.medals?.[medal.id]).length;
+  setFont(ctx, 800, 13, MONO);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#e4c27a';
+  ctx.fillText('EVIDENCE DOSSIER', x, 28);
+  setFont(ctx, 800, 28, FONT);
+  ctx.fillStyle = '#f6f1e8';
+  ctx.fillText(report.ghost ? 'GHOST' : 'SEEN', x, 68);
+  setFont(ctx, 800, 16, MONO);
+  ctx.fillStyle = '#8eb4ff';
+  ctx.fillText(report.ghost ? 'UNSEEN' : 'SPOTTED', x + 148, 66);
+  setFont(ctx, 900, 64, FONT);
+  ctx.fillStyle = '#f4c97a';
+  ctx.fillText(report.grade || 'C', x, 128);
+  setFont(ctx, 700, 13, MONO);
+  ctx.fillStyle = '#f4e6c4';
+  ctx.fillText('GRADE', x + 58, 112);
+  const rows = [
+    ['CLEAR', `${formatClock(report.timeSeconds)}  /  PAR ${formatClock(report.parSeconds)}`],
+    ['IN SHADOW', `${stats.shadow.toFixed(1)} s`],
+    ['WAITED', `${stats.waited.toFixed(1)} s`],
+    ['LIGHT MARGIN', `${stats.margin.toFixed(1)} s`],
+    ['CLOSEST SIGHT', stats.tiles == null ? '—' : `${Number(stats.tiles).toFixed(1)} tiles`],
+  ];
+  rows.forEach((row, i) => {
+    const y = 176 + i * 36;
+    setFont(ctx, 700, 11, MONO);
+    ctx.fillStyle = '#b9afa2';
+    ctx.fillText(row[0], x, y);
+    setFont(ctx, 800, 16, MONO);
+    ctx.fillStyle = '#f6f1e8';
+    ctx.fillText(row[1], x, y + 16);
+  });
+  const medalOrder = ['ghost', 'noGadgets', 'underPar', 'perfect'];
+  medalOrder.forEach((id, i) => {
+    const medal = MEDALS.find((item) => item.id === id);
+    if (!medal) return;
+    const on = !!report.medals?.[medal.id];
+    const cx = x + 36 + (i % 2) * 160;
+    const cy = 390 + Math.floor(i / 2) * 78;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+    ctx.fillStyle = on ? '#f4c97a' : 'rgba(255,255,255,0.06)';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = on ? '#fff4d2' : 'rgba(255,255,255,0.2)';
+    ctx.stroke();
+    setFont(ctx, 800, 10, MONO);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = on ? '#1a120c' : '#8d8478';
+    ctx.fillText(on ? 'GOLD' : '—', cx, cy + 1);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = on ? '#f6f1e8' : '#8d8478';
+    const label = MEDAL_LABEL[medal.id] || medal.name;
+    setFont(ctx, 800, 11, MONO);
+    ctx.fillText(label, cx + 30, cy + 1);
+  });
+  setFont(ctx, 700, 12, MONO);
+  ctx.fillStyle = '#e4c27a';
+  ctx.textAlign = 'left';
+  const pool = computeContentStats().medals.toLocaleString('en-US');
+  ctx.fillText(`${earned} MEDALS OF ${pool}`, x, 560);
 }
 
 function shown(final, time, showcase) {
@@ -176,55 +272,51 @@ export function createResultsScreen({ ctx, input, save, onNext, onRetry, onAlbum
       if (!report || !world) return;
       const dpr = ctx.canvas.width / CONFIG.logicalWidth;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.fillStyle = '#100c10';
+      ctx.fillStyle = '#070b16';
       ctx.fillRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
-      const glow = ctx.createRadialGradient(230, 190, 20, 230, 200, 280);
-      glow.addColorStop(0, 'rgba(240,193,74,0.16)');
-      glow.addColorStop(1, 'rgba(240,193,74,0)');
-      ctx.fillStyle = glow;
-      ctx.fillRect(0, 0, 480, 420);
-      setFont(ctx, 800, 13, MONO);
+      const stats = dossierOf(report, route);
+      const lines = narrativeLines(report, stats);
+      setFont(ctx, 700, 15, FONT);
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#e4c27a';
-      ctx.fillText(`0${report.levelId}   ${report.name.toUpperCase()}`, 40, 32);
-      ctx.textAlign = 'center';
-      setFont(ctx, 800, 40, FONT);
-      ctx.fillStyle = '#F4EDE0';
-      ctx.fillText('GOT THE SHOT. NEVER SEEN.', 720, 30);
-      ctx.strokeStyle = 'rgba(240,193,74,0.45)';
+      ctx.fillStyle = '#f4e6c4';
+      ctx.fillText(lines[0], 36, 28);
+      ctx.fillText(lines[1], 36, 50);
+      ctx.strokeStyle = 'rgba(201, 163, 90, 0.45)';
       ctx.beginPath();
-      ctx.moveTo(36, 52);
-      ctx.lineTo(1244, 52);
+      ctx.moveTo(36, 68);
+      ctx.lineTo(876, 68);
       ctx.stroke();
-      const pop = showcase ? 1 : Math.max(0, Math.min(1, (time - 0.05) / 0.28));
-      paintStamp(ctx, report.grade, pop);
-      if (report.ghost) {
-        ctx.save();
-        ctx.translate(168, 318);
-        ctx.scale(1.65, 1.65);
-        drawGhostBadge(ctx, 0, 0);
-        ctx.restore();
-      }
-      paintStats(ctx, report, time, showcase);
-      paintMedals(ctx, report);
-      paintGuardReport(ctx, guards, 48, 592);
-      paintCork(ctx, 478, 68, 766, 236);
-      photos.slice(0, 3).forEach((photo, i) => {
-        paintPolaroid(ctx, { ...photo, rot: [-0.06, 0.04, -0.02][i] }, 508 + i * 246, 84, 176, 206);
-      });
-      fillRound(ctx, 478, 316, 766, 390, 0, '#120e10');
-      paintRouteReplay(ctx, world, route, 478, 316, 766, 390, report.ghost);
+      fillRound(ctx, 36, 80, 840, 400, 8, '#0d1428');
+      paintRouteReplay(ctx, world, route, 36, 80, 840, 400, report.ghost, { noir: true, beats: route?.beats });
+      paintLightTimeline(ctx, route, report, 36, 492, 840, 32);
+      setFont(ctx, 700, 11, MONO);
+      ctx.fillStyle = '#b9afa2';
+      ctx.textAlign = 'left';
+      ctx.fillText('SHADOW', 36, 540);
+      ctx.fillStyle = '#1a2748';
+      ctx.fillRect(88, 534, 18, 8);
+      ctx.fillStyle = '#b9afa2';
+      ctx.fillText('LIGHT', 120, 540);
+      ctx.fillStyle = '#f4c97a';
+      ctx.fillRect(164, 534, 18, 8);
+      ctx.fillStyle = '#8eb4ff';
+      ctx.fillText('Ruby in the dark', 196, 540);
+      paintDossier(ctx, report, stats);
       buttonRects().forEach((rect, i) => {
         const on = i === index;
-        fillRound(ctx, rect.x, rect.y, rect.w, rect.h, 8, on ? 'rgba(255,79,154,0.22)' : 'rgba(255,255,255,0.04)');
-        strokeRound(ctx, rect.x, rect.y, rect.w, rect.h, 8, on ? '#f0c14a' : 'rgba(255,255,255,0.16)', on ? 2 : 1);
-        setFont(ctx, 700, 18, FONT);
+        fillRound(ctx, rect.x, rect.y, rect.w, rect.h, 8, on ? 'rgba(244, 201, 122, 0.22)' : 'rgba(255,255,255,0.04)');
+        strokeRound(ctx, rect.x, rect.y, rect.w, rect.h, 8, on ? '#f4c97a' : 'rgba(255,255,255,0.16)', on ? 2 : 1);
+        setFont(ctx, 700, 16, FONT);
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = '#f7f3ea';
         ctx.fillText(BUTTONS[i].label, rect.x + rect.w / 2, rect.y + rect.h / 2);
       });
+      void time;
+      void showcase;
+      void photos;
+      void guards;
     },
   };
 }

@@ -12,13 +12,17 @@ const HALF_H = MAP_H / 2;
 
 /** Cool blue-violet night veil. Lit pools punch this back to the true floor. */
 const NIGHT = {
-  1: { hex: '#10182e', alpha: 0.74 },
-  2: { hex: '#160e22', alpha: 0.24 },
-  3: { hex: '#101820', alpha: 0.8 },
-  4: { hex: '#120814', alpha: 0.74 },
-  5: { hex: '#1a1020', alpha: 0.7 },
-  6: { hex: '#101428', alpha: 0.66 },
+  1: { hex: '#0d1428', alpha: 0.78 },
+  2: { hex: '#0d1428', alpha: 0.68 },
+  3: { hex: '#0d1428', alpha: 0.8 },
+  4: { hex: '#120814', alpha: 0.76 },
+  5: { hex: '#141d38', alpha: 0.74 },
+  6: { hex: '#0d1428', alpha: 0.72 },
 };
+
+const WARM_LIGHT = new Set([
+  'chandelier', 'lamp', 'pendant', 'sconce', 'bulb', 'downlight', 'candle', 'banker', 'fluorescent',
+]);
 
 const POWER = {
   fluorescent: 0.7, chandelier: 0.86, pendant: 0.58, lamp: 0.6, downlight: 0.64,
@@ -337,7 +341,7 @@ function paintLobbyShade(ctx, cells, top) {
   ctx.globalCompositeOperation = 'source-over';
   for (const cell of cells) {
     const alpha = 0.36 + 0.18 * cell.strength;
-    ctx.fillStyle = `rgba(28, 142, 162, ${alpha.toFixed(3)})`;
+    ctx.fillStyle = `rgba(13, 20, 40, ${alpha.toFixed(3)})`;
     ctx.fillRect(cell.col * TILE, top + cell.row * TILE, TILE, TILE);
   }
   ctx.restore();
@@ -541,6 +545,9 @@ function livePolygon(light, time) {
 
 function fillLight(ctx, light, gain, time, mode) {
   gain *= light.visualMul == null ? 1 : light.visualMul;
+  const warmOn = WARM_LIGHT.has(light.raw.type) && !light.raw.suppressed;
+  // Visual only. Blacked-out lamps stay on the dim visualGain path.
+  if (warmOn) gain *= 1.12;
   const points = livePolygon(light, time);
   if (!points || points.length < 3 || gain < 0.03) return;
   const { x, y } = light.origin;
@@ -558,41 +565,55 @@ function fillLight(ctx, light, gain, time, mode) {
   if (mode === 'punch') {
     const alpha = Math.min(1, gain);
     if (wide && light.tightPool) {
-      gradient.addColorStop(0, `rgba(255,214,160,${0.94 * alpha})`);
-      gradient.addColorStop(0.08, `rgba(255,232,196,${0.5 * alpha})`);
-      gradient.addColorStop(0.18, `rgba(255,244,220,${0.14 * alpha})`);
-      gradient.addColorStop(0.34, `rgba(255,255,255,${0.03 * alpha})`);
-      gradient.addColorStop(0.5, 'rgba(255,255,255,0)');
-      gradient.addColorStop(1, 'rgba(255,255,255,0)');
+      const core = warmOn ? '255,188,96' : '255,214,160';
+      const ring = warmOn ? '255,206,120' : '255,232,196';
+      const edge = warmOn ? '255,220,150' : '255,244,220';
+      gradient.addColorStop(0, `rgba(${core},${0.98 * alpha})`);
+      gradient.addColorStop(0.08, `rgba(${ring},${(warmOn ? 0.62 : 0.5) * alpha})`);
+      gradient.addColorStop(0.18, `rgba(${edge},${(warmOn ? 0.22 : 0.14) * alpha})`);
+      gradient.addColorStop(0.34, `rgba(${edge},${(warmOn ? 0.06 : 0.03) * alpha})`);
+      gradient.addColorStop(0.5, `rgba(${edge},0)`);
+      gradient.addColorStop(1, `rgba(${edge},0)`);
     } else if (wide) {
-      gradient.addColorStop(0, `rgba(255,246,230,${0.84 * alpha})`);
-      gradient.addColorStop(0.12, `rgba(255,255,255,${0.58 * alpha})`);
-      gradient.addColorStop(0.28, `rgba(255,255,255,${0.28 * alpha})`);
-      gradient.addColorStop(0.5, `rgba(255,255,255,${0.1 * alpha})`);
-      gradient.addColorStop(0.72, `rgba(255,255,255,${0.02 * alpha})`);
-      gradient.addColorStop(1, 'rgba(255,255,255,0)');
+      const core = warmOn ? '255,196,110' : '255,246,230';
+      const halo = warmOn ? '255,214,140' : '255,255,255';
+      gradient.addColorStop(0, `rgba(${core},${(warmOn ? 0.92 : 0.84) * alpha})`);
+      gradient.addColorStop(0.12, `rgba(${halo},${(warmOn ? 0.64 : 0.58) * alpha})`);
+      gradient.addColorStop(0.28, `rgba(${halo},${(warmOn ? 0.34 : 0.28) * alpha})`);
+      gradient.addColorStop(0.5, `rgba(${halo},${(warmOn ? 0.14 : 0.1) * alpha})`);
+      gradient.addColorStop(0.72, `rgba(${halo},${(warmOn ? 0.04 : 0.02) * alpha})`);
+      gradient.addColorStop(1, `rgba(${halo},0)`);
     } else if (mid) {
-      gradient.addColorStop(0, `rgba(255,246,230,${0.9 * alpha})`);
-      gradient.addColorStop(0.14, `rgba(255,255,255,${0.5 * alpha})`);
-      gradient.addColorStop(0.36, `rgba(255,255,255,${0.18 * alpha})`);
-      gradient.addColorStop(0.58, `rgba(255,255,255,${0.04 * alpha})`);
-      gradient.addColorStop(0.78, 'rgba(255,255,255,0)');
-      gradient.addColorStop(1, 'rgba(255,255,255,0)');
+      const core = warmOn ? '255,186,92' : '255,246,230';
+      const halo = warmOn ? '255,210,130' : '255,255,255';
+      gradient.addColorStop(0, `rgba(${core},${0.9 * alpha})`);
+      gradient.addColorStop(0.14, `rgba(${halo},${(warmOn ? 0.58 : 0.5) * alpha})`);
+      gradient.addColorStop(0.36, `rgba(${halo},${(warmOn ? 0.24 : 0.18) * alpha})`);
+      gradient.addColorStop(0.58, `rgba(${halo},${(warmOn ? 0.07 : 0.04) * alpha})`);
+      gradient.addColorStop(0.78, `rgba(${halo},0)`);
+      gradient.addColorStop(1, `rgba(${halo},0)`);
     } else {
-      gradient.addColorStop(0, `rgba(255,246,230,${0.92 * alpha})`);
-      gradient.addColorStop(0.1, `rgba(255,255,255,${0.55 * alpha})`);
-      gradient.addColorStop(0.24, `rgba(255,255,255,${0.2 * alpha})`);
-      gradient.addColorStop(0.46, `rgba(255,255,255,${0.04 * alpha})`);
-      gradient.addColorStop(0.62, 'rgba(255,255,255,0)');
-      gradient.addColorStop(1, 'rgba(255,255,255,0)');
+      const core = warmOn ? '255,186,92' : '255,246,230';
+      const halo = warmOn ? '255,210,130' : '255,255,255';
+      gradient.addColorStop(0, `rgba(${core},${0.92 * alpha})`);
+      gradient.addColorStop(0.1, `rgba(${halo},${(warmOn ? 0.62 : 0.55) * alpha})`);
+      gradient.addColorStop(0.24, `rgba(${halo},${(warmOn ? 0.26 : 0.2) * alpha})`);
+      gradient.addColorStop(0.46, `rgba(${halo},${(warmOn ? 0.07 : 0.04) * alpha})`);
+      gradient.addColorStop(0.62, `rgba(${halo},0)`);
+      gradient.addColorStop(1, `rgba(${halo},0)`);
     }
   } else {
-    const alpha = 0.9 * gain;
-    gradient.addColorStop(0, rgba(light.color, alpha));
-    gradient.addColorStop(0.12, rgba(light.color, 0.55 * alpha));
-    gradient.addColorStop(0.32, rgba(light.color, 0.16 * alpha));
-    gradient.addColorStop(0.6, rgba(light.color, 0.03 * alpha));
-    gradient.addColorStop(1, rgba(light.color, 0));
+    const color = warmOn ? {
+      r: Math.round(light.color.r * 0.16 + 255 * 0.84),
+      g: Math.round(light.color.g * 0.16 + 168 * 0.84),
+      b: Math.round(light.color.b * 0.1 + 64 * 0.9),
+    } : light.color;
+    const alpha = 0.94 * gain;
+    gradient.addColorStop(0, rgba(color, alpha));
+    gradient.addColorStop(0.14, rgba(color, (warmOn ? 0.74 : 0.62) * alpha));
+    gradient.addColorStop(0.36, rgba(color, (warmOn ? 0.3 : 0.2) * alpha));
+    gradient.addColorStop(0.62, rgba(color, (warmOn ? 0.08 : 0.04) * alpha));
+    gradient.addColorStop(1, rgba(color, 0));
   }
   ctx.fillStyle = gradient;
   ctx.beginPath();
@@ -737,7 +758,7 @@ export function createLightingCompositor() {
     ctx.drawImage(punch.canvas, 0, 0, MAP_W, MAP_H);
     ctx.globalCompositeOperation = 'source-over';
     // S5: deeper, cooler shadow so lit pools read at a glance.
-    ctx.fillStyle = 'rgba(4, 6, 20, 0.63)';
+    ctx.fillStyle = 'rgba(8, 12, 28, 0.84)';
     for (const cell of data.shadows) {
       ctx.fillRect(cell.col * TILE, cell.row * TILE, TILE, TILE);
     }
@@ -767,15 +788,15 @@ export function createLightingCompositor() {
       ctx.drawImage(overlay.canvas, 0, top);
       if (data.shade?.length) paintLobbyShade(ctx, data.shade, top);
       ctx.globalCompositeOperation = 'screen';
-      ctx.globalAlpha = world.id === 6 ? 0.32 : world.id === 2 ? 0.2 : 0.14;
+      ctx.globalAlpha = world.id === 6 ? 0.22 : world.id === 2 ? 0.07 : 0.1;
       ctx.drawImage(punch.canvas, 0, top, MAP_W, MAP_H);
       ctx.globalCompositeOperation = 'soft-light';
-      ctx.globalAlpha = world.id === 2 ? 0.5 : 0.82;
+      ctx.globalAlpha = world.id === 2 ? 0.82 : 0.88;
       ctx.drawImage(tint.canvas, 0, top, MAP_W, MAP_H);
       ctx.globalCompositeOperation = 'screen';
-      ctx.globalAlpha = world.id === 2 ? 0.1 : 0.16;
+      ctx.globalAlpha = world.id === 2 ? 0.05 : 0.1;
       ctx.drawImage(tint.canvas, 0, top, MAP_W, MAP_H);
-      ctx.globalAlpha = world.id === 2 ? 0.58 : 0.36;
+      ctx.globalAlpha = world.id === 2 ? 0.2 : 0.28;
       ctx.drawImage(data.sheen, 0, top, MAP_W, MAP_H);
       paintBloom(ctx, tint.canvas, bloomQuarter, bloomBlur, top);
       ctx.globalCompositeOperation = 'source-over';
@@ -800,7 +821,7 @@ function paintBloom(ctx, source, quarter, blur, top) {
   blur.ctx.filter = 'none';
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = 0.32;
+  ctx.globalAlpha = 0.16;
   ctx.drawImage(blur.canvas, 0, top, MAP_W, MAP_H);
   ctx.restore();
 }
@@ -848,7 +869,7 @@ function paintFixtures(ctx, lights, time, top) {
 function paintChandelier(ctx, x, y, index) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  paintGlow(ctx, x, y, 30, { r: 255, g: 210, b: 140 }, 0.55);
+  paintGlow(ctx, x, y, 38, { r: 255, g: 188, b: 96 }, 0.7);
   ctx.restore();
   ctx.strokeStyle = '#8a6430';
   ctx.lineWidth = 1.6;
@@ -896,8 +917,10 @@ function paintBulb(ctx, x, y, light, type) {
   const color = light.color;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  const glow = type === 'pendant' ? 20 : type === 'candle' ? 10 : 14;
-  paintGlow(ctx, x, y, glow, color, type === 'emergency' ? 0.4 : 0.62);
+  const tungsten = type === 'pendant' || type === 'lamp' || type === 'downlight' || type === 'candle' || type === 'bulb' || type === 'banker';
+  const glow = type === 'pendant' ? 26 : type === 'candle' ? 12 : tungsten ? 18 : 14;
+  const tint = tungsten ? { r: 255, g: 186, b: 96 } : color;
+  paintGlow(ctx, x, y, glow, tint, type === 'emergency' ? 0.4 : tungsten ? 0.74 : 0.62);
   ctx.restore();
   if (type === 'pendant') {
     ctx.strokeStyle = '#3a342c';
@@ -972,7 +995,7 @@ function paintPoolLight(ctx, x, y, light) {
 function paintSconce(ctx, x, y, light) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  paintGlow(ctx, x, y, 16, light.color, 0.7);
+  paintGlow(ctx, x, y, 20, { r: 255, g: 186, b: 96 }, 0.78);
   ctx.restore();
   ctx.fillStyle = '#5c4630';
   ctx.fillRect(x - 1.6, y - 8, 3.2, 16);

@@ -1,3 +1,5 @@
+import { CONFIG } from '../config.js';
+
 /** Glass chip. x/y is the top-left, or the top-center when align is center. */
 export function drawChip(ctx, x, y, text, opts) {
   return paintChip(ctx, x, y, text, opts);
@@ -35,18 +37,21 @@ export const COLORS = {
   pipEmpty: '#3A3440',
 };
 
-/** Logical 1280×800. Scale by canvas/1280 when the backbuffer is not that size. */
+/** Logical 1280×720. Scale by canvas/1280 when the backbuffer is not that size. */
 export function layoutFor(width = 1280) {
   const s = width / 1280;
+  const height = CONFIG.logicalHeight;
+  const hud = CONFIG.hudBottom;
   const r = (x, y, w, h) => ({ x: x * s, y: y * s, w: w * s, h: h * s });
   return {
     scale: s,
-    topBar: r(0, 0, 1280, 48),
-    bottomBar: r(0, 752, 1280, 48),
-    legend: r(8, 730, 1000, 22),
-    watch: r(1016, 56, 264, 660),
+    topBar: r(0, 0, 1280, CONFIG.hudTop),
+    bottomBar: r(0, height - hud, 1280, hud - 24),
+    proof: r(0, height - 24, 1280, 24),
+    legend: r(8, height - hud - 26, 1000, 22),
+    watch: r(1016, 56, 264, Math.max(220, height - hud - 70)),
     banner: r(126, 92, 760, 82),
-    safe: r(0, 52, 1012, 668),
+    safe: r(0, 52, 1012, height - hud - 60),
     bannerCenterX: 506 * s,
   };
 }

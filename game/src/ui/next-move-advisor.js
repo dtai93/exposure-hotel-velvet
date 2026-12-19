@@ -420,7 +420,7 @@ export function moveCostRect(session) {
   if (session.coverPose || (session.camera?.blend || 0) > 0.2) return null;
   const watchOn = session.watchOn !== false;
   if (watchOn) return null;
-  return { x: 974, y: 600, w: 290, h: 120 };
+  return { x: 968, y: 496, w: 296, h: 112 };
 }
 
 const COST_INK = { safe: COLORS.safe, caution: COLORS.suspicious, risky: '#FF6B6B' };

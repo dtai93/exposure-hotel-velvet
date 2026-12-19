@@ -75,6 +75,7 @@ const ITEMS = [
 
 /** True unless the player turned the strip off. Shot scenes stay on. */
 export function legendEnabled(state) {
+  if (state?.session?.hideLegend) return false;
   if (state?.force || state?.session?.shotScene) return true;
   const settings = state?.save?.settings;
   if (!settings) return true;

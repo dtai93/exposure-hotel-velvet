@@ -331,6 +331,108 @@ function checkHiding(guard, session, world) {
   return false;
 }
 
+const RELIGHT_HOLD = 8;
+const RELIGHT_REACH = 16;
+const RELIGHT_LINE = 'Who killed the breaker?';
+
+function releaseRelight(guard) {
+  guard.relight = null;
+  if (guard.state === 'RELIGHTING') {
+    guard.state = 'PATROL';
+    guard.nav = null;
+    guard.moving = false;
+  }
+}
+
+function fixturePockets(session) {
+  return (session?.blackoutPockets || []).filter((pocket) => pocket.life > 0
+    && (pocket.kind === 'lamp' || pocket.kind === 'fuse'));
+}
+
+function relightBusy(guard) {
+  if (!guard || guard.type === 'seated' || guard.type === 'cctv') return true;
+  if ((guard.walkSpeed || 0) <= 0) return true;
+  if (guard.recovery) return true;
+  const state = guard.state;
+  return state === 'ALERT' || state === 'SEARCH' || state === 'RECOVERING'
+    || state === 'INVESTIGATE' || state === 'SUSPICIOUS' || state === 'SHOUT'
+    || state === 'DISTRACTED' || state === 'RELIGHTING';
+}
+
+/** Only live lamp or fuse pockets pull a guard off patrol. No pocket: no new state. */
+function syncRelight(session) {
+  const guards = (session.cast || []).filter((actor) => actor.mind === 'guard');
+  const pockets = fixturePockets(session);
+  if (!pockets.length) {
+    for (const guard of guards) {
+      if (guard.state === 'RELIGHTING') releaseRelight(guard);
+    }
+    return;
+  }
+  for (const guard of guards) {
+    if (guard.state !== 'RELIGHTING') continue;
+    const pocket = pockets.find((item) => item.id === guard.relight?.pocketId);
+    if (!pocket) releaseRelight(guard);
+  }
+  for (const pocket of pockets) {
+    const owner = guards.find((guard) => guard.id === pocket.responderId && guard.state === 'RELIGHTING');
+    if (owner) continue;
+    let best = null;
+    let bestD = RELIGHT_REACH;
+    for (const guard of guards) {
+      if (relightBusy(guard)) continue;
+      const dist = Math.hypot(guard.x - pocket.x, guard.y - pocket.y);
+      if (dist < bestD) {
+        bestD = dist;
+        best = guard;
+      }
+    }
+    if (!best) continue;
+    best.state = 'RELIGHTING';
+    best.relight = {
+      pocketId: pocket.id, x: pocket.x, y: pocket.y, left: RELIGHT_HOLD, total: RELIGHT_HOLD,
+    };
+    best.bark = RELIGHT_LINE;
+    best.barkLife = 2.6;
+    best.nav = null;
+    best.moving = true;
+    best.suspicion = Math.max(best.suspicion || 0, 0.12);
+    pocket.responderId = best.id;
+    pocket.relightLeft = RELIGHT_HOLD;
+    rememberBark(session, RELIGHT_LINE);
+  }
+}
+
+function stepRelight(guard, session, world, dt) {
+  if (guard.state !== 'RELIGHTING') return false;
+  const pocket = fixturePockets(session).find((item) => item.id === guard.relight?.pocketId) || null;
+  if (!pocket) {
+    releaseRelight(guard);
+    return false;
+  }
+  if ((guard.suspicion || 0) >= 1) {
+    releaseRelight(guard);
+    return false;
+  }
+  const left = Math.max(0, (guard.relight.left ?? RELIGHT_HOLD) - (dt || 0));
+  guard.relight.left = left;
+  pocket.relightLeft = left;
+  pocket.responderId = guard.id;
+  if (!guard.bark) guard.bark = RELIGHT_LINE;
+  if (!(guard.barkLife > 1.3)) guard.barkLife = 1.3;
+  const speed = (guard.walkSpeed || 1.6) * 1.12;
+  ensureDestination(guard, world, pocket.x, pocket.y, `relight${pocket.id}`);
+  const status = stepToward(guard, world, dt, speed);
+  const dist = Math.hypot(guard.x - pocket.x, guard.y - pocket.y);
+  if (status === 'arrived' || dist < 0.75 || left <= 0) {
+    pocket.life = 0;
+    pocket.relightLeft = 0;
+    releaseRelight(guard);
+    return false;
+  }
+  return true;
+}
+
 function stepRecovery(guard, guards, session, world, profile, dt, seen) {
   if (!guard.recovery) return false;
   const ruby = session.ruby;
@@ -387,6 +489,7 @@ function takeSummon(guard, session, profile) {
 function stepMobile(guard, guards, session, world, profile, dt, seen) {
   const ruby = session.ruby;
   if (stepRecovery(guard, guards, session, world, profile, dt, seen)) return;
+  if (stepRelight(guard, session, world, dt)) return;
   if (takeSummon(guard, session, profile)) return;
   if (guard.distractUntil > 0) {
     guard.distractUntil -= dt;
@@ -501,6 +604,7 @@ function stepMobile(guard, guards, session, world, profile, dt, seen) {
 
 function stepStaff(guard, guards, session, world, profile, dt, seen) {
   if (stepRecovery(guard, guards, session, world, profile, dt, seen)) return;
+  if (stepRelight(guard, session, world, dt)) return;
   if (guard.distractUntil > 0) {
     guard.distractUntil -= dt;
     guard.state = 'DISTRACTED';
@@ -628,6 +732,15 @@ export function updateGuardMinds(session, world, dt) {
   if (!session.cast) return;
   attachGuardMinds(session.cast);
   const guards = session.cast.filter((actor) => actor.mind === 'guard');
+  if (session.poseLock) {
+    for (const guard of guards) {
+      guard.prevX = guard.x;
+      guard.prevY = guard.y;
+      refreshCone(guard, world, profileFor(guard), !session.headless);
+    }
+    return;
+  }
+  syncRelight(session);
   for (const guard of guards) {
     pullToOpen(guard, world);
     guard.prevX = guard.x;

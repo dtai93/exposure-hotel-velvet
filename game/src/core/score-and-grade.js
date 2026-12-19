@@ -116,8 +116,11 @@ export function showcaseReport() {
   const report = finish({
     levelId: 2,
     shiftId: 'evening',
-    evidenceStars: [5, 4],
-    gadgetsUsed: 1,
+    evidenceStars: [5, 5],
+    gadgetsUsed: 0,
+    waitedSeconds: 11.4,
+    shadowSeconds: 78.6,
+    lightMarginSeconds: 4.8,
     name: 'The Lobby — Velvet Welcome',
     parSeconds: 180,
     timeSeconds: 134,
@@ -134,7 +137,7 @@ export function showcaseReport() {
     gagNeed: 1,
     evidenceCount: 2,
     evidenceNeed: 2,
-    avgStars: 4.5,
+    avgStars: 5,
   });
   report.medals = medalsForRun({
     alerts: report.alerts, spotted: report.spotted, timeSec: report.timeSeconds,
@@ -145,15 +148,16 @@ export function showcaseReport() {
 
 export function showcaseRoute() {
   return {
+    beats: [1, 6, 11],
     points: [
       { x: 2.4, y: 20.4, heat: 'clear' },
       { x: 2.4, y: 16.2, heat: 'clear' },
       { x: 6.2, y: 16.2, heat: 'clear' },
       { x: 6.2, y: 9.6, heat: 'clear' },
-      { x: 5.6, y: 9.4, heat: 'clear' },
-      { x: 14.2, y: 9.5, heat: 'clear' },
-      { x: 18.2, y: 12.6, heat: 'sus' },
-      { x: 18.2, y: 9.5, heat: 'clear' },
+      { x: 5.6, y: 9.4, heat: 'clear', lit: true },
+      { x: 14.2, y: 9.5, heat: 'clear', lit: true },
+      { x: 18.2, y: 12.6, heat: 'sus', lit: true },
+      { x: 18.2, y: 9.5, heat: 'clear', lit: true },
       { x: 28.4, y: 9.2, heat: 'clear' },
       { x: 32.2, y: 6.4, heat: 'clear' },
       { x: 32.6, y: 3.6, heat: 'clear' },

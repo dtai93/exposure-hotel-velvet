@@ -2,6 +2,7 @@
 
 import { CONFIG } from '../config.js';
 import { getLightLevelAt } from '../render/lighting-compositor.js';
+import { contentScaleLine } from './content-stats.js';
 import { starText } from '../player/photo-scoring.js';
 import { drawEvidenceBoard, evidenceSlots, shortEvidenceLabel } from './evidence-board.js';
 import { finderRect } from './ui-theme.js';
@@ -183,63 +184,65 @@ function drawMiniEye(ctx, x, y, color) {
   ctx.restore();
 }
 
+function chipStateWord(guard) {
+  const state = guard?.state || 'PATROL';
+  if (state === 'RELIGHTING') return 'RELIGHTING';
+  if (state === 'ALERT' || state === 'SHOUT') return 'ALERT';
+  if (state === 'SEARCH' || state === 'RECOVERING' || state === 'INVESTIGATE' || state === 'SUSPICIOUS') return 'SEARCHING';
+  return 'PATROL';
+}
+
+function chipStateInk(word) {
+  if (word === 'ALERT') return '#ff3048';
+  if (word === 'RELIGHTING') return '#f4c97a';
+  if (word === 'SEARCHING') return '#d7b0ff';
+  return '#f6f1e8';
+}
+
 /** Compact per-guard chips in the gap between the timer and the film counter. */
 function drawGuardChips(ctx, session, left, right) {
   const gap = right - left;
   if (!session || gap < 70) return;
-  const ruby = session.ruby;
   const guards = (session.cast || [])
     .filter((actor) => actor.mind === 'guard' || actor.role === 'guard')
     .slice()
     .sort((a, b) => (b.suspicion || 0) - (a.suspicion || 0) || (a.x || 0) - (b.x || 0));
-  uiFont(ctx, 700, 11);
+  uiFont(ctx, 700, 10);
   const chips = [];
   let used = 0;
   for (const guard of guards) {
-    if (chips.length >= 6) break;
+    if (chips.length >= 4) break;
     const name = chipName(guard);
-    const width = Math.ceil(8 + 6 + 4 + ctx.measureText(name).width + 4 + 22 + 4 + 12 + 6);
-    if (used + width > gap - 6) break;
-    chips.push({ guard, name, width });
+    const state = chipStateWord(guard);
+    const width = Math.ceil(20 + ctx.measureText(name).width + 6 + ctx.measureText(state).width + 8);
+    if (used + width > gap - 4) break;
+    chips.push({ guard, name, state, width });
     used += width + 4;
   }
   let x = left + 6;
   const y = 14;
   for (const chip of chips) {
-    const guard = chip.guard;
-    const glyph = chipGlyph(guard, ruby);
-    ctx.fillStyle = 'rgba(8, 6, 12, 0.82)';
+    const ink = chipStateInk(chip.state);
+    ctx.fillStyle = 'rgba(8, 10, 20, 0.9)';
     ctx.beginPath();
     ctx.roundRect(x, y, chip.width, 20, 6);
     ctx.fill();
-    ctx.strokeStyle = glyph === '!' ? '#ff3048' : 'rgba(228, 194, 122, 0.9)';
+    ctx.strokeStyle = ink;
     ctx.lineWidth = 1;
     ctx.stroke();
-    const dot = roleDotColor(guard);
-    ctx.fillStyle = dot;
+    ctx.fillStyle = ink;
     ctx.beginPath();
     ctx.arc(x + 9, y + 10, 3, 0, Math.PI * 2);
     ctx.fill();
-    uiFont(ctx, 700, 11);
+    uiFont(ctx, 700, 10);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = INK;
     const nameX = x + 16;
     ctx.fillText(chip.name, nameX, y + 10);
-    const barX = nameX + ctx.measureText(chip.name).width + 4;
-    ctx.fillStyle = 'rgba(255,255,255,0.16)';
-    ctx.fillRect(barX, y + 8, 22, 4);
-    const fill = Math.max(0, Math.min(1, guard.suspicion || 0));
-    ctx.fillStyle = fill >= 0.99 ? '#ff3048' : fill >= 0.35 ? '#ffb020' : '#3dd68c';
-    if (fill > 0.01) ctx.fillRect(barX, y + 8, Math.max(2, 22 * fill), 4);
-    const iconX = barX + 22 + 8;
-    if (glyph === 'eye') drawMiniEye(ctx, iconX, y + 10, dot);
-    else {
-      uiFont(ctx, 800, 12);
-      ctx.textAlign = 'center';
-      ctx.fillStyle = glyph === '!' ? '#ff3048' : glyph === '?' ? '#ffb020' : '#d5deea';
-      ctx.fillText(glyph, iconX, y + 10.5);
-    }
+    const stateX = nameX + ctx.measureText(chip.name).width + 6;
+    ctx.fillStyle = ink;
+    ctx.fillText(chip.state, stateX, y + 10);
     x += chip.width + 4;
   }
 }
@@ -300,7 +303,7 @@ function drawHintRow(ctx, session, input, time) {
   const hints = hintList(session, input);
   const mapOpen = (session?.camera?.blend || 0) > 0.75;
   let x = 16;
-  const y = CONFIG.logicalHeight - 34;
+  const y = CONFIG.logicalHeight - CONFIG.hudBottom + 12;
   for (const hint of hints) {
     const forced = hint.cap === 'TAB' && mapOpen;
     const amount = forced ? 1 : heldAmount(hint.cap, isDown(input, hint.codes), time);
@@ -325,7 +328,7 @@ function drawGadgetSlots(ctx, session, input, time) {
   ];
   const width = 112;
   let x = CONFIG.logicalWidth - 16 - slots.length * width - (slots.length - 1) * 8;
-  const y = CONFIG.logicalHeight - 39;
+  const y = CONFIG.logicalHeight - CONFIG.hudBottom + 8;
   ctx.fillStyle = 'rgba(228, 194, 122, 0.35)';
   ctx.fillRect(x - 12, y + 4, 1, 22);
   slots.forEach((slot) => {
@@ -351,13 +354,34 @@ function drawGadgetSlots(ctx, session, input, time) {
   });
 }
 
+function drawProofStrip(ctx) {
+  const y = CONFIG.logicalHeight - 24;
+  ctx.fillStyle = '#070b16';
+  ctx.fillRect(0, y, CONFIG.logicalWidth, 24);
+  ctx.fillStyle = '#c9a35a';
+  ctx.fillRect(0, y, CONFIG.logicalWidth, 1);
+  const text = contentScaleLine();
+  let size = 12;
+  uiFont(ctx, 700, size);
+  while (size > 9 && ctx.measureText(text).width > 1248) {
+    size -= 1;
+    uiFont(ctx, 700, size);
+  }
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f4e6c4';
+  ctx.fillText(text, CONFIG.logicalWidth / 2, y + 12.5);
+}
+
 function drawBottomBar(ctx, session, input, time) {
+  const band = CONFIG.hudBottom - 24;
   const y = CONFIG.logicalHeight - CONFIG.hudBottom;
-  glassBar(ctx, y, CONFIG.hudBottom);
+  glassBar(ctx, y, band);
   ctx.fillStyle = GOLD;
   ctx.fillRect(0, y, CONFIG.logicalWidth, 1);
   drawHintRow(ctx, session, input, time);
   drawGadgetSlots(ctx, session, input, time);
+  drawProofStrip(ctx);
 }
 
 /** Persistent stealth objective line under the top bar, left side. */

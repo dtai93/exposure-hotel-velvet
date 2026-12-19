@@ -1,12 +1,12 @@
 /** Tunables for EXPOSURE. Later systems read this instead of hard-coding spec numbers. */
 export const CONFIG = {
   logicalWidth: 1280,
-  logicalHeight: 800,
+  logicalHeight: 720,
   tileSize: 32,
   cols: 40,
   rows: 22,
   hudTop: 48,
-  hudBottom: 48,
+  hudBottom: 70,
   simHz: 60,
 
   player: {

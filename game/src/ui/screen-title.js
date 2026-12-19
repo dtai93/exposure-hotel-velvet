@@ -17,7 +17,7 @@ const IDLE = {
 const ITEMS = [
   { id: 'start', label: 'Start', hint: 'A new night' },
   { id: 'continue', label: 'Continue', hint: 'Back into the hotel' },
-  { id: 'levels', label: 'Level Select', hint: 'Six floors' },
+  { id: 'levels', label: 'Level Select', hint: 'The Velvet Almanac' },
   { id: 'album', label: 'Album', hint: 'The corkboard' },
   { id: 'settings', label: 'Settings', hint: 'Volume' },
 ];
@@ -170,11 +170,11 @@ function paintChrome(ctx, time, index, mode, sheet) {
   wash.addColorStop(1, 'rgba(6, 4, 10, 0)');
   ctx.fillStyle = wash;
   ctx.fillRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
-  const floor = ctx.createLinearGradient(0, 680, 0, 800);
+  const floor = ctx.createLinearGradient(0, CONFIG.logicalHeight - 120, 0, CONFIG.logicalHeight);
   floor.addColorStop(0, 'rgba(6, 4, 10, 0)');
   floor.addColorStop(1, 'rgba(6, 4, 10, 0.88)');
   ctx.fillStyle = floor;
-  ctx.fillRect(0, 680, CONFIG.logicalWidth, 120);
+  ctx.fillRect(0, CONFIG.logicalHeight - 120, CONFIG.logicalWidth, 120);
   setFont(ctx, 700, 13, 'Consolas, "Courier New", monospace');
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
@@ -183,8 +183,8 @@ function paintChrome(ctx, time, index, mode, sheet) {
   logo(ctx, 52, 158, time);
   setFont(ctx, 600, 22, FONT);
   ctx.fillStyle = '#f6f1e8';
-  ctx.fillText('One Night at Hotel Velvet', 58, 214);
-  const tagline = "A stealth game. Get the shot. Don't be in one.";
+  ctx.fillText('Hotel Velvet', 58, 214);
+  const tagline = 'Stay in the dark. Catch them in the light.';
   let taglineSize = 16;
   setFont(ctx, 500, taglineSize, FONT);
   while (taglineSize > 11 && ctx.measureText(tagline).width > 430) {
@@ -210,7 +210,7 @@ function paintChrome(ctx, time, index, mode, sheet) {
     ctx.fillText('SETTINGS', 72, 322);
     sheet.draw(ctx, 72, 348);
   }
-  const y = 768;
+  const y = CONFIG.logicalHeight - 32;
   let x = 56;
   const hints = [['WASD', 'move'], ['SHIFT', 'sneak'], ['RMB', 'aim'], ['LMB', 'shoot']];
   for (const [key, label] of hints) {

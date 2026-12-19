@@ -11,7 +11,7 @@ import { HOURS, NIGHTS, WINGS } from '../levels/shift-variants.js';
 import { proofFor } from '../levels/ghost-proof.js';
 
 /** Top-right of the hotel sky, clear of the moon and the neon title. */
-const MODE_CHIP = { x: 836, y: 10, w: 300, h: 28 };
+const MODE_CHIP = { x: 948, y: 12, w: 312, h: 26 };
 
 function cycleMode(save) {
   if (!save.settings) save.settings = {};
@@ -80,7 +80,7 @@ function cleared(save, id) {
 }
 
 export function floorUnlocked(save, id, showcase) {
-  if (showcase) return id <= 4;
+  if (showcase) return true;
   if (id <= 1) return true;
   return cleared(save, id - 1);
 }
@@ -136,7 +136,10 @@ export function createLevelSelect({ ctx, input, save, showcase, onPick, onBack }
       if (chipHover >= 0) {
         const chip = chips[chipHover];
         if (chip.kind === 'wing') wingIndex = chip.index;
-        if (chip.kind === 'hour') hourIndex = chip.index;
+        if (chip.kind === 'hour') {
+          hourIndex = chip.index;
+          if (Number.isInteger(chip.nightIndex)) nightIndex = chip.nightIndex;
+        }
         if (chip.kind === 'night') nightIndex = chip.index;
       }
       const click = pointer.click(input);

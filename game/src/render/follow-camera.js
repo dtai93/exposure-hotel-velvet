@@ -1,4 +1,5 @@
 import { CONFIG } from '../config.js';
+import { fitScreen, unfitScreen } from './playfield.js';
 
 const MAP_W = CONFIG.cols * CONFIG.tileSize;
 const MAP_H = CONFIG.rows * CONFIG.tileSize;
@@ -43,21 +44,22 @@ function rubyPixel(ruby) {
   };
 }
 
-/** Screen pixel (logical 1280×800) to world pixel, using the camera's current frame. */
+/** Screen pixel (logical 1280×720) to world pixel, using the camera's current frame. */
 export function screenToWorld(cam, sx, sy) {
+  const raw = unfitScreen(sx, sy);
+  const zoom = cam?.zoom || 1;
   return {
-    x: (sx - PLAY_X) / cam.zoom + cam.x,
-    y: (sy - PLAY_Y) / cam.zoom + cam.y,
+    x: (raw.x - PLAY_X) / zoom + (cam?.x || PLAY_X),
+    y: (raw.y - PLAY_Y) / zoom + (cam?.y || PLAY_Y),
   };
 }
 
 /** World pixel (same space as the follow camera) back to a logical screen pixel. */
 export function worldToScreen(cam, wx, wy) {
   const zoom = cam?.zoom || 1;
-  return {
-    x: PLAY_X + (wx - cam.x) * zoom,
-    y: PLAY_Y + (wy - cam.y) * zoom,
-  };
+  const rawX = PLAY_X + (wx - (cam?.x || PLAY_X)) * zoom;
+  const rawY = PLAY_Y + (wy - (cam?.y || PLAY_Y)) * zoom;
+  return fitScreen(rawX, rawY);
 }
 
 function lookahead(cam, ruby, input) {

@@ -1,6 +1,7 @@
 import { CONFIG } from '../config.js';
+import { playfield } from './playfield.js';
 
-const WARMTH = { 1: 0.02, 2: 0.05, 3: 0.02, 4: 0.015, 5: 0.04, 6: 0.03 };
+const WARMTH = { 1: 0.015, 2: 0.012, 3: 0.015, 4: 0.012, 5: 0.02, 6: 0.015 };
 
 function buildGrain() {
   const canvas = document.createElement('canvas');
@@ -26,10 +27,10 @@ function buildVignette() {
   canvas.width = CONFIG.logicalWidth;
   canvas.height = CONFIG.logicalHeight;
   const ctx = canvas.getContext('2d');
-  const gradient = ctx.createRadialGradient(640, 392, 220, 640, 392, 780);
+  const gradient = ctx.createRadialGradient(640, 349, 180, 640, 349, 620);
   gradient.addColorStop(0, 'rgba(0,0,0,0)');
-  gradient.addColorStop(0.62, 'rgba(0,0,0,0)');
-  gradient.addColorStop(1, 'rgba(0,0,0,0.42)');
+  gradient.addColorStop(0.72, 'rgba(0,0,0,0)');
+  gradient.addColorStop(1, 'rgba(0,0,0,0.22)');
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   return canvas;
@@ -42,28 +43,25 @@ export function createPostEffects() {
 
   return {
     apply(ctx, world, time) {
-      const top = CONFIG.hudTop;
-      const mapH = CONFIG.rows * CONFIG.tileSize;
-      const warm = WARMTH[world.id] ?? 0.06;
+      const field = playfield();
+      const warm = WARMTH[world.id] ?? 0.02;
       const shiftX = Math.floor((time * 37) % 128);
       const shiftY = Math.floor((time * 19) % 128);
       ctx.save();
       ctx.beginPath();
-      ctx.rect(0, top, CONFIG.logicalWidth, mapH);
+      ctx.rect(field.ox, field.oy, field.dw, field.dh);
       ctx.clip();
       ctx.globalCompositeOperation = 'soft-light';
       ctx.globalAlpha = warm;
       ctx.fillStyle = '#ffb070';
-      ctx.fillRect(0, top, CONFIG.logicalWidth, mapH);
+      ctx.fillRect(field.ox, field.oy, field.dw, field.dh);
       ctx.globalCompositeOperation = 'soft-light';
-      ctx.globalAlpha = 0.035;
-      for (let y = top - 128; y < top + mapH; y += 128) {
-        for (let x = -128; x < CONFIG.logicalWidth; x += 128) {
+      ctx.globalAlpha = 0.028;
+      for (let y = field.oy - 128; y < field.oy + field.dh; y += 128) {
+        for (let x = field.ox - 128; x < field.ox + field.dw; x += 128) {
           ctx.drawImage(grain, x + shiftX, y + shiftY);
         }
       }
-      ctx.restore();
-      ctx.save();
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
       ctx.drawImage(vignette, 0, 0);

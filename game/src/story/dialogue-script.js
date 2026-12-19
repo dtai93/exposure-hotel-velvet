@@ -99,6 +99,54 @@ export const LEVELS = {
     ],
     outro: [],
   },
+  13: {
+    title: 'Jazz Cabaret — Velvet Spotlight',
+    intro: [
+      beat('TOFU', 'tofu', "Velvet Cabaret's in full swing. Three sweeping spotlights, a sax solo loud enough to rattle fillings, and the Countess's fixer backstage."),
+      beat('RUBY', 'ruby', 'Loud sax means quiet footsteps. Kill a stage lamp if the spotlight gets nosy.'),
+      beat('TOFU', 'tofu', "Breaker box is behind the red curtain. Try not to photobomb the singer."),
+    ],
+    outro: [
+      beat('RUBY', 'ruby', 'Offshore ledger signed on a cocktail napkin. Classy.'),
+      beat('TOFU', 'tofu', "Next stop: the hotel's private Press Gallery. Someone's already printing tomorrow's cover story."),
+    ],
+  },
+  14: {
+    title: 'Press Gallery — The Darkroom',
+    intro: [
+      beat('TOFU', 'tofu', "The Countess bought the hotel's whole darkroom wing. Red safelights everywhere — ironic, considering you're about to ruin her prints."),
+      beat('RUBY', 'ruby', 'A rival photographer? Now it is personal.'),
+      beat('TOFU', 'tofu', 'Get the proof sheet off the drying line and vanish before the flash-sensitive guards sweep the gallery.'),
+    ],
+    outro: [
+      beat('RUBY', 'ruby', "Doctored photos of Richard. She wasn't waiting for a scandal — she manufactured one."),
+      beat('TOFU', 'tofu', "Security Control Annex is one floor up. If we grab Marge's master log, we have the whole night on tape."),
+    ],
+  },
+  15: {
+    title: 'Security Annex — Master Breakers',
+    intro: [
+      beat('TOFU', 'tofu', "Marge Pruitt's nerve center. Overlapping CCTV sweeps, humming server racks, and enough fuse boxes to black out half the city."),
+      beat('RUBY', 'ruby', 'Wait for the shadow, or cut the light myself. My kind of floor.'),
+      beat('TOFU', 'tofu', "Watch the top-bar status chips — these guards don't give up fast once they spot a trench coat."),
+    ],
+    outro: [
+      beat('RUBY', 'ruby', "Master keycard log captured. Every door, every bribe, every timestamp."),
+      beat('TOFU', 'tofu', "One floor left, Auntie Ruby: the Sky Observatory. Glass roof, city lights, and the Countess's midnight handover."),
+    ],
+  },
+  16: {
+    title: 'Sky Observatory — Midnight Exposure',
+    intro: [
+      beat('TOFU', 'tofu', "Top of Hotel Velvet. Glass atrium, diagonal sightlines, and nowhere to hide unless you make your own dark."),
+      beat('RUBY', 'ruby', "Sixteen floors, sixty-four wings, and one last roll of film. Let's put her on the front page."),
+      beat('TOFU', 'tofu', "Get the final shot, cut the lamps, and hit the sky-stair unseen. Pulitzer waiting."),
+    ],
+    outro: [
+      beat('RUBY', 'ruby', "2,048 ways to get caught, and they didn't catch a shadow."),
+      beat('TOFU', 'tofu', "Rent's paid for the next decade, Auntie. And I'm definitely starting that true-crime podcast."),
+    ],
+  },
 };
 
 /** Level 1 earpiece lessons. Each fires once, from the event named on the key. */
@@ -140,6 +188,11 @@ export const NPC_LINES = {
   rubyLyric: "That's not the lyric.",
   tofuLyric: 'It is now.',
   rubyRespect: 'Respect.',
+  saxophonist: 'Smooth jazz covers a multitude of sins, baby.',
+  stagehand: 'Who killed spot three? That bulb cost more than my car!',
+  darkroomTech: 'Do NOT open that door — these prints are worth a buyout!',
+  annexOp: 'Breaker four just tripped again. Somebody check the fuse rack.',
+  observatoryVip: 'Look at that skyline. Nobody could possibly sneak up here.',
 };
 
 export const TOFU_WORLD = {
@@ -151,6 +204,11 @@ export const TOFU_WORLD = {
   disguise: "Burgundy really isn't my colour.",
   grape: 'You look like a very suspicious grape.',
   noEvidence: 'No evidence, no rent. Get the shot first.',
+  saxSolo: "Sax solo's peaking — your footsteps are drowned out for five seconds. Move!",
+  darkroomRed: "Red safelights hide your silhouette, but flash here lights up the whole wing.",
+  serverHum: "Server fans are roaring — great noise cover, terrible sightlines.",
+  glassAtrium: "Glass roof means long sightlines. Cut a lamp with B to carve your own shadow.",
+  blackoutMade: "Darkness you made. Twelve seconds on the clock — slip past before the breaker resets.",
 };
 
 /** Guard barks. Callers must not repeat the same line back to back. */
@@ -207,6 +265,15 @@ export const GUARD_BARKS = {
   gus: [
     "Seven across: 'sneaky'… S-N-E-…",
     'Nothing ever happens in P2.',
+  ],
+  blackout: [
+    'Hey — who killed the lamp?',
+    'Breaker tripped again. Eyes sharp.',
+    "Pitch black over there. I'm checking it.",
+  ],
+  observatory: [
+    'Wind up here could blow a hat off.',
+    'Nothing gets past a glass atrium.',
   ],
 };
 

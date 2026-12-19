@@ -82,8 +82,79 @@ function strokeHeat(ctx, heat) {
   ctx.stroke();
 }
 
+function pathInk(point, noir) {
+  if (!noir) return null;
+  if (point?.heat === 'seen') return '#ff4058';
+  if (point?.lit || point?.heat === 'sus') return '#f4c97a';
+  return '#8eb4ff';
+}
+
+/** Gap between a circle and an axis-aligned rect. Negative when they overlap. */
+function circleClearance(rect, cx, cy, radius) {
+  const left = rect.x;
+  const right = rect.x + rect.w;
+  const top = rect.y;
+  const bottom = rect.y + rect.h;
+  const nx = Math.max(left, Math.min(cx, right));
+  const ny = Math.max(top, Math.min(cy, bottom));
+  const dx = cx - nx;
+  const dy = cy - ny;
+  if (dx === 0 && dy === 0) {
+    const inset = Math.min(cx - left, right - cx, cy - top, bottom - cy);
+    return -(inset + radius);
+  }
+  return Math.hypot(dx, dy) - radius;
+}
+
+/**
+ * EXIT pill below the exit, or to the right when below is crowded.
+ * Stays 12px clear of beat circles and the exit dot.
+ */
+function placeExitLabel(ex, ey, tw, bounds, circles) {
+  const padX = 7;
+  const boxH = 18;
+  const need = 12;
+  const clamp = (lx, ly) => ({
+    lx: Math.max(bounds.x + 8, Math.min(lx, bounds.x + bounds.w - tw - 10)),
+    ly: Math.max(bounds.y + 18, Math.min(ly, bounds.y + bounds.h - boxH - 8)),
+  });
+  const grade = (lx, ly) => {
+    const rect = { x: lx - padX, y: ly - 2, w: tw + padX * 2, h: boxH };
+    let worst = 999;
+    for (const circle of circles) {
+      worst = Math.min(worst, circleClearance(rect, circle.x, circle.y, circle.r));
+    }
+    return { lx, ly, worst };
+  };
+  const anchors = [
+    { lx: ex - tw / 2, ly: ey + 22 },
+    { lx: ex + 18, ly: ey - 8 },
+    { lx: ex - tw / 2, ly: ey - 36 },
+    { lx: ex - tw - 18, ly: ey - 8 },
+  ];
+  let best = null;
+  const consider = (lx, ly) => {
+    const spot = clamp(lx, ly);
+    const graded = grade(spot.lx, spot.ly);
+    if (!best || graded.worst > best.worst) best = graded;
+    return graded.worst >= need ? graded : null;
+  };
+  for (const anchor of anchors) {
+    const hit = consider(anchor.lx, anchor.ly);
+    if (hit) return hit;
+  }
+  for (const dir of [1, -1]) {
+    for (let step = 1; step <= 10; step += 1) {
+      const hit = consider(ex - tw / 2, ey + 22 + dir * step * 8);
+      if (hit) return hit;
+    }
+  }
+  return best;
+}
+
 /** world is a loaded level. route is { points, photos }. unseen labels the exit. */
-export function paintRouteReplay(ctx, world, route, x, y, w, h, unseen) {
+export function paintRouteReplay(ctx, world, route, x, y, w, h, unseen, options = {}) {
+  const noir = !!options.noir;
   const cols = CONFIG.cols;
   const rows = CONFIG.rows;
   const pad = 16;
@@ -93,7 +164,7 @@ export function paintRouteReplay(ctx, world, route, x, y, w, h, unseen) {
   ctx.beginPath();
   ctx.rect(x, y, w, h);
   ctx.clip();
-  ctx.fillStyle = '#120e10';
+  ctx.fillStyle = noir ? '#0d1428' : '#120e10';
   ctx.fillRect(x, y, w, h);
   const plate = world?.id ? fullPlate(world.id) : null;
   let mapX = x + pad;
@@ -112,6 +183,10 @@ export function paintRouteReplay(ctx, world, route, x, y, w, h, unseen) {
     ctx.filter = 'brightness(0.7)';
     ctx.drawImage(plate, mapX, mapY, mapW, mapH);
     ctx.filter = 'none';
+    if (noir) {
+      ctx.fillStyle = 'rgba(8, 12, 28, 0.38)';
+      ctx.fillRect(mapX, mapY, mapW, mapH);
+    }
     ctx.restore();
   } else if (world?.tiles) {
     for (let row = 0; row < rows; row += 1) {
@@ -140,29 +215,59 @@ export function paintRouteReplay(ctx, world, route, x, y, w, h, unseen) {
   ctx.shadowBlur = 2;
   if (points.length) {
     let heat = points[0].heat || 'clear';
+    let ink = noir ? pathInk(points[0], true) : (HEAT[heat] || HEAT.clear);
     ctx.beginPath();
     ctx.moveTo(px(points[0].x), py(points[0].y));
     for (let i = 1; i < points.length; i += 1) {
       const next = points[i].heat || 'clear';
-      if (next !== heat) {
-        strokeHeat(ctx, heat);
+      const nextInk = noir ? pathInk(points[i], true) : (HEAT[next] || HEAT.clear);
+      if (nextInk !== ink) {
+        ctx.strokeStyle = ink;
+        ctx.stroke();
+        ink = nextInk;
         heat = next;
         ctx.beginPath();
         ctx.moveTo(px(points[i - 1].x), py(points[i - 1].y));
       }
       ctx.lineTo(px(points[i].x), py(points[i].y));
     }
-    strokeHeat(ctx, heat);
+    ctx.strokeStyle = ink;
+    ctx.stroke();
+    void heat;
   }
   ctx.shadowBlur = 0;
   for (const guard of world?.guards || []) {
     if (guard.activeWhen || !guard.route?.length) continue;
     const spot = guard.route[0];
-    guardMark(ctx, px(spot.col + 0.5), py(spot.row + 0.5), FACE[guard.facing] || 0);
+    const gx = px(spot.col + 0.5);
+    const gy = py(spot.row + 0.5);
+    const facing = FACE[guard.facing] || 0;
+    if (noir) {
+      ctx.save();
+      ctx.translate(gx, gy);
+      ctx.rotate(facing);
+      ctx.fillStyle = 'rgba(255, 48, 72, 0.42)';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, 28, -0.55, 0.55);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    guardMark(ctx, gx, gy, facing);
   }
   for (const shot of route?.photos || []) {
     if (shot.x == null) continue;
     cameraIcon(ctx, px(shot.x), py(shot.y));
+  }
+  const beats = options.beats || route?.beats || [];
+  const beatMarks = [];
+  if (noir && beats.length && points.length) {
+    beats.forEach((index, n) => {
+      const point = points[index];
+      if (!point) return;
+      beatMarks.push({ x: px(point.x), y: py(point.y), r: 9, n });
+    });
   }
   const exit = world?.exit;
   if (exit) {
@@ -175,9 +280,11 @@ export function paintRouteReplay(ctx, world, route, x, y, w, h, unseen) {
     const label = unseen ? 'EXIT · UNSEEN' : 'EXIT';
     setFont(ctx, 800, 12, MONO);
     const tw = ctx.measureText(label).width;
-    let lx = ex - tw - 14;
-    lx = Math.max(x + 10, Math.min(lx, x + w - tw - 12));
-    const ly = Math.max(y + 26, Math.min(ey - 22, y + h - 46));
+    const circles = beatMarks.map((mark) => ({ x: mark.x, y: mark.y, r: mark.r }));
+    circles.push({ x: ex, y: ey, r: 4.5 });
+    const placed = placeExitLabel(ex, ey, tw, { x, y, w, h }, circles);
+    const lx = placed.lx;
+    const ly = placed.ly;
     ctx.fillStyle = 'rgba(6, 18, 16, 0.92)';
     ctx.beginPath();
     ctx.roundRect(lx - 7, ly - 2, tw + 14, 18, 8);
@@ -189,6 +296,29 @@ export function paintRouteReplay(ctx, world, route, x, y, w, h, unseen) {
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     ctx.fillText(label, lx, ly);
+  }
+  if (beatMarks.length) {
+    beatMarks.forEach((mark) => {
+      const bx = mark.x;
+      const by = mark.y;
+      const n = mark.n;
+      ctx.beginPath();
+      ctx.fillStyle = '#f4c97a';
+      ctx.arc(bx, by, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#1a120c';
+      ctx.stroke();
+      setFont(ctx, 800, 11, MONO);
+      ctx.fillStyle = '#1a120c';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(n + 1), bx, by + 0.5);
+    });
+  }
+  if (noir) {
+    ctx.restore();
+    return;
   }
   ctx.fillStyle = 'rgba(8, 6, 10, 0.9)';
   ctx.fillRect(x, y + h - 26, w, 26);
@@ -207,5 +337,53 @@ export function paintRouteReplay(ctx, world, route, x, y, w, h, unseen) {
     ctx.fillText(label, lx + 18, ly - 4);
     lx += 18 + ctx.measureText(label).width + 14;
   });
+  ctx.restore();
+}
+
+/** Shadow and light across the clear, from 0:00 to the clock on the dossier. */
+export function paintLightTimeline(ctx, route, report, x, y, w, h) {
+  const points = route?.points || [];
+  const beats = route?.beats || [];
+  ctx.save();
+  ctx.fillStyle = '#070b16';
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 6);
+  ctx.fill();
+  ctx.strokeStyle = '#c9a35a';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  const labelW = 44;
+  const innerX = x + labelW;
+  const innerW = Math.max(8, w - labelW * 2);
+  const n = Math.max(1, points.length - 1);
+  for (let i = 0; i < n; i += 1) {
+    const lit = !!(points[i + 1]?.lit || points[i + 1]?.heat === 'sus' || points[i + 1]?.heat === 'seen');
+    const x0 = innerX + (i / n) * innerW;
+    const x1 = innerX + ((i + 1) / n) * innerW;
+    ctx.fillStyle = lit ? '#f4c97a' : '#1a2748';
+    ctx.fillRect(x0, y + 8, Math.max(1, x1 - x0 - 1), h - 16);
+  }
+  beats.forEach((index, beat) => {
+    const t = index / n;
+    const bx = innerX + t * innerW;
+    ctx.beginPath();
+    ctx.fillStyle = '#f6f1e8';
+    ctx.arc(bx, y + h / 2, 6, 0, Math.PI * 2);
+    ctx.fill();
+    setFont(ctx, 800, 9, MONO);
+    ctx.fillStyle = '#1a120c';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(beat + 1), bx, y + h / 2 + 0.5);
+  });
+  setFont(ctx, 700, 11, MONO);
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f4e6c4';
+  ctx.textAlign = 'left';
+  ctx.fillText('0:00', x + 8, y + h / 2);
+  ctx.textAlign = 'right';
+  const whole = Math.max(0, Math.round(Number(report?.timeSeconds) || 0));
+  const clock = `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+  ctx.fillText(clock, x + w - 8, y + h / 2);
   ctx.restore();
 }

@@ -79,7 +79,7 @@ function launchChrome(userDataDir) {
     '--remote-debugging-address=127.0.0.1',
     '--remote-allow-origins=*',
     `--user-data-dir=${userDataDir}`,
-    '--window-size=1280,800',
+    '--window-size=1280,720',
     '--force-device-scale-factor=1',
     'about:blank',
   ], { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -172,7 +172,7 @@ async function openSession(port) {
   await cdp.send('Log.enable', {}, sessionId);
   await cdp.send('Emulation.setDeviceMetricsOverride', {
     width: 1280,
-    height: 800,
+    height: 720,
     deviceScaleFactor: 1,
     mobile: false,
   }, sessionId);
@@ -222,13 +222,13 @@ async function openSession(port) {
     const shot = await cdp.send('Page.captureScreenshot', {
       format: 'png',
       captureBeyondViewport: false,
-      clip: { x: 0, y: 0, width: 1280, height: 800, scale },
+      clip: { x: 0, y: 0, width: 1280, height: 720, scale },
     }, sessionId);
     const bytes = Buffer.from(shot.data, 'base64');
     const width = bytes.readUInt32BE(16);
     const height = bytes.readUInt32BE(20);
     const expectW = Math.round(1280 * scale);
-    const expectH = Math.round(800 * scale);
+    const expectH = Math.round(720 * scale);
     if (width !== expectW || height !== expectH) throw new Error(`screenshot is ${width}x${height}`);
     return bytes;
   }
@@ -241,7 +241,7 @@ async function openSession(port) {
         format: 'jpeg',
         quality,
         captureBeyondViewport: false,
-        clip: { x: 0, y: 0, width: 1280, height: 800, scale: 1 },
+        clip: { x: 0, y: 0, width: 1280, height: 720, scale: 1 },
       }, sessionId);
       bytes = Buffer.from(shot.data, 'base64');
       if (bytes.length <= maxBytes) return bytes;
@@ -414,7 +414,10 @@ async function main() {
       const shots = JSON.parse(readFileSync(join(repo, 'shots.json'), 'utf8'));
       const dir = join(repo, 'screenshots');
       mkdirSync(dir, { recursive: true });
-      for (const shot of shots) {
+      const pngDir = join(repo, 'shots');
+      mkdirSync(pngDir, { recursive: true });
+      for (let i = 0; i < shots.length; i += 1) {
+        const shot = shots[i];
         await session.goto(`/${shot.query}`);
         await sleep(300);
         const list = session.pageErrors();
@@ -424,8 +427,11 @@ async function main() {
           continue;
         }
         const file = join(dir, shot.name);
-        writeFileSync(file, await session.jpegUnder(1024 * 1024));
+        writeFileSync(file, await session.jpegUnder(262144));
+        const pngFile = join(pngDir, `v4-shot-${i + 1}.png`);
+        writeFileSync(pngFile, await session.png());
         console.log('wrote', file, statSync(file).size);
+        console.log('wrote', pngFile);
       }
     } else if (mode === '--scene') {
       const dir = process.argv[3];

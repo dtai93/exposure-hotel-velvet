@@ -225,10 +225,10 @@ export function drawBlackoutFloor(ctx, session) {
     const x = pocket.x * tile;
     const y = top + pocket.y * tile;
     const radius = (pocket.radius || BLACKOUT_RADIUS) * tile;
-    const wash = ctx.createRadialGradient(x, y, radius * 0.15, x, y, radius);
-    wash.addColorStop(0, 'rgba(10, 16, 32, 0.55)');
-    wash.addColorStop(0.72, 'rgba(16, 24, 42, 0.38)');
-    wash.addColorStop(1, 'rgba(16, 24, 42, 0)');
+    const wash = ctx.createRadialGradient(x, y, radius * 0.12, x, y, radius);
+    wash.addColorStop(0, 'rgba(8, 12, 28, 0.78)');
+    wash.addColorStop(0.62, 'rgba(13, 20, 40, 0.55)');
+    wash.addColorStop(1, 'rgba(13, 20, 40, 0)');
     ctx.fillStyle = wash;
     ctx.beginPath();
     ctx.arc(x, y, radius, 0, Math.PI * 2);
@@ -260,16 +260,68 @@ export function drawBlackoutLabels(ctx, session) {
     const y = top + pocket.y * tile;
     const radius = (pocket.radius || BLACKOUT_RADIUS) * tile;
     const text = pocket.label || pocketLabel(pocket);
+    const holdW = ctx.measureText(text).width;
+    const below = !!pocket.labelBelow;
+    const anchorX = below ? x : Math.max(holdW / 2 + 8, x - holdW / 2 - 36);
+    const holdY = below ? y + radius + 20 : y - radius - 28;
     ctx.lineWidth = 3;
     ctx.strokeStyle = 'rgba(0,0,0,0.88)';
-    ctx.strokeText(text, x, y - radius - 14);
+    ctx.strokeText(text, anchorX, holdY);
     ctx.fillStyle = '#F4EDE0';
-    ctx.fillText(text, x, y - radius - 14);
+    ctx.fillText(text, anchorX, holdY);
+    if (pocket.relightLeft > 0) {
+      const pill = `Relit in ${Number(pocket.relightLeft).toFixed(1)}s`;
+      const tw = ctx.measureText(pill).width;
+      const pw = tw + 16;
+      const ph = 18;
+      const px = anchorX - pw / 2;
+      const py = holdY + 8;
+      ctx.fillStyle = 'rgba(12, 10, 20, 0.92)';
+      ctx.beginPath();
+      ctx.roundRect(px, py, pw, ph, 9);
+      ctx.fill();
+      ctx.strokeStyle = '#c9a35a';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = '#f4c97a';
+      ctx.fillText(pill, anchorX, py + ph / 2);
+    }
     if (ruby && !ruby.hidden && Math.hypot(ruby.x - pocket.x, ruby.y - pocket.y) <= pocket.radius + 0.2) {
       ctx.strokeText('HIDE [E]', x, y - radius + 8);
       ctx.fillStyle = '#FFD36A';
       ctx.fillText('HIDE [E]', x, y - radius + 8);
     }
+  }
+  ctx.restore();
+}
+
+/** Dashed amber/violet path from the guard who left patrol to the killed lamp. */
+export function drawRelightPaths(ctx, session) {
+  const pockets = (session?.blackoutPockets || []).filter((pocket) => pocket.life > 0 && pocket.relightLeft > 0);
+  if (!pockets.length || !ctx) return;
+  const tile = CONFIG.tileSize;
+  const top = CONFIG.hudTop;
+  const cast = session.cast || [];
+  ctx.save();
+  ctx.lineCap = 'round';
+  for (const pocket of pockets) {
+    const guard = cast.find((actor) => actor.id === pocket.responderId && actor.px != null);
+    if (!guard) continue;
+    const x2 = pocket.x * tile;
+    const y2 = top + pocket.y * tile;
+    const dash = -((session.time || 0) * 28);
+    ctx.setLineDash([10, 7]);
+    ctx.lineDashOffset = dash;
+    ctx.strokeStyle = '#f4c97a';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(guard.px, guard.py);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+    ctx.lineDashOffset = dash + 8;
+    ctx.strokeStyle = 'rgba(168, 96, 230, 0.95)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
   }
   ctx.restore();
 }
@@ -283,7 +335,7 @@ export function drawBlackoutTeach(ctx, session) {
   const text = TEACH_LINE;
   const width = Math.min(520, ctx.measureText(text).width + 28);
   const x = 16;
-  const y = 654;
+  const y = CONFIG.logicalHeight - CONFIG.hudBottom - 50;
   ctx.globalAlpha = Math.min(1, kit.teach);
   ctx.fillStyle = 'rgba(10, 8, 14, 0.9)';
   ctx.beginPath();

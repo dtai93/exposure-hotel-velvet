@@ -4,9 +4,10 @@ import { CONFIG } from '../config.js';
 import { STAGE_COLORS, detectionStageOf, isLosingYou } from '../ai/detection-stages.js';
 import { guardIsRecovering, recoveryBannerLines } from '../systems/guard-recovery.js';
 import { COLORS, UI_FONT, UI_MONO, drawChip, drawTextOutlined } from './ui-theme.js';
+import { moveCostRect } from './next-move-advisor.js';
 
-/** Bottom-left banner. Sits above the signature hook, the legend and the bottom bar. */
-export const RECOVERY_BANNER = { x: 16, y: 596, w: 340, h: 78 };
+/** Bottom-left banner. Sits above the legend and the bottom bar. */
+export const RECOVERY_BANNER = { x: 16, y: 528, w: 368, h: 74 };
 
 const TILE = CONFIG.tileSize;
 const TOP = CONFIG.hudTop;
@@ -175,13 +176,49 @@ function drawRecoveryBanner(ctx, session) {
   ctx.restore();
 }
 
+function drawCalmBar(ctx, session) {
+  const ruby = session?.ruby;
+  if (!rubyConcealed(ruby)) return;
+  const guards = guardsOf(session);
+  if (!guards.length || guards.some((guard) => guard.exposed)) return;
+  const suspicion = Math.max(...guards.map((guard) => guard.suspicion || 0));
+  if (suspicion <= 0.02) return;
+  const card = moveCostRect(session);
+  if (!card) return;
+  const decay = CONFIG.suspicion.decayPerSec || 0.25;
+  const seconds = suspicion / decay;
+  const bar = { x: card.x, y: card.y - 30, w: card.w, h: 24 };
+  const fill = Math.max(0, Math.min(1, 1 - suspicion));
+  ctx.save();
+  ctx.fillStyle = 'rgba(8, 12, 24, 0.94)';
+  ctx.beginPath();
+  ctx.roundRect(bar.x, bar.y, bar.w, bar.h, 7);
+  ctx.fill();
+  ctx.strokeStyle = '#8eb4ff';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(20, 28, 52, 0.95)';
+  ctx.beginPath();
+  ctx.roundRect(bar.x + 8, bar.y + 15, bar.w - 16, 5, 2);
+  ctx.fill();
+  ctx.fillStyle = '#8eb4ff';
+  ctx.beginPath();
+  ctx.roundRect(bar.x + 8, bar.y + 15, Math.max(4, (bar.w - 16) * fill), 5, 2);
+  ctx.fill();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  drawTextOutlined(ctx, `RECOVERING · calm in ${seconds.toFixed(1)}s`, bar.x + 8, bar.y + 8, UI_FONT(11, 800), '#d6e4ff');
+  ctx.restore();
+}
+
 /** Screen-space chips for markers + recovery toast + edge chevrons. */
 export function drawDetectionRecoveryUi(ctx, session, world, toScreen, time = 0) {
+  drawCalmBar(ctx, session);
   drawRecoveryBanner(ctx, session);
   for (const mark of session.lastSeenMarks || []) {
     const guard = guardsOf(session).find((g) => g.id === mark.guardId);
     const pos = toScreen(mark.x * TILE, TOP + (mark.y - 3) * TILE);
-    if (pos.x < 40 || pos.x > 980 || pos.y < 60 || pos.y > 700) continue;
+    if (pos.x < 40 || pos.x > 980 || pos.y < 60 || pos.y > CONFIG.logicalHeight - CONFIG.hudBottom - 8) continue;
     const searching = guard && (guard.state === 'SEARCH' || guard.state === 'INVESTIGATE'
       || guard.state === 'RECOVERING' || guard.recovery);
     const text = searching ? 'last seen here' : 'gave up — back to patrol';
@@ -193,7 +230,7 @@ export function drawDetectionRecoveryUi(ctx, session, world, toScreen, time = 0)
   }
   for (const guard of hmCalloutGuards(session)) {
     const pos = toScreen(guard.x * TILE, TOP + guard.y * TILE);
-    if (pos.x < 20 || pos.x > 1000 || pos.y < 56 || pos.y > 720) continue;
+    if (pos.x < 20 || pos.x > 1000 || pos.y < 56 || pos.y > CONFIG.logicalHeight - CONFIG.hudBottom - 8) continue;
     const name = firstName(guard);
     const pct = Math.round((guard.suspicion || 0) * 100);
     const searching = !!(guard.recovery || guard.state === 'SEARCH' || guard.state === 'RECOVERING');
@@ -292,17 +329,23 @@ export function drawDetectionHud(ctx, session) {
   session.detectionShown += (maxSuspicion - session.detectionShown) * 0.25;
   const shown = Math.abs(session.detectionShown - maxSuspicion) < 0.005 ? maxSuspicion : session.detectionShown;
   const stage = detectionStageOf(guards.reduce((a, g) => ((g.suspicion || 0) > (a?.suspicion || 0) ? g : a), null) || {});
+  const boxX = 16;
+  const boxY = 80;
+  const boxW = 250;
+  const boxH = 34;
   ctx.save();
   ctx.fillStyle = 'rgba(10,8,14,0.80)';
   ctx.beginPath();
-  ctx.roundRect(16, 80, 250, 34, 7);
+  ctx.roundRect(boxX, boxY, boxW, boxH, 7);
   ctx.fill();
   ctx.strokeStyle = 'rgba(201,163,90,0.85)';
   ctx.lineWidth = 1;
   ctx.stroke();
+  // Shared header baseline, clear of the 1px top stroke and the meter row.
+  const headerY = 93;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  drawTextOutlined(ctx, 'DETECTION', 26, 90, UI_FONT(11, 800), COLORS.secondary);
+  drawTextOutlined(ctx, 'DETECTION', boxX + 10, headerY, UI_FONT(11, 800), COLORS.secondary);
   ctx.fillStyle = 'rgba(255,255,255,0.16)';
   ctx.fillRect(26, 99, 120, 8);
   ctx.fillStyle = STAGE_COLORS[stage];
@@ -312,6 +355,10 @@ export function drawDetectionHud(ctx, session) {
   const light = ruby.hidden ? ['LIGHT: HIDDEN', COLORS.hidden]
     : (ruby.inDarkness || ruby.inShadow) ? ['LIGHT: IN SHADOW', COLORS.safe]
       : (ruby.lightLevel ?? 1) < 0.55 ? ['LIGHT: DIM', '#E8D27A'] : ['LIGHT: LIT', COLORS.suspicious];
-  drawTextOutlined(ctx, light[0], 192, 90, UI_FONT(12, 800), light[1]);
+  const lightFont = UI_FONT(11, 800);
+  ctx.font = lightFont;
+  const lightW = ctx.measureText(light[0]).width;
+  const lightX = boxX + boxW - 8 - lightW;
+  drawTextOutlined(ctx, light[0], lightX, headerY, lightFont, light[1]);
   ctx.restore();
 }

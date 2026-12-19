@@ -16,6 +16,9 @@ export function watchPanelOn(session, save) {
   if (!session || session.busted) return false;
   if (session.coverPose) return false;
   if ((session.camera?.blend || 0) > 0.2) return false;
+  // A staged frame that closed the panel (move-cost card owns the corner)
+  // must win over the saved default, which is still "watch on".
+  if (session.watchOn === false) return false;
   if (session.shotScene || session.sneakRoute) return true;
   if (save) return save.settings?.watch !== false;
   return session.watchOn !== false;

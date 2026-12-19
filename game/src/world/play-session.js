@@ -15,7 +15,7 @@ import { createEarpiece, updateEarpiece } from '../story/earpiece-tofu.js';
 import { updateNpcGags } from '../story/npc-gags.js';
 import { CONFIG } from '../config.js';
 import { difficultyNow } from '../core/difficulty.js';
-import { createBlackoutKit, publishBlackouts, updateBlackouts } from '../systems/lamp-blackout.js';
+import { BLACKOUT_RADIUS, createBlackoutKit, pocketLabel, publishBlackouts, updateBlackouts } from '../systems/lamp-blackout.js';
 import { createFollowCamera, placeFollowCamera, snapFollowCamera, updateFollowCamera, worldToScreen } from '../render/follow-camera.js';
 import { holdFloorIntro, showFloorIntroBanner } from '../ui/floor-intro-banner.js';
 import { bootReadableUi, tickReadableUi } from '../ui/world-labels.js';
@@ -497,6 +497,7 @@ function stageFlashGambit(session, world) {
 }
 
 function poseLobby(session, tactical, world) {
+  session.poseLock = false;
   const ruby = session.ruby;
   showFloorIntroBanner(session.levelId || 2, 999, 0, null);
   holdFloorIntro(false);
@@ -517,6 +518,7 @@ function poseLobby(session, tactical, world) {
 }
 
 function poseCover(session, world) {
+  session.poseLock = false;
   const ruby = session.ruby;
   const x = 29.4;
   const y = 14.6;
@@ -550,6 +552,7 @@ function poseCover(session, world) {
 
 /** Review frame: Ruby sneaking in shadow behind cover, between guards, with the exit route shown. */
 function poseSneak(session, world) {
+  session.poseLock = false;
   const ruby = session.ruby;
   const byId = (id) => session.cast.find((actor) => actor.id === id);
   const rx = 32.15;
@@ -681,10 +684,220 @@ function poseSneak(session, world) {
   ruby.aimCone = null;
 }
 
-/** Review frames: lobby sneak, rooftop cover, or the Tab map. */
+function stagePocket(session, world, pocket) {
+  if (!session.blackout) session.blackout = createBlackoutKit();
+  pocket.label = pocketLabel(pocket);
+  session.blackout.pockets = [pocket];
+  session.blackoutPockets = session.blackout.pockets;
+  session.blackout.teach = 0;
+  if (pocket.lightIndex >= 0 && world.lights?.[pocket.lightIndex]) {
+    world.lights[pocket.lightIndex].suppressed = true;
+  }
+  publishBlackouts(session.blackout.pockets);
+}
+
+function quietShot(session, world) {
+  session.shotScene = false;
+  session.watchOn = false;
+  session.hideLegend = true;
+  session.sneakRoute = null;
+  session.coverPose = false;
+  session.alertLevel = 0;
+  session.alertStrikes = 0;
+  session.busted = null;
+  session.vignette = 0;
+  session.shake = 0;
+  session.nearMiss = 0;
+  session.slow = 0;
+  session.heartbeat = 0;
+  session.time = 18;
+  session.extraCues = [];
+  if (session.photo) {
+    session.photo.raise = 0;
+    session.photo.flashOn = false;
+  }
+  if (session.hearing) session.hearing.rings = [];
+  for (const actor of session.cast || []) {
+    actor.bark = '';
+    actor.barkLife = 0;
+    if (actor.role === 'guard' || actor.mind === 'guard') actor.suspicion = 0;
+  }
+  const brenda = (session.cast || []).find((actor) => actor.id === 'brenda');
+  if (brenda) {
+    brenda.x = 11.5;
+    brenda.y = 3.5;
+    brenda.prevX = brenda.x;
+    brenda.prevY = brenda.y;
+  }
+  if (!session.earpiece) session.earpiece = createEarpiece(world);
+  session.earpiece.current = null;
+  session.earpiece.queue = [];
+  holdFloorIntro(false);
+  showFloorIntroBanner(session.levelId || world?.id || 2, 999, 0, world);
+}
+
+function armGuard(guard, state, suspicion, facing, bark) {
+  if (!guard) return;
+  guard.state = state;
+  guard.suspicion = suspicion;
+  guard.exposed = false;
+  guard.wasInCone = false;
+  guard.looking = true;
+  guard.recovery = null;
+  guard.quietSearch = false;
+  guard.giveUpTimer = 0;
+  guard.icon = null;
+  guard.bark = bark || '';
+  guard.barkLife = bark ? 4 : 0;
+  guard.moving = state === 'RELIGHTING';
+  guard.nav = null;
+  if (facing != null) {
+    guard.facing = facing;
+    guard.baseFacing = facing;
+  }
+}
+
+/** Review frame: Ruby inside a lamp she cut, one guard leaving patrol to relight it. */
+function poseBlackout(session, world) {
+  const byId = (id) => session.cast.find((actor) => actor.id === id);
+  const ruby = session.ruby;
+  const rx = 22.8;
+  const ry = 11.2;
+  placeRuby(session, rx, ry);
+  ruby.hidden = true;
+  ruby.hideSpot = null;
+  ruby.fade = 1;
+  ruby.stance = 'crouch';
+  ruby.moving = false;
+  ruby.aiming = false;
+  ruby.aimCone = null;
+  ruby.inShadow = true;
+  ruby.inDarkness = true;
+  ruby.facing = Math.PI;
+  quietShot(session, world);
+  const sal = byId('g2');
+  const mouse = byId('mouse');
+  const marge = byId('marge');
+  park(sal, 18.5, 16.8, 0, true);
+  park(mouse, 24.5, 15.5, Math.PI / 2, false);
+  park(marge, 11.5, 15.5, Math.PI, false);
+  const lightIndex = (world.lights || []).findIndex((light) => light.col === 21 && light.row === 12);
+  stagePocket(session, world, {
+    id: 'shot-lamp',
+    kind: 'lamp',
+    x: 21.5,
+    y: 12.5,
+    radius: BLACKOUT_RADIUS,
+    life: 12.5,
+    hold: 12.5,
+    lightIndex: lightIndex >= 0 ? lightIndex : 1,
+    relightLeft: 6.2,
+    responderId: sal?.id || 'g2',
+  });
+  armGuard(sal, 'RELIGHTING', 0.015, 0, 'Who killed the breaker?');
+  if (sal) sal.relight = { pocketId: 'shot-lamp', x: 21.5, y: 12.5, left: 6.2, total: 8 };
+  armGuard(mouse, 'PATROL', 0.012, Math.PI / 2, '');
+  armGuard(marge, 'SEARCH', 0.011, Math.PI, '');
+  session.reviewHold = sal ? { id: sal.id } : null;
+  session.extraCues = [{
+    id: 'shot-sees',
+    priority: 94,
+    text: 'Mouse · wary · sees you in 2.4 s',
+    worldX: (mouse?.x ?? 24.5) - 0.4,
+    worldY: (mouse?.y ?? 15.5) - 1.7,
+  }];
+  session.poseLock = true;
+  placeFollowCamera(
+    session.camera,
+    19.6 * CONFIG.tileSize,
+    CONFIG.hudTop + 14.2 * CONFIG.tileSize,
+    1.62,
+    0,
+    { staged: true },
+  );
+  refreshForecastCache(session, world, 1);
+  refreshGuardVision(session, world);
+  session.nextMove = null;
+  session.advisorClock = 1;
+  refreshNextMoves(session, world, 1);
+}
+
+/** Review frame: a guard searching the last-seen tile while Ruby stays in her own dark. */
+function poseSearch(session, world) {
+  const byId = (id) => session.cast.find((actor) => actor.id === id);
+  const ruby = session.ruby;
+  const rx = 10.4;
+  const ry = 10.4;
+  placeRuby(session, rx, ry);
+  ruby.hidden = true;
+  ruby.hideSpot = null;
+  ruby.fade = 1;
+  ruby.stance = 'crouch';
+  ruby.moving = false;
+  ruby.aiming = false;
+  ruby.aimCone = null;
+  ruby.inShadow = true;
+  ruby.inDarkness = true;
+  ruby.facing = 0;
+  quietShot(session, world);
+  const mouse = byId('mouse');
+  const sal = byId('g2');
+  const marge = byId('marge');
+  const face = Math.atan2(16.2 - 13.4, 17.5 - 14.6);
+  park(mouse, 14.6, 13.4, face, true);
+  park(sal, 7.5, 12.5, -Math.PI / 2, false);
+  park(marge, 18.5, 8.5, 0, false);
+  stagePocket(session, world, {
+    id: 'shot-veil',
+    kind: 'veil',
+    x: rx,
+    y: ry,
+    radius: BLACKOUT_RADIUS,
+    life: 12.5,
+    hold: 12.5,
+    lightIndex: -1,
+    labelBelow: true,
+  });
+  armGuard(mouse, 'RECOVERING', 0.22, face, '');
+  if (mouse) {
+    mouse.quietSearch = true;
+    mouse.giveUpTimer = 4.9;
+    mouse.recovery = { phase: 'RECOVERING', giveUpTimer: 4.9, elapsed: 1.6 };
+    mouse.lastSeen = { x: 17.5, y: 16.2, at: session.time, t: session.time };
+    mouse.icon = '?';
+  }
+  armGuard(sal, 'PATROL', 0.011, -Math.PI / 2, '');
+  armGuard(marge, 'PATROL', 0.01, 0, '');
+  session.lastSeenMarks = mouse ? [{
+    guardId: mouse.id,
+    name: mouse.name,
+    x: 17.5,
+    y: 16.2,
+    born: session.time,
+  }] : [];
+  session.reviewHold = mouse ? { id: mouse.id } : null;
+  session.poseLock = true;
+  placeFollowCamera(
+    session.camera,
+    13.2 * CONFIG.tileSize,
+    CONFIG.hudTop + 12.4 * CONFIG.tileSize,
+    1.55,
+    0,
+    { staged: true },
+  );
+  refreshForecastCache(session, world, 1);
+  refreshGuardVision(session, world);
+  session.nextMove = null;
+  session.advisorClock = 1;
+  refreshNextMoves(session, world, 1);
+}
+
+/** Review frames: lobby sneak, rooftop cover, the Tab map, blackout, or a search. */
 export function applyReadableScene(session, world, scene) {
   if (scene === 'lobby') poseLobby(session, false, world);
   else if (scene === 'tactical') poseLobby(session, true, world);
   else if (scene === 'cover') poseCover(session, world);
   else if (scene === 'sneak') poseSneak(session, world);
+  else if (scene === 'blackout') poseBlackout(session, world);
+  else if (scene === 'search') poseSearch(session, world);
 }

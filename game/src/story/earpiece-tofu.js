@@ -233,7 +233,7 @@ export function layoutEarpiece(ctx, session) {
   const w = Math.min(560, 64 + textW);
   const h = 14 + 14 + lines.length * 18;
   const x = 12;
-  const y = 724 - 8 - h;
+  const y = CONFIG.logicalHeight - CONFIG.hudBottom - 8 - h;
   ctx.restore();
   const age = line.age == null ? 1 : line.age;
   const fadeIn = Math.min(1, age / 0.24);

@@ -29,8 +29,8 @@ function lookOf(actor, cone) {
   }
   const staff = actor.type === 'staff';
   let rgb = RGB.calm;
-  if (actor.state === 'ALERT') rgb = RGB.alert;
-  else if (actor.state === 'SUSPICIOUS' || actor.state === 'INVESTIGATE' || actor.state === 'SHOUT') rgb = RGB.suspicious;
+  if (actor.state === 'ALERT' || actor.state === 'SEARCH' || actor.state === 'RECOVERING') rgb = RGB.alert;
+  else if (actor.state === 'RELIGHTING' || actor.state === 'SUSPICIOUS' || actor.state === 'INVESTIGATE' || actor.state === 'SHOUT') rgb = RGB.suspicious;
   else if (staff) rgb = RGB.staff;
   return { rgb, staff, camera: false, cctv: false };
 }
@@ -61,13 +61,13 @@ function sideSpot(actor, point) {
 }
 
 /** Open floor gets the full curve. Past a low prop the second pass is skipped, so that band stays about half as bright. Fills stay light so the red reads as danger without painting out the floor. */
-const FILL_CURVE = [[0, 0.1], [0.28, 0.07], [0.62, 0.046], [1, 0.028]];
+const FILL_CURVE = [[0, 0.2], [0.28, 0.13], [0.62, 0.075], [1, 0.04]];
 
 function fillScale(look) {
   if (look.staff) return 0.5;
   if (look.camera) return 1.2;
   if (look.cctv) return 0.7;
-  return 1;
+  return 1.35;
 }
 
 /** Staff cones are drawn shorter than their detection range so guards stay the read. */
@@ -158,7 +158,7 @@ export function paintConeEdges(ctx, actor, cone, zoom) {
   const z = Math.max(1, zoom || 1);
   const width = (look.staff ? 1.05 : 1.25) / z;
   const nearAlpha = look.camera ? 0.72 : look.staff ? 0.38 : 0.64;
-  const farAlpha = look.camera ? 0.28 : look.staff ? 0.14 : 0.28;
+  const farAlpha = look.camera ? 0.36 : look.staff ? 0.2 : 0.46;
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
@@ -186,7 +186,7 @@ export function paintConeEdges(ctx, actor, cone, zoom) {
   ctx.moveTo(actor.px, actor.py);
   for (const point of points) ctx.lineTo(worldX(point.x), worldY(point.y));
   ctx.closePath();
-  ctx.strokeStyle = rgba(look.rgb, look.staff ? 0.4 : 0.5);
+  ctx.strokeStyle = rgba(look.rgb, look.staff ? 0.5 : 0.68);
   ctx.lineWidth = 1.05 / z;
   ctx.stroke();
   ctx.beginPath();

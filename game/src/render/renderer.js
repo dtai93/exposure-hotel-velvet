@@ -19,7 +19,8 @@ import { drawEtaPills, drawPatrolOverlays } from '../ui/patrol-overlays.js';
 import { drawEventTicker } from '../ui/event-ticker.js';
 import { drawGhostRouteChips, drawGhostRouteOverlay, drawTacticalHeader } from '../ui/ghost-route-overlay.js';
 import { drawDetectionHud, drawDetectionRecoveryUi, drawLastSeenMarkers } from '../ui/detection-recovery.js';
-import { drawBlackoutFloor, drawBlackoutLabels, drawBlackoutTeach } from '../systems/lamp-blackout.js';
+import { drawBlackoutFloor, drawBlackoutLabels, drawBlackoutTeach, drawRelightPaths } from '../systems/lamp-blackout.js';
+import { playfield } from './playfield.js';
 import { drawMoveCostFloat } from '../ui/next-move-advisor.js';
 import { worldToScreen } from './follow-camera.js';
 import {
@@ -128,11 +129,17 @@ export function createDebugRenderer(ctx, canvas) {
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
       ctx.clearRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
-      ctx.fillStyle = '#100d12';
+      ctx.fillStyle = '#0d1428';
       ctx.fillRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
       const baked = bakery.canvasFor(world);
       const shake = shakeOffset(session, time);
+      const field = playfield();
       ctx.save();
+      ctx.beginPath();
+      ctx.rect(field.ox, field.oy, field.dw, field.dh);
+      ctx.clip();
+      ctx.translate(field.ox, field.oy - TOP * field.scale);
+      ctx.scale(field.scale, field.scale);
       ctx.beginPath();
       ctx.rect(0, TOP, CONFIG.logicalWidth, mapH);
       ctx.clip();
@@ -157,6 +164,7 @@ export function createDebugRenderer(ctx, canvas) {
         people.sort((a, b) => a.py - b.py);
         drawHearingFloor(ctx, session);
         drawBlackoutFloor(ctx, session);
+        drawRelightPaths(ctx, session);
         drawSneakRoute(ctx, session);
         drawCameraCones(ctx, session);
         paintCones(ctx, session, time);
@@ -192,7 +200,6 @@ export function createDebugRenderer(ctx, canvas) {
       if (session) stampPendingPhoto(canvas, session);
       post.apply(ctx, world, time);
       drawAlertOverlay(ctx, session, time);
-      if (session) drawSpeechBubbles(ctx, session);
       if (frame.debug && frame.input?.mouse.inside) {
         const { x, y } = frame.input.mouse;
         ctx.strokeStyle = 'rgba(255,255,255,0.85)';
@@ -220,6 +227,7 @@ export function createDebugRenderer(ctx, canvas) {
         }
         drawWatchPanel(ctx, session, world, frame.save);
         drawMoveCostFloat(ctx, session);
+        drawSpeechBubbles(ctx, session);
         drawEventTicker(ctx, session);
         drawDetectionRecoveryUi(ctx, session, world, (wx, wy) => worldToScreen(session.camera, wx, wy), time);
         if (!session.busted) drawDetectionHud(ctx, session);

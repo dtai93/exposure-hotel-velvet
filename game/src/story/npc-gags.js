@@ -1,6 +1,7 @@
 /** Slapstick hotel people: veil, sudoku nap, soufflé, trolley, karaoke, geese. */
 
 import { CONFIG } from '../config.js';
+import { worldToScreen } from '../render/follow-camera.js';
 import { cellAt } from '../world/tile-grid.js';
 import { hudBlockRects } from '../ui/hud-camera-overlay.js';
 import { layoutEarpiece } from './earpiece-tofu.js';
@@ -276,13 +277,7 @@ function wrapTwo(ctx, text, max) {
 }
 
 function toScreen(cam, wx, wy) {
-  const playX = CONFIG.logicalWidth / 2;
-  const playY = CONFIG.hudTop + (CONFIG.rows * CONFIG.tileSize) / 2;
-  if (!cam) return { x: wx, y: wy };
-  return {
-    x: (wx - cam.x) * cam.zoom + playX,
-    y: (wy - cam.y) * cam.zoom + playY,
-  };
+  return worldToScreen(cam, wx, wy);
 }
 
 function boxesOverlap(a, b) {
@@ -333,6 +328,7 @@ function bodyRects(session) {
     if (!actor || actor.px == null) continue;
     const head = toScreen(session.camera, actor.px, actor.py);
     rects.push({
+      owner: actor.id,
       x: head.x - 20 * zoom,
       y: head.y - 30 * zoom,
       w: 40 * zoom,
@@ -408,7 +404,7 @@ export function drawSpeechBubbles(ctx, session) {
   const ear = layoutEarpiece(ctx, session);
   if (ear) blockers.push(ear);
   blockers.push(...chipRects(session));
-  blockers.push(...bodyRects(session));
+  const bodies = bodyRects(session);
   const talkers = session.cast
     .filter((actor) => actor.bark && actor.barkLife > 0 && actor.px != null)
     .sort((a, b) => bubbleRank(a, session) - bubbleRank(b, session) || (b.barkLife - a.barkLife));
@@ -427,7 +423,16 @@ export function drawSpeechBubbles(ctx, session) {
     const near = head.x > -120 && head.x < CONFIG.logicalWidth + 120
       && head.y > CONFIG.hudTop - 80 && head.y < CONFIG.logicalHeight + 40;
     if (!near) continue;
-    const box = placeBubble(head, w, h, blockers);
+    const mine = bodies.filter((rect) => rect.owner !== actor.id);
+    let box = placeBubble(head, w, h, blockers.concat(mine));
+    if (!box && session.reviewHold?.id === actor.id) {
+      box = {
+        x: Math.max(16, Math.min(CONFIG.logicalWidth - 16 - w, head.x - w / 2)),
+        y: Math.max(CONFIG.hudTop + 8, head.y - h - 36),
+        w,
+        h,
+      };
+    }
     if (!box) continue;
     blockers.push(box);
     shown += 1;

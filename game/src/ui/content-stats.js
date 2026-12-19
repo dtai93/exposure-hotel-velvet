@@ -58,3 +58,11 @@ export function contentProofLine(stats = computeContentStats()) {
 export function contentAlmanacLine(stats = computeContentStats()) {
   return `${stats.modes} MODES · ${stats.tricks} TACTICAL TRICKS`;
 }
+
+/** One-line scale proof. Title and slogan stay free of this wording. */
+export function contentScaleLine(stats = computeContentStats()) {
+  const missions = stats.missions.toLocaleString('en-US');
+  const medals = stats.medals.toLocaleString('en-US');
+  return `${missions} MISSIONS, ALL PROVEN UNSEEN · ${stats.floors} FLOORS × ${stats.wingTypes} WINGS × `
+    + `${stats.hours} HOURS × ${stats.nights} NIGHTS · ${medals} MEDALS · 0 CLONES`;
+}

@@ -248,6 +248,7 @@ function gatherWorldLabels(state) {
 
   for (const guard of session.cast || []) {
     if (guard.mind !== 'guard' || guard.x == null) continue;
+    if (session.poseLock) continue;
     if (!onScreen(camera, guard.x, guard.y, 64)) continue;
     const spoken = guardSpoken(guard, session);
     const d = Math.hypot(guard.x - ruby.x, guard.y - ruby.y);
@@ -286,7 +287,7 @@ function gatherWorldLabels(state) {
     });
   }
 
-  (session.cameras || []).forEach((cam, index) => {
+  if (!session.poseLock) (session.cameras || []).forEach((cam, index) => {
     if (!onScreen(camera, cam.x, cam.y, 48)) return;
     const pct = Math.round((cam.suspicion || 0) * 100);
     let text = 'CAM sweeping';
@@ -310,7 +311,7 @@ function gatherWorldLabels(state) {
       dist: d,
     });
   });
-  for (const spot of session.hiding?.spots || []) {
+  if (!session.poseLock) for (const spot of session.hiding?.spots || []) {
     if (ruby.hidden && ruby.hideSpot === spot) continue;
     const sx = spot.col + 0.5;
     const sy = spot.row + 0.5;
@@ -401,7 +402,7 @@ function gatherWorldLabels(state) {
   }
 
   const story = session.story;
-  for (const actor of session.cast || []) {
+  if (!session.poseLock) for (const actor of session.cast || []) {
     if (actor.role !== 'target') continue;
     const moment = pickMoment(story, actor);
     if (!moment || !onScreen(camera, actor.x, actor.y, 24)) continue;
@@ -463,7 +464,7 @@ function gatherWorldLabels(state) {
     });
   }
 
-  for (const cue of predictiveCues(session, world)) {
+  for (const cue of predictiveCues(session, world).concat(session?.extraCues || [])) {
     labels.push({
       id: cue.id,
       kind: 'predict',

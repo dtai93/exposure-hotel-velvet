@@ -1,6 +1,6 @@
 [
-  { "name": "1-cover.jpg", "query": "?level=2&review=1&scene=sneak" },
-  { "name": "2-lobby-tactical.jpg", "query": "?level=2&review=1&scene=tactical" },
+  { "name": "1-cover.jpg", "query": "?level=2&review=1&scene=blackout" },
+  { "name": "2-lobby-tactical.jpg", "query": "?level=2&review=1&scene=search" },
   { "name": "3-hotel-select.jpg", "query": "?screen=level-select&review=1" },
   { "name": "4-results.jpg", "query": "?screen=results&review=1" }
 ]
