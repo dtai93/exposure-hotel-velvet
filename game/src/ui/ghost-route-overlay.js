@@ -7,9 +7,16 @@ import { COLORS, HUD_CHROME, UI_FONT, drawChip, drawTextOutlined } from './ui-th
 const TILE = CONFIG.tileSize;
 const TOP = CONFIG.hudTop;
 
+function missionProof(session, world) {
+  const id = session?.levelId || world?.id;
+  const spec = session?.missionSpec || world?.missionSpec;
+  if (spec) return proofFor(id, spec);
+  return proofFor(id, session?.shiftId || world?.shiftId || 'evening');
+}
+
 /** White dashed proven route with travelling dot and photo marks. World space. */
 export function drawGhostRouteOverlay(ctx, session, world, time = 0) {
-  const proof = proofFor(session?.levelId || world?.id, session?.shiftId || world?.shiftId || 'evening');
+  const proof = missionProof(session, world);
   if (!proof?.path?.length) return false;
   const zoom = session?.camera?.zoom || 1;
   ctx.save();
@@ -57,7 +64,7 @@ export function ghostChipWorld(source) {
 
 /** Screen-space chips for the route midpoint and the exit end. */
 export function drawGhostRouteChips(ctx, session, world, toScreen) {
-  const proof = proofFor(session?.levelId || world?.id, session?.shiftId || world?.shiftId || 'evening');
+  const proof = missionProof(session, world);
   if (!proof?.path?.length) return;
   const pinned = ghostChipWorld(world) || ghostChipWorld(session);
   let chipX;
@@ -99,7 +106,7 @@ export function drawGhostRouteChips(ctx, session, world, toScreen) {
 
 /** Compact tactical headline. Sits between the detection HUD and the polaroids. */
 export function drawTacticalHeader(ctx, session, world) {
-  const proof = proofFor(session?.levelId || world?.id, session?.shiftId || world?.shiftId || 'evening');
+  const proof = missionProof(session, world);
   const { x, y, w, h } = HUD_CHROME.header;
   ctx.save();
   ctx.fillStyle = 'rgba(10,8,14,0.9)';

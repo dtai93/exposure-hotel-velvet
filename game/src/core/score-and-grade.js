@@ -81,6 +81,11 @@ export function reportFromSession(session, world) {
   const report = finish({
     levelId: world?.id || 1,
     shiftId: world?.shiftId || session?.shiftId || 'evening',
+    wingId: world?.wingId || session?.wingId || 'main',
+    hourId: world?.hourId || session?.hourId || 'checkin',
+    nightId: world?.nightId || session?.nightId || 'opening',
+    missionKey: world?.missionKey || session?.missionKey || '',
+    legacy: !!(world?.legacy || session?.legacy),
     evidenceStars: got.map((item) => item.stars || 0),
     gadgetsUsed: stats.gadgetsUsed || 0,
     name: world?.name || 'Hotel Velvet',

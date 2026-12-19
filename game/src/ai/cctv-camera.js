@@ -76,7 +76,7 @@ export function createCameras(world) {
       period: def.period || CONFIG.guards.cctv.sweepSeconds,
       coneDeg: def.cone || CONFIG.guards.cctv.cone,
       range,
-      phase: index * 1.37,
+      phase: def.phase != null ? def.phase : index * 1.37,
       suspicion: 0,
       grace: 0,
       cone: null,

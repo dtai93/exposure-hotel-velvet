@@ -10,7 +10,8 @@ export const MEDALS = [
 /** Medals earned by one finished run. */
 export function medalsForRun(runStats, level) {
   const stats = runStats || {};
-  const par = (level?.parSeconds || 0) * (level?.shiftId === 'lastcall' ? 0.95 : 1);
+  const lastCall = level?.hourId === 'lastcall' || level?.shiftId === 'lastcall';
+  const par = (level?.parSeconds || 0) * (lastCall ? 0.95 : 1);
   const stars = stats.evidenceStars || [];
   return {
     ghost: !(stats.alerts > 0) && !(stats.spotted > 0),

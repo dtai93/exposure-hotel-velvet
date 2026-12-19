@@ -1,10 +1,10 @@
-/** Hotel Velvet in cross-section. Six floors, three shifts each, grades, medals, ghosts and locks. */
+/** Hotel Velvet in cross-section. Twelve floors, four wings, seven hours, three nights. */
 
 import { CONFIG } from '../config.js';
 import { hit, createPointerEdge } from './ui-draw.js';
-import { hotelRows, paintHotelSection, shiftChipRects } from './hotel-cross-section.js';
+import { hotelRows, paintHotelSection, missionChipRects } from './hotel-cross-section.js';
 import { warmMiniatures } from './floor-miniatures.js';
-import { SHIFTS } from '../levels/shift-variants.js';
+import { HOURS, NIGHTS, WINGS } from '../levels/shift-variants.js';
 import { proofFor } from '../levels/ghost-proof.js';
 
 const SHOWCASE_GRADES = {
@@ -15,26 +15,29 @@ const SHOWCASE_GRADES = {
   '4:midnight': { grade: 'B', stars: 3, ghost: false, medals: {} },
 };
 
-function gradeOf(save, id, shiftId, showcase) {
-  if (showcase) return SHOWCASE_GRADES[`${id}:${shiftId}`] || null;
-  const perShift = save.shifts?.[`${id}:${shiftId}`];
-  if (perShift) return perShift;
-  if (shiftId === 'evening') return save.grades?.[id] || save.grades?.[String(id)] || null;
+function missionSpec(wingIndex, hourIndex, nightIndex) {
+  return `${WINGS[wingIndex].id}:${HOURS[hourIndex].id}:${NIGHTS[nightIndex].id}`;
+}
+
+function missionKey(id, wingIndex, hourIndex, nightIndex) {
+  return `${id}:${missionSpec(wingIndex, hourIndex, nightIndex)}`;
+}
+
+function gradeOf(save, id, wingIndex, hourIndex, nightIndex, showcase) {
+  const wing = WINGS[wingIndex].id;
+  const hour = HOURS[hourIndex].id;
+  const night = NIGHTS[nightIndex].id;
+  if (showcase) {
+    if (wing === 'main' && hour === 'checkin' && night === 'opening') return SHOWCASE_GRADES[`${id}:evening`] || null;
+    if (wing === 'main' && hour === 'midnight' && night === 'opening') return SHOWCASE_GRADES[`${id}:midnight`] || null;
+    return null;
+  }
+  const saved = save.shifts?.[missionKey(id, wingIndex, hourIndex, nightIndex)];
+  if (saved) return saved;
+  if (wing === 'main' && hour === 'checkin' && night === 'opening') {
+    return save.shifts?.[`${id}:evening`] || save.grades?.[id] || save.grades?.[String(id)] || null;
+  }
   return null;
-}
-
-function clearedShift(save, id, shiftId, showcase) {
-  if (showcase) return shiftId !== 'lastcall' && id <= 4;
-  if (gradeOf(save, id, shiftId, false)?.grade) return true;
-  return shiftId === 'evening'
-    && !!(save.cleared?.[id] || save.cleared?.[String(id)]);
-}
-
-export function shiftUnlocked(save, id, shiftId, showcase) {
-  if (shiftId === 'evening') return floorUnlocked(save, id, showcase);
-  if (!floorUnlocked(save, id, showcase)) return false;
-  const prev = shiftId === 'midnight' ? 'evening' : 'midnight';
-  return clearedShift(save, id, prev, showcase);
 }
 
 function cleared(save, id) {
@@ -49,10 +52,22 @@ export function floorUnlocked(save, id, showcase) {
   return cleared(save, id - 1);
 }
 
+/** Once a floor is open, every wing, hour and night on it can be played. */
+export function missionUnlocked(save, id, showcase) {
+  return floorUnlocked(save, id, showcase);
+}
+
+/** Legacy name. Shift chains are gone: an open floor opens its whole roster. */
+export function shiftUnlocked(save, id, _shiftId, showcase) {
+  return floorUnlocked(save, id, showcase);
+}
+
 export function createLevelSelect({ ctx, input, save, showcase, onPick, onBack }) {
   const pointer = createPointerEdge();
   let index = showcase ? 3 : 0;
-  let shiftIndex = 0;
+  let wingIndex = 0;
+  let hourIndex = 0;
+  let nightIndex = 0;
   let time = 0;
 
   function rows() {
@@ -66,7 +81,9 @@ export function createLevelSelect({ ctx, input, save, showcase, onPick, onBack }
       const list = rows();
       const open = list.findIndex((row) => floorUnlocked(save, row.floor.id, showcase));
       index = showcase ? 3 : Math.max(0, open);
-      shiftIndex = 0;
+      wingIndex = 0;
+      hourIndex = 0;
+      nightIndex = 0;
     },
     update(dt) {
       time += dt;
@@ -75,40 +92,67 @@ export function createLevelSelect({ ctx, input, save, showcase, onPick, onBack }
       if (hover >= 0) index = hover;
       if (input.pressed('ArrowUp') || input.pressed('KeyW')) index = Math.min(list.length - 1, index + 1);
       if (input.pressed('ArrowDown') || input.pressed('KeyS')) index = Math.max(0, index - 1);
-      if (input.pressed('ArrowRight') || input.pressed('KeyD')) {
-        shiftIndex = Math.min(SHIFTS.length - 1, shiftIndex + 1);
-      }
-      if (input.pressed('ArrowLeft') || input.pressed('KeyA')) {
-        shiftIndex = Math.max(0, shiftIndex - 1);
-      }
-      const chips = shiftChipRects(list[index]);
+      if (input.pressed('ArrowRight') || input.pressed('KeyD')) hourIndex = Math.min(HOURS.length - 1, hourIndex + 1);
+      if (input.pressed('ArrowLeft') || input.pressed('KeyA')) hourIndex = Math.max(0, hourIndex - 1);
+      if (input.pressed('KeyE')) wingIndex = Math.min(WINGS.length - 1, wingIndex + 1);
+      if (input.pressed('KeyQ')) wingIndex = Math.max(0, wingIndex - 1);
+      if (input.pressed('KeyC')) nightIndex = Math.min(NIGHTS.length - 1, nightIndex + 1);
+      if (input.pressed('KeyZ')) nightIndex = Math.max(0, nightIndex - 1);
+      const chips = missionChipRects(list[index]);
       const chipHover = chips.findIndex((chip) => hit(chip, input.mouse.x, input.mouse.y));
-      if (chipHover >= 0) shiftIndex = chipHover;
+      if (chipHover >= 0) {
+        const chip = chips[chipHover];
+        if (chip.kind === 'wing') wingIndex = chip.index;
+        if (chip.kind === 'hour') hourIndex = chip.index;
+        if (chip.kind === 'night') nightIndex = chip.index;
+      }
       const click = pointer.click(input);
       const floorId = list[index].floor.id;
-      const shiftId = SHIFTS[shiftIndex].id;
+      const spec = missionSpec(wingIndex, hourIndex, nightIndex);
       const choose = input.pressed('Enter') || input.pressed('Space')
         || (click && hover === index && chipHover < 0);
       if (input.pressed('Escape')) onBack();
-      else if (choose && shiftUnlocked(save, floorId, shiftId, showcase)) onPick(floorId, shiftId);
+      else if (choose && missionUnlocked(save, floorId, showcase)) onPick(floorId, spec);
       input.endFrame();
     },
     render() {
       const dpr = ctx.canvas.width / CONFIG.logicalWidth;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const shiftId = SHIFTS[shiftIndex].id;
-      paintHotelSection(ctx, rows(), index, time, (id) => ({
-        open: floorUnlocked(save, id, showcase),
-        grade: gradeOf(save, id, shiftId, showcase),
-        shiftId,
-        shifts: SHIFTS.map((shift, i) => ({
-          shift,
-          open: shiftUnlocked(save, id, shift.id, showcase),
-          grade: gradeOf(save, id, shift.id, showcase),
-          selected: i === shiftIndex,
-          proven: !!proofFor(id, shift.id),
-        })),
-      }));
+      const spec = missionSpec(wingIndex, hourIndex, nightIndex);
+      paintHotelSection(ctx, rows(), index, time, (id) => {
+        const open = floorUnlocked(save, id, showcase);
+        const grade = gradeOf(save, id, wingIndex, hourIndex, nightIndex, showcase);
+        const chips = [
+          ...WINGS.map((wing, i) => ({
+            kind: 'wing',
+            id: wing.id,
+            open,
+            selected: i === wingIndex,
+            proven: !!proofFor(id, `${wing.id}:${HOURS[hourIndex].id}:${NIGHTS[nightIndex].id}`),
+          })),
+          ...NIGHTS.map((night, i) => ({
+            kind: 'night',
+            id: night.id,
+            open,
+            selected: i === nightIndex,
+            proven: !!proofFor(id, `${WINGS[wingIndex].id}:${HOURS[hourIndex].id}:${night.id}`),
+          })),
+          ...HOURS.map((hour, i) => ({
+            kind: 'hour',
+            id: hour.id,
+            open,
+            selected: i === hourIndex,
+            proven: !!proofFor(id, `${WINGS[wingIndex].id}:${hour.id}:${NIGHTS[nightIndex].id}`),
+          })),
+        ];
+        return {
+          open,
+          grade,
+          shiftId: spec,
+          missionSpec: spec,
+          chips,
+        };
+      });
     },
   };
 }

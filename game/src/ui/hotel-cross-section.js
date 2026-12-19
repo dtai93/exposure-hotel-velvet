@@ -4,7 +4,7 @@ import { CONFIG } from '../config.js';
 import { FLOORS } from './cutscene-script.js';
 import { miniatureFor } from './floor-miniatures.js';
 import { proofFor } from '../levels/ghost-proof.js';
-import { SHIFTS } from '../levels/shift-variants.js';
+import { HOURS, NIGHTS, WINGS } from '../levels/shift-variants.js';
 import { MEDALS } from '../core/medals.js';
 import { contentProofLine, contentStatLine } from './content-stats.js';
 import { FONT, MONO, fillRound, strokeRound, setFont, drawStars, drawLock, drawGhostBadge, drawKeycap } from './ui-draw.js';
@@ -50,15 +50,33 @@ export function hotelRows() {
   return layout();
 }
 
-/** Shift selector chips drawn on the selected floor row. */
-export function shiftChipRects(row) {
-  return SHIFTS.map((shift, i) => ({
-    shift,
-    x: row.room.x + 470 + i * 158,
-    y: row.room.y + row.room.h / 2 - 20,
-    w: 150,
-    h: 40,
+const WING_LABELS = ['MAIN', 'EAST', 'SERV', 'SUITE'];
+const NIGHT_LABELS = ['OPEN', 'GALA', 'LOCK'];
+
+/** Wing, night and hour chips on the selected floor. One row each. */
+export function missionChipRects(row) {
+  const x0 = row.room.x + 360;
+  const y0 = row.room.y + 6;
+  const h = 18;
+  const chips = [];
+  WINGS.forEach((wing, i) => chips.push({
+    kind: 'wing', index: i, id: wing.id, label: WING_LABELS[i] || wing.short,
+    x: x0 + i * 78, y: y0, w: 74, h,
   }));
+  NIGHTS.forEach((night, i) => chips.push({
+    kind: 'night', index: i, id: night.id, label: NIGHT_LABELS[i] || night.id.slice(0, 4).toUpperCase(),
+    x: x0 + i * 78, y: y0 + 22, w: 74, h,
+  }));
+  HOURS.forEach((hour, i) => chips.push({
+    kind: 'hour', index: i, id: hour.id, label: hour.clock,
+    x: x0 + i * 78, y: y0 + 44, w: 74, h,
+  }));
+  return chips;
+}
+
+/** @deprecated Hour chips used to be the only selector. Mission chips replaced them. */
+export function shiftChipRects(row) {
+  return missionChipRects(row).filter((chip) => chip.kind === 'hour');
 }
 
 function paintMedalDots(ctx, medals, x, y) {
@@ -74,32 +92,21 @@ function paintMedalDots(ctx, medals, x, y) {
   });
 }
 
-function paintShiftChips(ctx, row, shifts) {
-  for (const chip of shiftChipRects(row)) {
-    const info = shifts?.find((item) => item.shift.id === chip.shift.id) || {};
-    fillRound(ctx, chip.x, chip.y, chip.w, chip.h, 8,
-      info.selected ? 'rgba(255,79,154,0.28)' : 'rgba(8,6,10,0.82)');
-    strokeRound(ctx, chip.x, chip.y, chip.w, chip.h, 8,
+function paintMissionChips(ctx, row, chips) {
+  for (const chip of missionChipRects(row)) {
+    const info = chips?.find((item) => item.kind === chip.kind && item.id === chip.id) || {};
+    fillRound(ctx, chip.x, chip.y, chip.w, chip.h, 4,
+      info.selected ? 'rgba(255,79,154,0.35)' : 'rgba(8,6,10,0.82)');
+    strokeRound(ctx, chip.x, chip.y, chip.w, chip.h, 4,
       info.selected ? '#f0c14a' : 'rgba(228,194,122,0.4)', info.selected ? 2 : 1);
-    setFont(ctx, 800, 12, MONO);
-    ctx.textAlign = 'left';
+    setFont(ctx, 800, 11, MONO);
+    ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = info.open ? '#f7f3ea' : '#9a9186';
-    ctx.fillText(chip.shift.name, chip.x + 10, chip.y + 13);
-    ctx.textAlign = 'right';
-    if (!info.open) {
-      drawLock(ctx, chip.x + chip.w - 16, chip.y + 13, 13, '#d9d2c8');
-    } else if (info.grade?.grade) {
-      setFont(ctx, 800, 16, FONT);
-      ctx.fillStyle = info.grade.grade === 'S' ? '#f0c14a' : '#f7f3ea';
-      ctx.fillText(info.grade.grade, chip.x + chip.w - 10, chip.y + 13);
-    }
-    paintMedalDots(ctx, info.grade?.medals, chip.x + 15, chip.y + 29);
+    ctx.fillStyle = info.open === false ? '#9a9186' : info.selected ? '#fff8ea' : '#f7f3ea';
+    ctx.fillText(chip.label, chip.x + chip.w / 2, chip.y + chip.h / 2 + 0.5);
     if (info.proven) {
-      setFont(ctx, 800, 9, MONO);
-      ctx.textAlign = 'right';
       ctx.fillStyle = '#39E07A';
-      ctx.fillText('PROVEN ✓', chip.x + chip.w - 8, chip.y + 29);
+      ctx.fillRect(chip.x + chip.w - 7, chip.y + 3, 4, 4);
     }
   }
 }
@@ -244,7 +251,7 @@ function paintRoom(ctx, row, on, open, grade, info) {
   setFont(ctx, 500, 13, FONT);
   ctx.fillStyle = open ? '#e6d8c6' : '#b7aea4';
   ctx.fillText(sub || row.floor.blurb, x + 14, y + h * 0.66);
-  if (proofFor(row.floor.id, on ? (info?.shiftId || 'evening') : 'evening')) {
+  if (!(on && open) && proofFor(row.floor.id, on ? (info?.missionSpec || info?.shiftId || 'evening') : 'evening')) {
     setFont(ctx, 800, 12, FONT);
     ctx.textAlign = 'left';
     const label = 'PROVEN GHOSTABLE ✓';
@@ -253,7 +260,7 @@ function paintRoom(ctx, row, on, open, grade, info) {
     ctx.fillStyle = '#39E07A';
     ctx.fillText(label, x + 271, y + h / 2 + 0.5);
   }
-  if (on && open) paintShiftChips(ctx, row, info?.shifts);
+  if (on && open) paintMissionChips(ctx, row, info?.chips);
   if (!open) {
     drawLock(ctx, x + w - 54, y + h / 2, 28, '#f7f4ee');
     return;

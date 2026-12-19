@@ -2,7 +2,7 @@
 
 import { bindDifficulty } from '../core/difficulty.js';
 import { getLevel } from './level-index.js';
-import { wingMissionLevel } from './wing-layouts.js';
+import { applyMission } from './wing-layouts.js';
 import { ghostRouteSteps } from './ghost-routes.js';
 import { worldToScreen } from '../render/follow-camera.js';
 import { segmentHitsBlocker, updateCameraCone } from '../ai/vision-cone.js';
@@ -17,8 +17,10 @@ const MOVE_KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight', 'S
 
 /** One mission: evidence, an unseen exit, suspicion under 0.50, no alerts. */
 export function runGhostRoute(levelId, shiftId = 'evening', opts = {}) {
-  const state = openGhost(levelId, shiftId, opts.wingId);
-  const steps = opts.steps || ghostRouteSteps(levelId, shiftId, opts.wingId || 'main');
+  const wingId = opts.wingId || 'main';
+  const nightId = opts.nightId || 'opening';
+  const state = openGhost(levelId, shiftId, wingId, nightId);
+  const steps = opts.steps || ghostRouteSteps(levelId, shiftId, wingId, nightId);
   let failReason = '';
   for (const step of steps) {
     const why = runStep(state, step);
@@ -31,13 +33,16 @@ export function runGhostRoute(levelId, shiftId = 'evening', opts = {}) {
       break;
     }
   }
-  return finishGhost(state, shiftId, failReason);
+  return finishGhost(state, shiftId, failReason, opts);
 }
 
 /** Fresh Standard-difficulty session plus a scripted keyboard. */
-export function openGhost(levelId, shiftId = 'evening', wingId = 'main') {
+export function openGhost(levelId, shiftId = 'evening', wingId = 'main', nightId = 'opening') {
   bindDifficulty({ settings: { difficulty: 'standard' } });
-  const world = loadLevel(wingMissionLevel(getLevel(levelId), wingId, shiftId));
+  const spec = shiftId === 'evening'
+    ? { wingId, legacy: true, shiftId: 'evening' }
+    : { wingId, hourId: shiftId, nightId };
+  const world = loadLevel(applyMission(getLevel(levelId), spec));
   const save = {
     settings: { difficulty: 'standard', hints: false },
     grades: {},
@@ -93,8 +98,12 @@ function noteFrame(state) {
   const { session } = state;
   const book = session.ghost;
   const ruby = session.ruby;
+  const tileKey = `${Math.floor(ruby.x)},${Math.floor(ruby.y)}`;
   const sample = book.path.length === 0 || session.time - book.path[book.path.length - 1][2] >= 0.25;
-  if (sample) book.path.push([round2(ruby.x), round2(ruby.y), round2(session.time)]);
+  if (sample || tileKey !== book.tileKey) {
+    book.path.push([round2(ruby.x), round2(ruby.y), round2(session.time)]);
+    book.tileKey = tileKey;
+  }
   for (const guard of session.cast) {
     if (guard.mind !== 'guard') continue;
     const value = guard.suspicion || 0;
@@ -417,7 +426,7 @@ function driveExit(state) {
   return '';
 }
 
-function finishGhost(state, shiftId, failReason) {
+function finishGhost(state, shiftId, failReason, opts = {}) {
   const { session, world } = state;
   const book = session.ghost;
   const required = (session.story?.evidence || []).filter((item) => item.required);
@@ -437,6 +446,10 @@ function finishGhost(state, shiftId, failReason) {
   return {
     levelId: world.id,
     shiftId,
+    wingId: world.wingId || 'main',
+    hourId: world.hourId || shiftId,
+    nightId: world.nightId || 'opening',
+    missionKey: world.missionKey || '',
     name: world.name,
     pass: !reason,
     timeSec,
@@ -448,7 +461,7 @@ function finishGhost(state, shiftId, failReason) {
     alerts,
     evidenceStars,
     photos: book.photos,
-    path: downsample(book.path, 120),
+    path: opts.fullPath ? book.path : downsample(book.path, 24),
     failReason: reason || '',
   };
 }

@@ -1,46 +1,32 @@
-/** Honest content counts, computed from level data. No hard-coded totals. */
+/** Honest content counts, computed once from level data. The hotel footer reads this every frame. */
 
 import { LEVELS } from '../levels/level-index.js';
-import { SHIFTS, applyShift } from '../levels/shift-variants.js';
+import { HOURS, NIGHTS, WINGS } from '../levels/shift-variants.js';
 import { MEDALS } from '../core/medals.js';
-import { GHOST_PROOF } from '../levels/ghost-proof.js';
+import { provenMissionCount } from '../levels/ghost-proof.js';
+
+let cached = null;
 
 export function computeContentStats() {
-  let guards = 0;
-  let evidenceShots = 0;
-  const guardTypes = new Set();
-  const gadgets = new Set();
-  for (const base of LEVELS) {
-    for (const shift of SHIFTS) {
-      const level = applyShift(base, shift.id);
-      guards += (level.guards || []).length;
-      for (const guard of level.guards || []) guardTypes.add(guard.type);
-      evidenceShots += (level.evidence || []).length;
-      for (const key of Object.keys(level.gadgets || {})) gadgets.add(key);
-    }
-  }
-  const missions = LEVELS.length * SHIFTS.length;
-  const provenMissions = Object.values(GHOST_PROOF).filter((p) => p?.pass).length;
-  return {
+  if (cached) return cached;
+  const missions = LEVELS.length * WINGS.length * HOURS.length * NIGHTS.length;
+  cached = {
     floors: LEVELS.length,
-    shifts: SHIFTS.length,
+    wings: WINGS.length,
+    hours: HOURS.length,
+    nights: NIGHTS.length,
     missions,
-    guards,
-    guardTypes: guardTypes.size,
-    gadgets: gadgets.size,
-    evidenceShots,
     medals: MEDALS.length * missions,
-    provenMissions,
+    provenMissions: provenMissionCount(),
   };
+  return cached;
 }
 
 export function contentStatLine(stats = computeContentStats()) {
-  return `${stats.floors} FLOORS · ${stats.missions} SHIFTS · ${stats.guards} GUARDS · `
-    + `${stats.guardTypes} GUARD TYPES · ${stats.gadgets} GADGETS · `
-    + `${stats.evidenceShots} EVIDENCE SHOTS · ${stats.medals} MEDALS`;
+  return `${stats.floors} FLOORS · ${stats.wings} WINGS · ${stats.hours} HOURS · ${stats.nights} NIGHTS · `
+    + `${stats.missions} MISSIONS · ${stats.medals} MEDALS`;
 }
 
 export function contentProofLine(stats = computeContentStats()) {
-  if (stats.provenMissions === stats.missions) return 'EVERY SHIFT PROVEN GHOSTABLE';
-  return `${stats.provenMissions}/${stats.missions} SHIFTS PROVEN GHOSTABLE`;
+  return `${stats.provenMissions}/${stats.missions} MISSIONS PROVEN GHOSTABLE`;
 }

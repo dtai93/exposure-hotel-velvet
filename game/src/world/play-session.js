@@ -200,6 +200,14 @@ export function createPlaySession(world, save, pose, view) {
     clickLatch: false,
     levelId: world.id,
     shiftId: world.shiftId || 'evening',
+    wingId: world.wingId || 'main',
+    hourId: world.hourId || 'checkin',
+    nightId: world.nightId || 'opening',
+    missionKey: world.missionKey || '',
+    missionSpec: world.legacy
+      ? 'evening'
+      : `${world.wingId || 'main'}:${world.hourId || 'checkin'}:${world.nightId || 'opening'}`,
+    legacy: !!world.legacy,
     time: 0,
     hearing: createHearing(world),
     cameras: createCameras(world),

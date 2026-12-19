@@ -2,7 +2,7 @@
 
 import { CONFIG } from '../config.js';
 import { getLevel } from '../levels/level-index.js';
-import { applyShift, SHIFTS } from '../levels/shift-variants.js';
+import { HOURS, NIGHTS, WINGS, applyMission } from '../levels/shift-variants.js';
 import { MEDALS } from '../core/medals.js';
 import { loadLevel } from '../world/level-loader.js';
 import { recordLevelResult } from '../core/save-progress.js';
@@ -103,12 +103,17 @@ function paintStats(ctx, report, time, showcase) {
 
 
 function paintMedals(ctx, report) {
-  const shift = SHIFTS.find((item) => item.id === report.shiftId);
+  const wing = WINGS.find((item) => item.id === report.wingId);
+  const hour = HOURS.find((item) => item.id === (report.hourId || report.shiftId));
+  const night = NIGHTS.find((item) => item.id === report.nightId);
+  const label = report.legacy || report.shiftId === 'evening'
+    ? 'EVENING'
+    : [wing?.short, hour?.clock, night ? night.name.split(' ')[0] : ''].filter(Boolean).join(' · ');
   setFont(ctx, 800, 13, MONO);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#e4c27a';
-  ctx.fillText(`${shift ? shift.name : 'EVENING'} SHIFT · MEDALS`, 48, 530);
+  ctx.fillText(`${label || 'EVENING'} · MEDALS`, 48, 530);
   MEDALS.forEach((medal, i) => {
     const earned = !!report.medals?.[medal.id];
     const x = 48 + i * 98;
@@ -143,7 +148,8 @@ export function createResultsScreen({ ctx, input, save, onNext, onRetry, onAlbum
     enter(params) {
       showcase = !!params?.showcase;
       const levelId = params?.levelId || params?.session?.levelId || 2;
-      world = loadLevel(applyShift(getLevel(levelId), params?.session?.shiftId || params?.shiftId || 'evening'));
+      const spec = params?.session?.missionSpec || params?.shiftId || params?.session?.shiftId || 'evening';
+      world = loadLevel(applyMission(getLevel(levelId), spec));
       report = showcase ? showcaseReport() : reportFromSession(params?.session, world);
       photos = showcase ? stillsFor(showcasePhotos()) : photosFromSession(params?.session, world);
       route = showcase ? showcaseRoute() : routeFromSession(params?.session, world);

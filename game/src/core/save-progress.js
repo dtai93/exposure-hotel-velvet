@@ -119,7 +119,10 @@ export function recordLevelResult(save, result) {
   else if (card.ghost && prev) prev.ghost = true;
   // Per floor+shift best grade and medals. Medals stick once earned.
   if (!save.shifts || typeof save.shifts !== 'object') save.shifts = {};
-  const shiftKey = `${id}:${result.shiftId || 'evening'}`;
+  const shiftKey = result.missionKey
+    || (result.wingId && result.hourId && result.nightId && !result.legacy
+      ? `${id}:${result.wingId}:${result.hourId}:${result.nightId}`
+      : `${id}:${result.shiftId || 'evening'}`);
   const prevShift = save.shifts[shiftKey];
   const medals = { ...(prevShift?.medals || {}) };
   for (const [key, earned] of Object.entries(result.medals || {})) {

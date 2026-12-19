@@ -7,7 +7,7 @@ import { bindDifficulty } from './core/difficulty.js';
 import { loadProgress, saveProgress } from './core/save-progress.js';
 import { recordTrail } from './core/score-and-grade.js';
 import { getLevel } from './levels/level-index.js';
-import { applyShift, SHIFTS } from './levels/shift-variants.js';
+import { applyMission } from './levels/shift-variants.js';
 import { createDebugRenderer } from './render/renderer.js';
 import { loadLevel } from './world/level-loader.js';
 import { runSmokeDrill } from './core/smoke-drill.js';
@@ -56,8 +56,14 @@ const scene = params.get('scene') || '';
 const audit = params.get('audit') === '1';
 const seed = Number(params.get('seed') ?? '1') || 1;
 const screen = params.get('screen') || '';
-const shiftParam = params.get('shift') || 'evening';
-const shiftId = SHIFTS.some((s) => s.id === shiftParam) ? shiftParam : 'evening';
+function missionFromQuery() {
+  const wing = params.get('wing');
+  const hour = params.get('hour');
+  const night = params.get('night');
+  if (wing && hour && night) return `${wing}:${hour}:${night}`;
+  return params.get('shift') || 'evening';
+}
+const missionSpec = missionFromQuery();
 
 window.__EXPOSURE__ = {
   ready: false,
@@ -73,7 +79,7 @@ const input = createInputControls(canvas, CONFIG.logicalWidth, CONFIG.logicalHei
 const scenes = createSceneManager();
 const renderer = createDebugRenderer(ctx, canvas);
 const live = {
-  world: loadLevel(applyShift(getLevel(levelId), shiftId)),
+  world: loadLevel(applyMission(getLevel(levelId), missionSpec)),
   session: null,
 };
 live.session = createPlaySession(live.world, save, pose, view);
@@ -88,8 +94,8 @@ function remember(next) {
   window.__EXPOSURE__.level = live.world.id;
 }
 
-function playLevel(id, shift = 'evening') {
-  live.world = loadLevel(applyShift(getLevel(id), shift));
+function playLevel(id, spec = 'evening') {
+  live.world = loadLevel(applyMission(getLevel(id), spec));
   live.session = createPlaySession(live.world, save, '', '');
   remember(live.session);
   scenes.go('level');

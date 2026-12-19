@@ -1,5 +1,6 @@
 import { CONFIG } from '../config.js';
 import { describeCell } from './tile-grid.js';
+import { applyMission } from '../levels/wing-layouts.js';
 
 function floodProps(rows) {
   const height = rows.length;
@@ -77,4 +78,9 @@ export function loadLevel(def) {
     start: starts[0] ?? null,
     exit: exits[0] ?? null,
   };
+}
+
+/** Load one wing / hour / night without mutating the handcrafted floor. */
+export function loadMission(base, spec) {
+  return loadLevel(applyMission(base, spec));
 }
