@@ -1,7 +1,7 @@
 /** One cached overhead of each floor: real baked materials, props and lights. */
 
 import { CONFIG } from '../config.js';
-import { getLevel } from '../levels/level-index.js';
+import { getLevel, LEVELS } from '../levels/level-index.js';
 import { loadLevel } from '../world/level-loader.js';
 import { paintFloorMaterials } from '../render/material-floors.js';
 import { paintArchitecture } from '../render/material-walls.js';
@@ -106,7 +106,7 @@ function bakeOne(world, stage, ctx, lighting) {
   return { color: canvas, frost: frostCopy(canvas), full: fullCopy(stage) };
 }
 
-/** Bake all six floors once. Later frames only blit. */
+/** Bake every floor once. Later frames only blit. */
 export function warmMiniatures() {
   if (built) return;
   const lighting = createLightingCompositor();
@@ -114,8 +114,8 @@ export function warmMiniatures() {
   stage.width = CONFIG.logicalWidth;
   stage.height = CONFIG.hudTop + CONFIG.rows * CONFIG.tileSize;
   const ctx = stage.getContext('2d');
-  for (let id = 1; id <= 12; id += 1) {
-    cache.set(id, bakeOne(loadLevel(getLevel(id)), stage, ctx, lighting));
+  for (const level of LEVELS) {
+    cache.set(level.id, bakeOne(loadLevel(getLevel(level.id)), stage, ctx, lighting));
   }
   built = true;
 }

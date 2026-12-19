@@ -1,4 +1,4 @@
-/** Seven nightly hours. Each hour changes lamps and the cadence the night roster reads. */
+/** Eight nightly hours. Each hour changes lamps and the cadence the night roster reads. */
 
 export const HOURS = [
   { id: 'checkin', clock: '20:00', name: 'CHECK-IN', tagline: 'Doors open. Gala lamps up.' },
@@ -8,14 +8,15 @@ export const HOURS = [
   { id: 'sweep', clock: '01:30', name: 'SWEEP', tagline: 'Housekeeping pace. Cameras quicken.' },
   { id: 'deadnight', clock: '03:00', name: 'DEAD OF NIGHT', tagline: 'The floor is mostly shadow.' },
   { id: 'lastcall', clock: '04:30', name: 'LAST CALL', tagline: 'Final round. Tight waits.' },
+  { id: 'firstlight', clock: '05:30', name: 'FIRST LIGHT', tagline: 'Dawn cracks the blinds. Final exit window.' },
 ];
 
 /** Hours are the selectable shifts. `evening` stays as a legacy alias of check-in. */
 export const SHIFTS = HOURS;
 
 const WING_IDS = new Set(['main', 'east', 'service', 'suite']);
-const NIGHT_IDS = new Set(['opening', 'gala', 'lockdown']);
-const CADENCE = [0.35, 0.8, 1.25, 0.55, 1.7, 2.15, 0.95];
+const NIGHT_IDS = new Set(['opening', 'gala', 'storm', 'lockdown']);
+const CADENCE = [0.35, 0.8, 1.25, 0.55, 1.7, 2.15, 0.95, 1.45];
 
 function clone(value) {
   return JSON.parse(JSON.stringify(value));

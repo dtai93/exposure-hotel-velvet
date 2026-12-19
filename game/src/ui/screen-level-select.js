@@ -1,9 +1,10 @@
-/** Hotel Velvet in cross-section. Twelve floors, four wings, seven hours, three nights. */
+/** Hotel Velvet in cross-section. Floors, wings, hours and nights follow the live catalog. */
 
 import { CONFIG } from '../config.js';
 import { bindDifficulty, cycleDifficulty, difficultyOrder, difficultyProfile } from '../core/difficulty.js';
 import { saveProgress } from '../core/save-progress.js';
 import { FONT, MONO, hit, createPointerEdge, fillRound, strokeRound, setFont } from './ui-draw.js';
+import { FLOORS } from './cutscene-script.js';
 import { hotelRows, paintHotelSection, missionChipRects } from './hotel-cross-section.js';
 import { warmMiniatures } from './floor-miniatures.js';
 import { HOURS, NIGHTS, WINGS } from '../levels/shift-variants.js';
@@ -103,15 +104,14 @@ export function createLevelSelect({ ctx, input, save, showcase, onPick, onBack }
   let time = 0;
 
   function rows() {
-    return hotelRows();
+    return hotelRows(index);
   }
 
   return {
     enter() {
       warmMiniatures();
       pointer.arm();
-      const list = rows();
-      const open = list.findIndex((row) => floorUnlocked(save, row.floor.id, showcase));
+      const open = FLOORS.findIndex((floor) => floorUnlocked(save, floor.id, showcase));
       index = showcase ? 3 : Math.max(0, open);
       wingIndex = 0;
       hourIndex = 0;
@@ -120,9 +120,9 @@ export function createLevelSelect({ ctx, input, save, showcase, onPick, onBack }
     update(dt) {
       time += dt;
       const list = rows();
-      const hover = list.findIndex((row) => hit(row.card, input.mouse.x, input.mouse.y));
-      if (hover >= 0) index = hover;
-      if (input.pressed('ArrowUp') || input.pressed('KeyW')) index = Math.min(list.length - 1, index + 1);
+      const hovered = list.find((row) => hit(row.card, input.mouse.x, input.mouse.y));
+      if (hovered) index = hovered.floorIndex;
+      if (input.pressed('ArrowUp') || input.pressed('KeyW')) index = Math.min(FLOORS.length - 1, index + 1);
       if (input.pressed('ArrowDown') || input.pressed('KeyS')) index = Math.max(0, index - 1);
       if (input.pressed('ArrowRight') || input.pressed('KeyD')) hourIndex = Math.min(HOURS.length - 1, hourIndex + 1);
       if (input.pressed('ArrowLeft') || input.pressed('KeyA')) hourIndex = Math.max(0, hourIndex - 1);
@@ -130,7 +130,8 @@ export function createLevelSelect({ ctx, input, save, showcase, onPick, onBack }
       if (input.pressed('KeyQ')) wingIndex = Math.max(0, wingIndex - 1);
       if (input.pressed('KeyC')) nightIndex = Math.min(NIGHTS.length - 1, nightIndex + 1);
       if (input.pressed('KeyZ')) nightIndex = Math.max(0, nightIndex - 1);
-      const chips = missionChipRects(list[index]);
+      const row = list.find((item) => item.floorIndex === index) || rows().find((item) => item.floorIndex === index);
+      const chips = missionChipRects(row);
       const chipHover = chips.findIndex((chip) => hit(chip, input.mouse.x, input.mouse.y));
       if (chipHover >= 0) {
         const chip = chips[chipHover];
@@ -141,10 +142,10 @@ export function createLevelSelect({ ctx, input, save, showcase, onPick, onBack }
       const click = pointer.click(input);
       const modeHit = !!(click && hit(MODE_CHIP, input.mouse.x, input.mouse.y));
       if (input.pressed('KeyN') || input.pressed('BracketRight') || modeHit) cycleMode(save);
-      const floorId = list[index].floor.id;
+      const floorId = row.floor.id;
       const spec = missionSpec(wingIndex, hourIndex, nightIndex);
       const choose = input.pressed('Enter') || input.pressed('Space')
-        || (click && !modeHit && hover === index && chipHover < 0);
+        || (click && !modeHit && hovered && hovered.floorIndex === index && chipHover < 0);
       if (input.pressed('Escape')) onBack();
       else if (choose && missionUnlocked(save, floorId, showcase)) onPick(floorId, spec);
       input.endFrame();

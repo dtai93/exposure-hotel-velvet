@@ -10,8 +10,15 @@ import { level as spa } from './level-09-spa-sauna.js';
 import { level as ballroom } from './level-10-grand-ballroom.js';
 import { level as helipad } from './level-11-helipad-deck.js';
 import { level as vault } from './level-12-penthouse-vault.js';
+import { level as cabaret } from './level-13-jazz-cabaret.js';
+import { level as darkroom } from './level-14-press-darkroom.js';
+import { level as annex } from './level-15-security-annex.js';
+import { level as observatory } from './level-16-sky-observatory.js';
 
-export const LEVELS = [parking, lobby, kitchen, rooftop, vip, suite, cellar, casino, spa, ballroom, helipad, vault];
+export const LEVELS = [
+  parking, lobby, kitchen, rooftop, vip, suite, cellar, casino, spa, ballroom, helipad, vault,
+  cabaret, darkroom, annex, observatory,
+];
 
 export function getLevel(id) {
   const found = LEVELS.find((level) => level.id === Number(id));

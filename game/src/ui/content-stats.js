@@ -1,8 +1,6 @@
 /** Honest content counts, computed once from level data. The hotel footer reads this every frame. */
 
-import { LEVELS } from '../levels/level-index.js';
-import { HOURS, NIGHTS, WINGS } from '../levels/shift-variants.js';
-import { MEDALS } from '../core/medals.js';
+import { missionCatalog } from '../core/medals.js';
 import { difficultyOrder } from '../core/difficulty.js';
 import { provenMissionCount } from '../levels/ghost-proof.js';
 
@@ -30,14 +28,15 @@ let cached = null;
 
 export function computeContentStats() {
   if (cached) return cached;
-  const missions = LEVELS.length * WINGS.length * HOURS.length * NIGHTS.length;
+  const catalog = missionCatalog();
   cached = {
-    floors: LEVELS.length,
-    wings: WINGS.length,
-    hours: HOURS.length,
-    nights: NIGHTS.length,
-    missions,
-    medals: MEDALS.length * missions,
+    floors: catalog.floors,
+    wings: catalog.wings,
+    wingTypes: catalog.wingTypes,
+    hours: catalog.hours,
+    nights: catalog.nights,
+    missions: catalog.missions,
+    medals: catalog.medals,
     provenMissions: provenMissionCount(),
     modes: difficultyOrder().length,
     tricks: TACTICAL_TRICKS.length,

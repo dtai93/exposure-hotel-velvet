@@ -6,6 +6,10 @@ const GOLD = {
   4: '#e6c478',
   5: '#f3d29a',
   6: '#e4c27a',
+  13: '#e8b0c8',
+  14: '#d07060',
+  15: '#9eb4c8',
+  16: '#d5e6f2',
 };
 
 function paintLabel(ctx, text, x, y, color, size) {
@@ -613,7 +617,10 @@ function wallStyle(id) {
   if (id === 1) return 'concrete';
   if (id === 3) return 'plaster';
   if (id === 4) return 'stone';
-  if (id === 5 || id === 6) return 'lacquer';
+  if (id === 5 || id === 6 || id === 13) return 'lacquer';
+  if (id === 14) return 'plaster';
+  if (id === 15) return 'concrete';
+  if (id === 16) return 'stone';
   return 'walnut';
 }
 

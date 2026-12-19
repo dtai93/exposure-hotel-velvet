@@ -11,7 +11,9 @@ import { FONT, MONO, fillRound, strokeRound, setFont, drawStars, drawLock, drawG
 
 export const BUILDING = { x: 36, y: 118, w: 1208, h: 640 };
 
-function layout() {
+const VISIBLE_FLOORS = 8;
+
+function layout(floors, startIndex) {
   const frame = 16;
   const cornice = 22;
   const base = 14;
@@ -22,11 +24,12 @@ function layout() {
   const innerY = BUILDING.y + cornice;
   const innerRight = BUILDING.x + BUILDING.w - frame;
   const innerBottom = BUILDING.y + BUILDING.h - base;
-  const gap = 5;
-  const h = (innerBottom - innerY - gap * 5) / 6;
+  const gap = 3;
+  const count = Math.max(1, floors.length);
+  const h = (innerBottom - innerY - gap * (count - 1)) / count;
   const shaft = { x: innerX, y: innerY, w: shaftW, h: innerBottom - innerY };
-  return FLOORS.map((floor, index) => {
-    const y = innerBottom - (index + 1) * h - index * gap;
+  return floors.map((floor, slot) => {
+    const y = innerBottom - (slot + 1) * h - slot * gap;
     const roomX = innerX + shaftW + plateW + arrowGap + 8;
     const room = {
       x: roomX,
@@ -36,6 +39,7 @@ function layout() {
     };
     return {
       floor,
+      floorIndex: startIndex + slot,
       y,
       h,
       shaft,
@@ -46,30 +50,35 @@ function layout() {
   });
 }
 
-export function hotelRows() {
-  return layout();
+/** Eight floors at a time. `focusIndex` is an index into FLOORS. Higher floors sit higher. */
+export function hotelRows(focusIndex = 0) {
+  const vis = Math.min(VISIBLE_FLOORS, FLOORS.length);
+  const start = Math.max(0, Math.min(focusIndex - 3, FLOORS.length - vis));
+  return layout(FLOORS.slice(start, start + vis), start);
 }
 
 const WING_LABELS = ['MAIN', 'EAST', 'SERV', 'SUITE'];
-const NIGHT_LABELS = ['OPEN', 'GALA', 'LOCK'];
+const NIGHT_LABELS = { opening: 'OPEN', gala: 'GALA', storm: 'STORM', lockdown: 'LOCK' };
 
 /** Wing, night and hour chips on the selected floor. One row each. */
 export function missionChipRects(row) {
   const x0 = row.room.x + 360;
-  const y0 = row.room.y + 6;
-  const h = 18;
+  const y0 = row.room.y + 4;
+  const h = 16;
+  const step = 70;
+  const w = 66;
   const chips = [];
   WINGS.forEach((wing, i) => chips.push({
     kind: 'wing', index: i, id: wing.id, label: WING_LABELS[i] || wing.short,
-    x: x0 + i * 78, y: y0, w: 74, h,
+    x: x0 + i * step, y: y0, w, h,
   }));
   NIGHTS.forEach((night, i) => chips.push({
-    kind: 'night', index: i, id: night.id, label: NIGHT_LABELS[i] || night.id.slice(0, 4).toUpperCase(),
-    x: x0 + i * 78, y: y0 + 22, w: 74, h,
+    kind: 'night', index: i, id: night.id, label: NIGHT_LABELS[night.id] || night.id.slice(0, 5).toUpperCase(),
+    x: x0 + i * step, y: y0 + 18, w, h,
   }));
   HOURS.forEach((hour, i) => chips.push({
     kind: 'hour', index: i, id: hour.id, label: hour.clock,
-    x: x0 + i * 78, y: y0 + 44, w: 74, h,
+    x: x0 + i * step, y: y0 + 36, w, h,
   }));
   return chips;
 }
@@ -334,11 +343,12 @@ export function paintHotelSection(ctx, rows, index, time, infoFor) {
   sky(ctx);
   neon(ctx, time);
   shell(ctx);
-  const selected = rows[index] || rows[0];
+  const selected = rows.find((row) => row.floorIndex === index) || rows[index] || rows[0];
   rows.forEach((row, i) => {
     const info = infoFor(row.floor.id);
-    paintRoom(ctx, row, i === index, info.open, info.grade, info);
-    paintPlate(ctx, row, i === index);
+    const on = row.floorIndex != null ? row.floorIndex === index : i === index;
+    paintRoom(ctx, row, on, info.open, info.grade, info);
+    paintPlate(ctx, row, on);
   });
   paintShaft(ctx, rows[0].shaft, selected);
   ctx.fillStyle = '#0c0a0e';

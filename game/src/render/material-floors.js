@@ -403,6 +403,10 @@ const CARPET = {
   4: { base: [44, 34, 62], deep: [28, 20, 44], gold: '#d4b56e' },
   5: { base: [98, 30, 44], deep: [64, 16, 28], gold: '#e4c490' },
   6: { base: [26, 38, 74], deep: [14, 22, 48], gold: '#d4bc7a' },
+  13: { base: [72, 18, 36], deep: [42, 8, 22], gold: '#e4b06a' },
+  14: { base: [78, 28, 32], deep: [48, 12, 16], gold: '#c45a4a' },
+  15: { base: [28, 36, 48], deep: [16, 22, 32], gold: '#8aa4c0' },
+  16: { base: [36, 48, 62], deep: [18, 28, 42], gold: '#d4e2ee' },
 };
 
 function clampByte(value) {

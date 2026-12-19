@@ -396,7 +396,39 @@ function placeKeyChoke(grid, level, signature, cameras, pool, avoid) {
       break;
     }
   }
+  if (card && !cardReachable(grid, level)) card = relocateCard(grid, level);
   return keyed && card;
+}
+
+/** Service card must sit on the starter's side of a sealed ghost corridor. */
+function cardReachable(grid, level) {
+  commitRows(level, grid);
+  const open = flood(level.rows, false);
+  for (let y = 1; y <= 20; y += 1) {
+    for (let x = 1; x <= 38; x += 1) {
+      if (grid[y][x] === 'Y') return open.has(`${x},${y}`);
+    }
+  }
+  return false;
+}
+
+function relocateCard(grid, level) {
+  const floor = level.defaultFloor || '.';
+  for (let y = 1; y <= 20; y += 1) {
+    for (let x = 1; x <= 38; x += 1) if (grid[y][x] === 'Y') grid[y][x] = floor;
+  }
+  commitRows(level, grid);
+  const open = flood(level.rows, false);
+  const exact = new Set(EXACT[level.id] || []);
+  for (let y = 1; y <= 20; y += 1) {
+    for (let x = 1; x <= 38; x += 1) {
+      if (!open.has(`${x},${y}`) || !plain(grid[y][x]) || exact.has(`${x},${y}`)) continue;
+      grid[y][x] = 'Y';
+      commitRows(level, grid);
+      return true;
+    }
+  }
+  return false;
 }
 
 function addBlindPost(level, grid, id, name, skip, wait, lookEvery) {

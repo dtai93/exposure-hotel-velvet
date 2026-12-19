@@ -1,4 +1,4 @@
-/** One slice of the 1,008-mission ghost replay. Parent prints and writes the proof. */
+/** One slice of the full ghost replay. Parent prints and writes the proof. */
 import { parentPort, workerData } from 'node:worker_threads';
 import { runGhostRoute } from '../game/src/levels/ghost-route-runner.js';
 

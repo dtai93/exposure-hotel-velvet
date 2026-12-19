@@ -1,6 +1,12 @@
 import { normalizeDifficulty } from './difficulty.js';
+import { missionCatalog } from './medals.js';
 import { rankValue } from './score-and-grade.js';
 import { jpegOf, printId, rememberPrint } from '../player/photo-film.js';
+
+/** How many wing/hour/night slots the hotel can record. Counts follow the live catalog. */
+export function missionSlotCount() {
+  return missionCatalog().missions;
+}
 
 const STORAGE_KEY = 'exposure-hotel-velvet';
 

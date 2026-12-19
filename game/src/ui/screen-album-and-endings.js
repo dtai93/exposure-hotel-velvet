@@ -6,7 +6,7 @@ import { CREDITS_LINE, ENDINGS, SHOWCASE_ALBUM, endingAvailability, endingById }
 import { attachPrints } from '../player/photo-film.js';
 import { newsStill, stillsFor } from '../player/photo-stills.js';
 import { FONT, MONO, fillRound, strokeRound, setFont, hit, createPointerEdge } from './ui-draw.js';
-import { contentAlmanacLine } from './content-stats.js';
+import { contentAlmanacLine, contentStatLine } from './content-stats.js';
 import { paintCork, paintPolaroid } from './polaroid-card.js';
 import { choiceHits, paintEndingChoice, paintEndingComic, paintTabloid } from './ending-pages.js';
 
@@ -99,8 +99,10 @@ export function createAlbumScreen({ ctx, input, save, onBack, onEndings }) {
       ctx.fillStyle = '#f3e6d4';
       ctx.fillText('Red string is the twist. Everything else is just expensive gossip.', 280, 40);
       setFont(ctx, 700, 13, MONO);
-      ctx.textAlign = 'right';
+      ctx.textAlign = 'left';
       ctx.fillStyle = '#f0c14a';
+      ctx.fillText(contentStatLine(), 36, 62);
+      ctx.textAlign = 'right';
       ctx.fillText(contentAlmanacLine(), CONFIG.logicalWidth - 28, 62);
       ctx.textAlign = 'left';
       if (!photos.length) {

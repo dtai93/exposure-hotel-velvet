@@ -259,7 +259,7 @@ function auditMission(level, tag) {
   }
   for (const cam of level.cctv || []) {
     const ch = level.rows[cam.row]?.[cam.col];
-    const added = /^(cam-wing|cam-opening|cam-gala|cam-lockdown)/.test(String(cam.id || ''));
+    const added = /^(cam-wing|cam-opening|cam-gala|cam-storm|cam-lockdown)/.test(String(cam.id || ''));
     if (added) check(ch && !'#o'.includes(ch), `${tag}: camera ${cam.id} inside ${ch}`);
   }
   for (const target of level.targets || []) {
@@ -285,13 +285,17 @@ function auditMission(level, tag) {
           auditMission(level, `mission ${base.id} ${wing.id} ${hour.id} ${night.id}`);
           missions += 1;
         }
-        check(gameplaySig(nights[0]) !== gameplaySig(nights[1]), `floor ${base.id} ${wing.id} ${hour.id}: opening matches gala`);
-        check(gameplaySig(nights[0]) !== gameplaySig(nights[2]), `floor ${base.id} ${wing.id} ${hour.id}: opening matches lockdown`);
-        check(gameplaySig(nights[1]) !== gameplaySig(nights[2]), `floor ${base.id} ${wing.id} ${hour.id}: gala matches lockdown`);
+        for (let a = 0; a < nights.length; a += 1) {
+          for (let b = a + 1; b < nights.length; b += 1) {
+            check(gameplaySig(nights[a]) !== gameplaySig(nights[b]),
+              `floor ${base.id} ${wing.id} ${hour.id}: ${nights[a].nightId} matches ${nights[b].nightId}`);
+          }
+        }
       }
     }
   }
-  check(missions === 1008, `mission count ${missions}`);
+  const expected = LEVELS.length * WINGS.length * HOURS.length * NIGHTS.length;
+  check(missions === expected, `mission count ${missions}`);
   console.log(`validated ${missions} missions`);
 }
 

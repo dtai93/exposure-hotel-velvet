@@ -208,4 +208,8 @@ export const FLOORS = [
   { id: 10, code: 'GB', name: 'Grand Ballroom — The Midnight Waltz', blurb: 'Columns, orchestra cover, two cameras.' },
   { id: 11, code: 'HP', name: 'Helipad Deck — Rooftop Departure', blurb: 'Open sightlines and an idling rotor.' },
   { id: 12, code: 'PV', name: 'Penthouse Vault — Final Ledger', blurb: 'A keycard, a keydoor, the final ledger.' },
+  { id: 13, code: 'JC', name: 'Jazz Cabaret — Backstage', blurb: 'Velvet curtains, spotlights, a brass quartet.' },
+  { id: 14, code: 'PR', name: 'Press Gallery — Darkroom', blurb: 'Red safelight, enlargers, the archive stacks.' },
+  { id: 15, code: 'SA', name: 'Security Annex — Control', blurb: 'CCTV wall, breaker hall, the vault door.' },
+  { id: 16, code: 'SK', name: 'Sky Observatory — Atrium', blurb: 'Glass roof, telescopes, wind on the parapet.' },
 ];

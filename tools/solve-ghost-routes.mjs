@@ -1,6 +1,6 @@
 // Fill ghost-tweaks.js for missions the base route missed.
 //   node tools/solve-ghost-routes.mjs [--level N]
-// Verified proof is written by tools/ghost-route-check.mjs after a clean 1008/1008 replay.
+// Verified proof is written by tools/ghost-route-check.mjs after a clean replay of every mission.
 // This solver only records a pre-wait when the handcrafted route is early for a photo.
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

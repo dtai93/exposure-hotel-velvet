@@ -6,7 +6,7 @@ import { createSceneManager } from './core/scene-manager.js';
 import { bindDifficulty } from './core/difficulty.js';
 import { loadProgress, saveProgress } from './core/save-progress.js';
 import { recordTrail } from './core/score-and-grade.js';
-import { getLevel } from './levels/level-index.js';
+import { getLevel, LEVELS } from './levels/level-index.js';
 import { applyMission } from './levels/shift-variants.js';
 import { createDebugRenderer } from './render/renderer.js';
 import { loadLevel } from './world/level-loader.js';
@@ -46,7 +46,7 @@ function fitCanvas() {
 }
 
 const levelRaw = Number(params.get('level') ?? '1');
-const levelId = Number.isInteger(levelRaw) && levelRaw >= 1 && levelRaw <= 12 ? levelRaw : 1;
+const levelId = LEVELS.some((level) => level.id === levelRaw) ? levelRaw : 1;
 const review = params.get('review') === '1';
 const debug = params.get('debug') === '1';
 const pose = params.get('pose') || '';
