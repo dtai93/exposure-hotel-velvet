@@ -14,14 +14,13 @@ import { drawTacticalDim, drawTacticalOverlay } from '../ui/tactical-view.js';
 import { drawFloorIntroBanner } from '../ui/floor-intro-banner.js';
 import { drawLegendStrip } from '../ui/legend-strip.js';
 import { drawSignatureHook } from '../ui/signature-hook.js';
-import { drawWatchPanel } from '../ui/watch-panel.js';
+import { drawTacticalSidebar } from '../ui/tactical-sidebar.js';
 import { drawEtaPills, drawPatrolOverlays } from '../ui/patrol-overlays.js';
 import { drawEventTicker } from '../ui/event-ticker.js';
 import { drawGhostRouteChips, drawGhostRouteOverlay, drawTacticalHeader } from '../ui/ghost-route-overlay.js';
-import { drawDetectionHud, drawDetectionRecoveryUi, drawLastSeenMarkers } from '../ui/detection-recovery.js';
+import { drawDetectionRecoveryUi, drawLastSeenMarkers } from '../ui/detection-recovery.js';
 import { drawBlackoutFloor, drawBlackoutLabels, drawBlackoutTeach, drawRelightPaths } from '../systems/lamp-blackout.js';
 import { playfield } from './playfield.js';
-import { drawMoveCostFloat } from '../ui/next-move-advisor.js';
 import { worldToScreen } from './follow-camera.js';
 import {
   collectWorldLabels,
@@ -41,6 +40,8 @@ import { createMaterialBakery } from './material-bakery.js';
 import { createPostEffects } from './post-effects.js';
 import { createWaterSurface } from './water-surface.js';
 import { paintPropLift } from './prop-painter.js';
+import { coverSlicedFurniture } from './prop-painter-furniture.js';
+import { spriteSliced } from './frame-cull.js';
 
 const S = CONFIG.tileSize;
 const TOP = CONFIG.hudTop;
@@ -135,9 +136,10 @@ export function createDebugRenderer(ctx, canvas) {
       const baked = bakery.canvasFor(world);
       const shake = shakeOffset(session, time);
       const field = playfield();
+      const view = field.view;
       ctx.save();
       ctx.beginPath();
-      ctx.rect(field.ox, field.oy, field.dw, field.dh);
+      ctx.rect(view.x, view.y, view.w, view.h);
       ctx.clip();
       ctx.translate(field.ox, field.oy - TOP * field.scale);
       ctx.scale(field.scale, field.scale);
@@ -147,6 +149,10 @@ export function createDebugRenderer(ctx, canvas) {
       ctx.translate(shake.x, shake.y);
       if (camera) applyFollowCamera(ctx, camera);
       ctx.drawImage(baked, 0, TOP, CONFIG.logicalWidth, mapH);
+      ctx.save();
+      ctx.translate(0, TOP);
+      coverSlicedFurniture(ctx, world);
+      ctx.restore();
       ctx.save();
       ctx.translate(0, TOP);
       water.draw(ctx, world, time);
@@ -174,14 +180,14 @@ export function createDebugRenderer(ctx, canvas) {
         drawCameraCones(ctx, session);
         paintCones(ctx, session, time);
         if (!frame.hideChrome) { drawPatrolOverlays(ctx, session, world); drawLastSeenMarkers(ctx, session, time); }
-        for (const actor of people) paintFlashlightPool(ctx, actor, time);
+        const visiblePeople = people.filter((actor) => actor.id === 'ruby' || !spriteSliced(ctx, actor.px, actor.py, 28 * (actor.scale || 1)));
+        for (const actor of visiblePeople) paintFlashlightPool(ctx, actor, time);
         drawUniforms(ctx, session.disguise, TOP, time);
         drawDoorOverlays(ctx, session, world, TOP, time);
-        for (const actor of people) paintCharacter(ctx, actor, time);
-        for (const actor of people) paintOverheadIcon(ctx, actor);
+        for (const actor of visiblePeople) paintCharacter(ctx, actor, time);
+        for (const actor of visiblePeople) paintOverheadIcon(ctx, actor);
         drawNpcGags(ctx, session, time);
         drawGadgetWorld(ctx, session, frame.input, time);
-        if (!frame.hideChrome) drawBlackoutLabels(ctx, session);
         drawCameraBodies(ctx, session);
         drawHearingChrome(ctx, session, frame);
         drawAlertNet(ctx, session);
@@ -211,17 +217,15 @@ export function createDebugRenderer(ctx, canvas) {
         ctx.lineWidth = 1;
         ctx.strokeRect(x - 4, y - 4, 8, 8);
       }
-      if (!frame.hideChrome) {
-        drawCameraHud(ctx, world, frame);
-        drawBlackoutTeach(ctx, session);
-        drawViewfinderChrome(ctx, session, time);
-        drawPhotoChrome(ctx, session, time);
-        drawEarpiece(ctx, session);
-        drawGadgetHud(ctx, session);
-      }
       if (session && !frame.hideChrome) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(view.x, view.y, view.w, view.h);
+        ctx.clip();
+        drawBlackoutLabels(ctx, session);
         const labels = collectWorldLabels({ session, world, shotScene: session.shotScene });
         const placed = layoutWorldLabels(labels, session.camera, labelSafe(session));
+        session.placedLabelRects = placed.map((label) => label.rect).filter(Boolean);
         drawWorldLabels(ctx, placed, session.ui?.time || 0);
         drawEtaPills(ctx, session, frame.save);
         if ((session.camera?.blend || 0) > 0.45) {
@@ -230,17 +234,24 @@ export function createDebugRenderer(ctx, canvas) {
           }
           drawTacticalHeader(ctx, session, world);
         }
-        drawWatchPanel(ctx, session, world, frame.save);
-        drawMoveCostFloat(ctx, session);
         drawSpeechBubbles(ctx, session);
-        drawEventTicker(ctx, session);
         drawDetectionRecoveryUi(ctx, session, world, (wx, wy) => worldToScreen(session.camera, wx, wy), time);
-        if (!session.busted) drawDetectionHud(ctx, session);
         drawSignatureHook(ctx, session);
         drawLegendStrip(ctx, { session, save: frame.save });
         const bannerMinX = session.ruby?.aiming ? 332 : 0;
         const stagedMap = (session.camera?.blend || 0) > 0.45 || session.sneakRoute || session.coverPose;
         if (!stagedMap) drawFloorIntroBanner(ctx, session.ui?.time || 0, bannerMinX);
+        ctx.restore();
+      }
+      if (!frame.hideChrome) {
+        drawTacticalSidebar(ctx, session, world, frame.save);
+        drawCameraHud(ctx, world, frame);
+        drawBlackoutTeach(ctx, session);
+        drawViewfinderChrome(ctx, session, time);
+        drawPhotoChrome(ctx, session, time);
+        drawEarpiece(ctx, session);
+        drawGadgetHud(ctx, session);
+        drawEventTicker(ctx, session);
       }
     },
   };

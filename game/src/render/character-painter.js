@@ -76,6 +76,41 @@ export function paintOverheadIcon(ctx, actor) {
   ctx.restore();
 }
 
+function screenScale(ctx) {
+  const m = ctx.getTransform();
+  return Math.hypot(m.a, m.b) || 1;
+}
+
+function isRuby(actor) {
+  return actor?.look === 'ruby' || actor?.look === 'ruby-uniform' || actor?.id === 'ruby' || actor?.role === 'player';
+}
+
+function isGuard(actor) {
+  return actor?.mind === 'guard' || actor?.role === 'guard';
+}
+
+/** Floor ring under Ruby. Stroke widths are screen pixels at 1280. */
+function paintPlayerHalo(ctx, actor, scale) {
+  const k = screenScale(ctx);
+  const radius = 28 * scale * 1.25;
+  ctx.save();
+  ctx.translate(actor.px, actor.py + 2);
+  ctx.beginPath();
+  ctx.arc(0, 0, radius, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(8, 10, 14, 0.92)';
+  ctx.lineWidth = 6 / k;
+  ctx.stroke();
+  ctx.strokeStyle = '#2fe0d0';
+  ctx.lineWidth = 3 / k;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 0, radius - 4.2 / k, 0, Math.PI * 2);
+  ctx.strokeStyle = '#f2c94c';
+  ctx.lineWidth = 1.4 / k;
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** One figure. px/py are canvas pixels. facing 0 is east. */
 export function paintCharacter(ctx, actor, time) {
   const fade = actor.fade ?? 1;
@@ -99,7 +134,17 @@ export function paintCharacter(ctx, actor, time) {
     ctx.stroke();
   } else {
     paintShadows(ctx, actor, scale, look);
+    if (isGuard(actor)) {
+      ctx.save();
+      ctx.translate(actor.px, actor.py + 2.2 * scale);
+      ctx.fillStyle = 'rgba(12, 8, 16, 0.55)';
+      ctx.beginPath();
+      ctx.ellipse(0, 1.2 * scale, 16 * scale, 5.2 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
   }
+  if (isRuby(actor)) paintPlayerHalo(ctx, actor, scale);
   ctx.translate(actor.px, actor.py);
   ctx.rotate((actor.facing || 0) + Math.PI / 2);
   ctx.scale(scale, scale * (gait.sneak ? 0.86 : 1) * (1 - duck * 0.32));
@@ -129,6 +174,14 @@ export function paintCharacter(ctx, actor, time) {
     }
   }
   paintRim(ctx, light, look);
+  if (isGuard(actor)) {
+    const k = screenScale(ctx);
+    ctx.strokeStyle = 'rgba(10, 6, 14, 0.9)';
+    ctx.lineWidth = 2 / k;
+    ctx.beginPath();
+    ctx.ellipse(0, -3.5, 15.2, 19.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
   if (actor.hidden || actor.inDarkness) {
     ctx.strokeStyle = 'rgba(64, 220, 255, 0.95)';
     ctx.lineWidth = 1.7;

@@ -1,6 +1,7 @@
 import { CONFIG } from '../config.js';
 import { difficultyNow } from '../core/difficulty.js';
 import { blackoutDarknessAt } from '../systems/lamp-blackout.js';
+import { spriteSliced } from './frame-cull.js';
 
 const TILE = CONFIG.tileSize;
 const COLS = CONFIG.cols;
@@ -851,11 +852,15 @@ function paintFixtures(ctx, lights, time, top) {
     const y = top + light.raw.row * TILE + TILE / 2;
     const alpha = fixtureAlpha(light, time);
     const type = light.raw.type;
-    ctx.globalAlpha = alpha;
     const fixtureScale = type === 'chandelier' ? 1.34
       : type === 'sconce' ? 1.32
         : (type === 'lamp' || type === 'downlight' || type === 'pendant' || type === 'bulb') ? 1.3
           : 1;
+    const reach = (type === 'chandelier' ? 22
+      : (type === 'lamp' || type === 'downlight' || type === 'pendant' || type === 'bulb' || type === 'sconce') ? 16
+        : 0) * fixtureScale;
+    if (reach && spriteSliced(ctx, x, y, reach)) continue;
+    ctx.globalAlpha = alpha;
     ctx.save();
     if (fixtureScale !== 1) {
       ctx.translate(x, y);

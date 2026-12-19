@@ -5,7 +5,8 @@ import { getLightLevelAt } from '../render/lighting-compositor.js';
 import { contentScaleLine } from './content-stats.js';
 import { starText } from '../player/photo-scoring.js';
 import { drawEvidenceBoard, evidenceSlots, shortEvidenceLabel } from './evidence-board.js';
-import { finderRect } from './ui-theme.js';
+import { COVER_SLOGAN, coverSloganRect, finderRect, searchBannerRect } from './ui-theme.js';
+import { activeRecovery } from './detection-recovery.js';
 
 const FONT = '"Segoe UI", "Helvetica Neue", Arial, sans-serif';
 const MONO = 'Consolas, "Courier New", monospace';
@@ -59,9 +60,9 @@ function glassBar(ctx, y, height) {
 }
 
 function drawCap(ctx, label, x, y, amount) {
-  uiFont(ctx, 700, 12, MONO);
-  const width = Math.max(22, ctx.measureText(label).width + 12);
-  const height = 20;
+  uiFont(ctx, 800, 14, MONO);
+  const width = Math.max(28, ctx.measureText(label).width + 16);
+  const height = 24;
   const drop = amount * 2;
   ctx.fillStyle = amount > 0.2 ? 'rgba(228, 194, 122, 0.95)' : 'rgba(255,255,255,0.07)';
   ctx.beginPath();
@@ -114,31 +115,32 @@ function hintList(session, input) {
   return hints;
 }
 
-function drawAlertPill(ctx, session, time) {
+function drawAlertPill(ctx, session, time, x, mid) {
   const level = Math.min(3, session?.alertLevel || 0);
   const names = ['UNSEEN', 'SUSPICIOUS', 'ALERT', 'LOCKDOWN'];
-  const marks = ['●', '?', '!', '●'];
   const colors = ['#3dd68c', '#ffb020', '#ff3048', '#ff2040'];
-  const text = `${marks[level]}  ${names[level]}`;
-  uiFont(ctx, 700, 13);
-  const width = ctx.measureText(text).width + 22;
-  const x = CONFIG.logicalWidth / 2 - width / 2 - 78;
-  const y = 13;
+  const text = names[level];
+  uiFont(ctx, 800, 15);
+  const width = ctx.measureText(text).width + 30;
+  const y = mid - 13;
   ctx.save();
   if (level >= 2) ctx.globalAlpha = 0.75 + Math.sin((time || 0) * 8) * 0.25;
-  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  ctx.fillStyle = 'rgba(0,0,0,0.55)';
   ctx.beginPath();
-  ctx.roundRect(x, y, width, 22, 11);
+  ctx.roundRect(x, y, width, 26, 13);
   ctx.fill();
   ctx.strokeStyle = colors[level];
-  ctx.lineWidth = 1;
+  ctx.lineWidth = 1.5;
   ctx.stroke();
   ctx.fillStyle = colors[level];
-  ctx.textAlign = 'center';
+  ctx.beginPath();
+  ctx.arc(x + 13, mid, 4.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, x + width / 2, y + 11.5);
+  ctx.fillText(text, x + 22, mid);
   ctx.restore();
-  return { x, y, w: width, h: 22 };
+  return { x, y, w: width, h: 26 };
 }
 
 function roleDotColor(guard) {
@@ -152,8 +154,7 @@ function roleDotColor(guard) {
 }
 
 function chipName(guard) {
-  const name = String(guard?.name || guard?.id || 'Guard').split(' ')[0];
-  return name.length > 8 ? name.slice(0, 7) : name;
+  return String(guard?.name || guard?.id || 'Guard').split(' ')[0];
 }
 
 function chipGlyph(guard, ruby) {
@@ -187,8 +188,9 @@ function drawMiniEye(ctx, x, y, color) {
 function chipStateWord(guard) {
   const state = guard?.state || 'PATROL';
   if (state === 'RELIGHTING') return 'RELIGHTING';
+  if (state === 'RECOVERING') return 'RECOVERING';
   if (state === 'ALERT' || state === 'SHOUT') return 'ALERT';
-  if (state === 'SEARCH' || state === 'RECOVERING' || state === 'INVESTIGATE' || state === 'SUSPICIOUS') return 'SEARCHING';
+  if (state === 'SEARCH' || state === 'INVESTIGATE' || state === 'SUSPICIOUS') return 'SEARCHING';
   return 'PATROL';
 }
 
@@ -207,42 +209,42 @@ function drawGuardChips(ctx, session, left, right) {
     .filter((actor) => actor.mind === 'guard' || actor.role === 'guard')
     .slice()
     .sort((a, b) => (b.suspicion || 0) - (a.suspicion || 0) || (a.x || 0) - (b.x || 0));
-  uiFont(ctx, 700, 10);
+  uiFont(ctx, 800, 14);
   const chips = [];
   let used = 0;
   for (const guard of guards) {
     if (chips.length >= 4) break;
     const name = chipName(guard);
     const state = chipStateWord(guard);
-    const width = Math.ceil(20 + ctx.measureText(name).width + 6 + ctx.measureText(state).width + 8);
+    const width = Math.ceil(22 + ctx.measureText(name).width + 6 + ctx.measureText(state).width + 10);
     if (used + width > gap - 4) break;
     chips.push({ guard, name, state, width });
     used += width + 4;
   }
   let x = left + 6;
-  const y = 14;
+  const y = 11;
   for (const chip of chips) {
     const ink = chipStateInk(chip.state);
-    ctx.fillStyle = 'rgba(8, 10, 20, 0.9)';
+    ctx.fillStyle = 'rgba(8, 10, 20, 0.92)';
     ctx.beginPath();
-    ctx.roundRect(x, y, chip.width, 20, 6);
+    ctx.roundRect(x, y, chip.width, 24, 6);
     ctx.fill();
     ctx.strokeStyle = ink;
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 1.5;
     ctx.stroke();
     ctx.fillStyle = ink;
     ctx.beginPath();
-    ctx.arc(x + 9, y + 10, 3, 0, Math.PI * 2);
+    ctx.arc(x + 10, y + 12, 3.5, 0, Math.PI * 2);
     ctx.fill();
-    uiFont(ctx, 700, 10);
+    uiFont(ctx, 800, 14);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = INK;
-    const nameX = x + 16;
-    ctx.fillText(chip.name, nameX, y + 10);
+    const nameX = x + 18;
+    ctx.fillText(chip.name, nameX, y + 12);
     const stateX = nameX + ctx.measureText(chip.name).width + 6;
     ctx.fillStyle = ink;
-    ctx.fillText(chip.state, stateX, y + 10);
+    ctx.fillText(chip.state, stateX, y + 12);
     x += chip.width + 4;
   }
 }
@@ -250,72 +252,192 @@ function drawGuardChips(ctx, session, left, right) {
 function drawTopBar(ctx, world, frame) {
   const session = frame.session;
   const time = frame.simTime || 0;
-  glassBar(ctx, 0, TOP);
+  const barH = 46;
+  const mid = 23;
+  glassBar(ctx, 0, barH);
   ctx.fillStyle = GOLD;
-  ctx.fillRect(0, TOP - 1, CONFIG.logicalWidth, 1);
-  uiFont(ctx, 800, 18);
+  ctx.fillRect(0, barH - 1.5, CONFIG.logicalWidth, 1.5);
+  uiFont(ctx, 800, 23);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = GOLD;
-  ctx.letterSpacing = '1.5px';
-  const mark = ctx.measureText('EXPOSURE').width;
-  ctx.fillText('EXPOSURE', 16, 24);
-  ctx.letterSpacing = '0px';
+  ctx.fillText('EXPOSURE', 12, mid);
+  let cursor = 16 + ctx.measureText('EXPOSURE').width;
   ctx.fillStyle = 'rgba(228, 194, 122, 0.45)';
-  ctx.fillRect(24 + mark, 14, 1, 20);
+  ctx.fillRect(cursor, 12, 1, 22);
+  cursor += 10;
   const id = String(world.id || 1).padStart(2, '0');
-  uiFont(ctx, 700, 13, MONO);
-  ctx.fillStyle = GOLD;
-  ctx.fillText(id, 32 + mark, 24);
-  uiFont(ctx, 600, 14);
-  ctx.fillStyle = INK;
   const title = shortLevel(world.name);
-  ctx.fillText(title, 58 + mark, 24);
-  drawAlertPill(ctx, session, time);
+  uiFont(ctx, 800, 15);
+  ctx.fillStyle = INK;
+  const floorText = `${id}  ${title}`;
+  ctx.fillText(floorText, cursor, mid);
+  cursor += ctx.measureText(floorText).width + 12;
+  const pill = drawAlertPill(ctx, session, time, cursor, mid);
+  cursor = pill.x + pill.w + 12;
   const elapsed = session?.time || 0;
   const par = world.parSeconds || 0;
   const over = par > 0 && elapsed > par;
   const timer = `${clockText(elapsed)}  /  PAR ${clockText(par)}`;
-  uiFont(ctx, 700, 14, MONO);
+  uiFont(ctx, 800, 16, MONO);
   ctx.textAlign = 'left';
   ctx.fillStyle = over ? '#ff8d96' : INK;
-  const timerX = CONFIG.logicalWidth / 2 + 36;
-  ctx.fillText(timer, timerX, 24);
-  const timerEnd = timerX + ctx.measureText(timer).width;
+  ctx.fillText(timer, cursor, mid);
+  const timerEnd = cursor + ctx.measureText(timer).width;
   const raise = session?.photo?.raise || 0;
   const aiming = !!(session?.ruby?.aiming && raise > 0.45);
-  let filmStart = CONFIG.logicalWidth - 12;
+  let filmStart = CONFIG.logicalWidth - 8;
   if (!aiming) {
     const film = session?.photo?.film ?? session?.film ?? 0;
     const max = session?.photo?.filmMax || CONFIG.camera.filmPerLevel;
     const filmText = `EXP ${String(film).padStart(2, '0')}/${String(max).padStart(2, '0')}`;
-    uiFont(ctx, 700, 13, MONO);
-    filmStart = CONFIG.logicalWidth - 18 - ctx.measureText(filmText).width;
+    uiFont(ctx, 800, 14, MONO);
+    filmStart = CONFIG.logicalWidth - 14 - ctx.measureText(filmText).width;
     ctx.textAlign = 'right';
-    ctx.fillStyle = film <= 2 ? '#ffb0b8' : '#d5deea';
-    ctx.fillText(filmText, CONFIG.logicalWidth - 18, 24);
+    ctx.fillStyle = film <= 2 ? '#ffb0b8' : '#f6f1e8';
+    ctx.fillText(filmText, CONFIG.logicalWidth - 14, mid);
   }
-  ctx.letterSpacing = '0px';
   drawGuardChips(ctx, session, timerEnd, filmStart);
 }
 
-function drawHintRow(ctx, session, input, time) {
+const LEGEND_ITEMS = [
+  { kind: 'dot', color: '#d64545', text: 'Guard sight' },
+  { kind: 'dot', color: '#5b6478', text: 'Darkness you made' },
+  { kind: 'dot', color: '#e8c15a', text: 'Sunlit floor' },
+  { kind: 'ring', color: '#2fd3c6', text: 'Hidden' },
+];
+
+function legendWidth(ctx) {
+  uiFont(ctx, 800, 13.5);
+  let width = 0;
+  LEGEND_ITEMS.forEach((item, index) => {
+    width += 16 + ctx.measureText(item.text).width;
+    if (index < LEGEND_ITEMS.length - 1) width += 14;
+  });
+  return width;
+}
+
+function drawColorLegend(ctx, x, y) {
+  uiFont(ctx, 800, 13.5);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  let cursor = x;
+  for (const item of LEGEND_ITEMS) {
+    ctx.beginPath();
+    ctx.arc(cursor + 6, y, 5.5, 0, Math.PI * 2);
+    if (item.kind === 'ring') {
+      ctx.strokeStyle = item.color;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = item.color;
+      ctx.fill();
+      ctx.strokeStyle = '#1b1220';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#f6f1e8';
+    ctx.fillText(item.text, cursor + 16, y + 0.5);
+    cursor += 16 + ctx.measureText(item.text).width + 14;
+  }
+  return cursor - x - 14;
+}
+
+function drawHintRow(ctx, session, input, time, left) {
   const hints = hintList(session, input);
   const mapOpen = (session?.camera?.blend || 0) > 0.75;
-  let x = 16;
-  const y = CONFIG.logicalHeight - CONFIG.hudBottom + 12;
+  const pieces = [];
+  let total = 0;
+  const room = CONFIG.logicalWidth - 12 - left;
   for (const hint of hints) {
-    const forced = hint.cap === 'TAB' && mapOpen;
-    const amount = forced ? 1 : heldAmount(hint.cap, isDown(input, hint.codes), time);
-    x += drawCap(ctx, hint.cap, x, y, amount) + 6;
-    uiFont(ctx, 600, 12);
-    ctx.fillStyle = '#d9d0c4';
+    uiFont(ctx, 800, 14, MONO);
+    const capW = Math.max(28, ctx.measureText(hint.cap).width + 16);
+    uiFont(ctx, 800, 14.5);
+    const textW = ctx.measureText(hint.text).width;
+    const width = capW + 6 + textW + 14;
+    if (total + width > room) break;
+    pieces.push({ hint, capW, textW, width });
+    total += width;
+  }
+  let x = left;
+  const y = 668;
+  for (const piece of pieces) {
+    const forced = piece.hint.cap === 'TAB' && mapOpen;
+    const amount = forced ? 1 : heldAmount(piece.hint.cap, isDown(input, piece.hint.codes), time);
+    drawCap(ctx, piece.hint.cap, x, y, amount);
+    uiFont(ctx, 800, 14.5);
+    ctx.fillStyle = '#f6f1e8';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillText(hint.text, x, y + 11);
-    x += ctx.measureText(hint.text).width + 14;
-    if (x > 760) break;
+    ctx.fillText(piece.hint.text, x + piece.capW + 6, y + 12);
+    x += piece.width;
   }
+}
+
+function drawSearchBanner(ctx, session) {
+  const box = searchBannerRect();
+  if (!box) return;
+  const rec = activeRecovery(session);
+  const title = rec?.headline || 'Lost them — recovering.';
+  const count = rec?.countdown || 'Mouse gives up in 4.9 s';
+  const sub = `Stay in the dark you made · ${count}`;
+  ctx.save();
+  ctx.shadowColor = 'rgba(42, 23, 48, 0.28)';
+  ctx.shadowBlur = 12;
+  ctx.shadowOffsetY = 3;
+  ctx.fillStyle = '#fff6e2';
+  ctx.beginPath();
+  ctx.roundRect(box.x, box.y, box.w, box.h, 12);
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#4A3728';
+  ctx.stroke();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#b8893a';
+  ctx.beginPath();
+  ctx.roundRect(box.x + 4, box.y + 4, box.w - 8, box.h - 8, 9);
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '800 22px Georgia, "Palatino Linotype", "Times New Roman", serif';
+  ctx.fillStyle = '#241A15';
+  ctx.fillText(title, box.x + box.w / 2, box.y + 21);
+  ctx.font = '800 14px "Segoe UI", "Helvetica Neue", Arial, sans-serif';
+  ctx.fillStyle = '#5a4636';
+  ctx.fillText(sub, box.x + box.w / 2, box.y + 44);
+  ctx.restore();
+}
+
+function drawCoverSlogan(ctx) {
+  const box = coverSloganRect();
+  if (!box) return;
+  const { text } = COVER_SLOGAN;
+  let size = 20;
+  uiFont(ctx, 800, size);
+  while (size > 18 && ctx.measureText(text).width > box.w - 28) {
+    size -= 0.5;
+    uiFont(ctx, 800, size);
+  }
+  ctx.save();
+  ctx.fillStyle = '#f7ecd2';
+  ctx.beginPath();
+  ctx.roundRect(box.x, box.y, box.w, box.h, 21);
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#1b1220';
+  ctx.stroke();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#c9a35a';
+  ctx.beginPath();
+  ctx.roundRect(box.x + 4, box.y + 4, box.w - 8, box.h - 8, 17);
+  ctx.stroke();
+  ctx.font = `800 ${size}px ${FONT}`;
+  ctx.fillStyle = '#1b1220';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, box.x + box.w / 2, box.y + box.h / 2 + 0.5);
+  ctx.restore();
 }
 
 function drawGadgetSlots(ctx, session, input, time) {
@@ -355,32 +477,27 @@ function drawGadgetSlots(ctx, session, input, time) {
 }
 
 function drawProofStrip(ctx) {
-  const y = CONFIG.logicalHeight - 24;
-  ctx.fillStyle = '#070b16';
-  ctx.fillRect(0, y, CONFIG.logicalWidth, 24);
-  ctx.fillStyle = '#c9a35a';
-  ctx.fillRect(0, y, CONFIG.logicalWidth, 1);
   const text = contentScaleLine();
-  let size = 12;
+  let size = 14.5;
   uiFont(ctx, 700, size);
-  while (size > 9 && ctx.measureText(text).width > 1248) {
-    size -= 1;
+  while (size > 13.5 && ctx.measureText(text).width > 1248) {
+    size -= 0.5;
     uiFont(ctx, 700, size);
   }
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#f4e6c4';
-  ctx.fillText(text, CONFIG.logicalWidth / 2, y + 12.5);
+  ctx.fillText(text, CONFIG.logicalWidth / 2, 706);
 }
 
 function drawBottomBar(ctx, session, input, time) {
-  const band = CONFIG.hudBottom - 24;
-  const y = CONFIG.logicalHeight - CONFIG.hudBottom;
-  glassBar(ctx, y, band);
+  const y = 664;
+  glassBar(ctx, y, 56);
   ctx.fillStyle = GOLD;
-  ctx.fillRect(0, y, CONFIG.logicalWidth, 1);
-  drawHintRow(ctx, session, input, time);
-  drawGadgetSlots(ctx, session, input, time);
+  ctx.fillRect(0, y, CONFIG.logicalWidth, 1.5);
+  const legendW = legendWidth(ctx);
+  drawColorLegend(ctx, 14, 680);
+  drawHintRow(ctx, session, input, time, 14 + legendW + 18);
   drawProofStrip(ctx);
 }
 
@@ -423,11 +540,11 @@ function drawObjectiveLine(ctx, session) {
   return { x, y, w: width, h };
 }
 
-/** Top wordmark, alert, timer, evidence, and the hint / gadget bar. */
+/** Top wordmark and the control / proof strip. Objectives live in the sidebar. */
 export function drawCameraHud(ctx, world, frame) {
   drawTopBar(ctx, world, frame);
-  drawObjectiveLine(ctx, frame.session);
-  drawEvidenceBoard(ctx, frame.session);
+  drawCoverSlogan(ctx);
+  drawSearchBanner(ctx, frame.session);
   drawBottomBar(ctx, frame.session, frame.input, frame.simTime || 0);
 }
 
@@ -668,15 +785,15 @@ export function drawViewfinderChrome(ctx, session, time) {
 /** Screen rects speech bubbles must not cover. */
 export function hudBlockRects(session) {
   const rects = [
-    { x: 0, y: 0, w: CONFIG.logicalWidth, h: TOP + 2 },
-    { x: 0, y: CONFIG.logicalHeight - CONFIG.hudBottom, w: CONFIG.logicalWidth, h: CONFIG.hudBottom },
+    { x: 0, y: 0, w: CONFIG.logicalWidth, h: 48 },
+    { x: 0, y: 664, w: CONFIG.logicalWidth, h: 56 },
+    { x: 944, y: 46, w: 336, h: 618 },
   ];
   for (const slot of evidenceSlots(session)) {
     rects.push({ x: slot.x - 6, y: slot.y - 4, w: slot.w + 12, h: slot.h + 10 });
   }
-  if (session?.watchOn !== false && (session?.camera?.blend || 0) <= 0.2 && !session?.busted) {
-    rects.push({ x: 1012, y: 52, w: 268, h: 668 });
-  }
+  const searchBanner = searchBannerRect();
+  if (searchBanner) rects.push(searchBanner);
   const raise = session?.photo?.raise || 0;
   if (!tacticalOverview(session) && session?.ruby?.aiming && raise > 0.2) {
     const finder = finderRect();

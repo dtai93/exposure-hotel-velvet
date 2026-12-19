@@ -3,8 +3,9 @@
 import { CONFIG } from '../config.js';
 import { STAGE_COLORS, detectionStageOf, isLosingYou } from '../ai/detection-stages.js';
 import { guardIsRecovering, recoveryBannerLines } from '../systems/guard-recovery.js';
-import { COLORS, UI_FONT, UI_MONO, drawChip, drawTextOutlined } from './ui-theme.js';
-import { moveCostRect } from './next-move-advisor.js';
+import { playfield } from '../render/playfield.js';
+import { worldToScreen } from '../render/follow-camera.js';
+import { COLORS, UI_FONT, UI_MONO, coverSloganRect, drawChip, drawTextOutlined, searchBannerRect } from './ui-theme.js';
 
 /** Bottom-left banner. Sits above the legend and the bottom bar. */
 export const RECOVERY_BANNER = { x: 16, y: 528, w: 368, h: 74 };
@@ -153,96 +154,140 @@ function pulseBracket(ctx, rect, time) {
   ctx.restore();
 }
 
-function drawRecoveryBanner(ctx, session) {
-  const concealed = rubyConcealed(session?.ruby);
-  const guard = concealed ? bannerGuard(session) : null;
-  session.recoveryBanner = !!guard;
-  if (!guard) return;
-  const lines = recoveryBannerLines(guard, session.ruby);
-  const box = RECOVERY_BANNER;
-  ctx.save();
-  ctx.fillStyle = 'rgba(12, 8, 14, 0.94)';
-  ctx.beginPath();
-  ctx.roundRect(box.x, box.y, box.w, box.h, 8);
-  ctx.fill();
-  ctx.strokeStyle = '#e4c27a';
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  drawTextOutlined(ctx, lines.headline, box.x + 12, box.y + 18, UI_FONT(16, 800), COLORS.text);
-  drawTextOutlined(ctx, lines.stay, box.x + 12, box.y + 40, UI_FONT(13, 700), COLORS.gold);
-  drawTextOutlined(ctx, lines.countdown, box.x + 12, box.y + 60, UI_MONO(13, 700), COLORS.suspicious);
-  ctx.restore();
+/** Lines for the docked watch. Null when Ruby is not concealed from a searching guard. */
+export function activeRecovery(session) {
+  const guard = rubyConcealed(session?.ruby) ? bannerGuard(session) : null;
+  if (session) session.recoveryBanner = !!guard;
+  if (!guard) return null;
+  return recoveryBannerLines(guard, session.ruby);
 }
 
-function drawCalmBar(ctx, session) {
-  const ruby = session?.ruby;
-  if (!rubyConcealed(ruby)) return;
-  const guards = guardsOf(session);
-  if (!guards.length || guards.some((guard) => guard.exposed)) return;
-  const suspicion = Math.max(...guards.map((guard) => guard.suspicion || 0));
-  if (suspicion <= 0.02) return;
-  const card = moveCostRect(session);
-  if (!card) return;
-  const decay = CONFIG.suspicion.decayPerSec || 0.25;
-  const seconds = suspicion / decay;
-  const bar = { x: card.x, y: card.y - 30, w: card.w, h: 24 };
-  const fill = Math.max(0, Math.min(1, 1 - suspicion));
-  ctx.save();
-  ctx.fillStyle = 'rgba(8, 12, 24, 0.94)';
-  ctx.beginPath();
-  ctx.roundRect(bar.x, bar.y, bar.w, bar.h, 7);
-  ctx.fill();
-  ctx.strokeStyle = '#8eb4ff';
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  ctx.fillStyle = 'rgba(20, 28, 52, 0.95)';
-  ctx.beginPath();
-  ctx.roundRect(bar.x + 8, bar.y + 15, bar.w - 16, 5, 2);
-  ctx.fill();
-  ctx.fillStyle = '#8eb4ff';
-  ctx.beginPath();
-  ctx.roundRect(bar.x + 8, bar.y + 15, Math.max(4, (bar.w - 16) * fill), 5, 2);
-  ctx.fill();
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  drawTextOutlined(ctx, `RECOVERING · calm in ${seconds.toFixed(1)}s`, bar.x + 8, bar.y + 8, UI_FONT(11, 800), '#d6e4ff');
-  ctx.restore();
+function drawRecoveryBanner(ctx, session) {
+  activeRecovery(session);
+  void ctx;
+}
+
+function drawCalmBar() {
+  // Calm readout lives in the docked watch, with the recovery banner.
+}
+
+function chipSize(ctx, text, size) {
+  ctx.font = UI_FONT(size, 700);
+  return { w: Math.ceil(ctx.measureText(text).width + 16), h: Math.ceil(size + 10) };
+}
+
+function actorBox(cam, actor) {
+  if (!actor || actor.px == null) return null;
+  const feet = worldToScreen(cam, actor.px, actor.py);
+  const crown = worldToScreen(cam, actor.px, actor.py - 50);
+  const side = worldToScreen(cam, actor.px + 16, actor.py);
+  const half = Math.max(22, Math.abs(side.x - feet.x) + 4);
+  const top = Math.min(feet.y, crown.y) - 4;
+  const bottom = Math.max(feet.y, crown.y) + 8;
+  return { x: feet.x - half, y: top, w: half * 2, h: bottom - top };
+}
+
+function clearance(a, b) {
+  const dx = Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w));
+  const dy = Math.max(b.y - (a.y + a.h), a.y - (b.y + b.h));
+  if (dx >= 0 && dy >= 0) return Math.hypot(dx, dy);
+  if (dx >= 0) return dx;
+  if (dy >= 0) return dy;
+  return Math.max(dx, dy);
+}
+
+function placeClear(preferX, preferY, size, blockers, bounds) {
+  const gap = 6;
+  const spots = [[0, 0]];
+  for (let ring = 1; ring <= 8; ring += 1) {
+    for (let step = 0; step < 10; step += 1) {
+      const angle = (step / 10) * Math.PI * 2 - Math.PI / 2;
+      spots.push([Math.cos(angle) * ring * 26, Math.sin(angle) * ring * 22]);
+    }
+  }
+  const fit = (cx, cy) => {
+    let x = Math.round(cx - size.w / 2);
+    let y = Math.round(cy - size.h / 2);
+    x = Math.max(bounds.x, Math.min(x, bounds.x + bounds.w - size.w));
+    y = Math.max(bounds.y, Math.min(y, bounds.y + bounds.h - size.h));
+    return { x, y, w: size.w, h: size.h };
+  };
+  let best = null;
+  let bestGap = -Infinity;
+  for (const [dx, dy] of spots) {
+    const rect = fit(preferX + dx, preferY + dy);
+    let room = 999;
+    for (const block of blockers) room = Math.min(room, clearance(rect, block));
+    if (room >= gap) return rect;
+    if (room > bestGap) {
+      bestGap = room;
+      best = rect;
+    }
+  }
+  return best || fit(preferX, preferY);
 }
 
 /** Screen-space chips for markers + recovery toast + edge chevrons. */
 export function drawDetectionRecoveryUi(ctx, session, world, toScreen, time = 0) {
-  drawCalmBar(ctx, session);
+  drawCalmBar();
   drawRecoveryBanner(ctx, session);
-  for (const mark of session.lastSeenMarks || []) {
-    const guard = guardsOf(session).find((g) => g.id === mark.guardId);
-    const pos = toScreen(mark.x * TILE, TOP + (mark.y - 3) * TILE);
-    if (pos.x < 40 || pos.x > 980 || pos.y < 60 || pos.y > CONFIG.logicalHeight - CONFIG.hudBottom - 8) continue;
-    const searching = guard && (guard.state === 'SEARCH' || guard.state === 'INVESTIGATE'
-      || guard.state === 'RECOVERING' || guard.recovery);
-    const text = searching ? 'last seen here' : 'gave up — back to patrol';
-    const chip = drawChip(ctx, pos.x, pos.y, text, {
-      size: 14, color: searching ? COLORS.camera : COLORS.safe, align: 'center',
-      border: searching ? '#e4c27a' : COLORS.border,
-    });
-    if (searching) pulseBracket(ctx, chip, time);
+  const view = playfield().view;
+  const bounds = { x: view.x + 8, y: view.y + 8, w: view.w - 16, h: view.h - 16 };
+  const blockers = [];
+  const slogan = coverSloganRect();
+  if (slogan) blockers.push(slogan);
+  const searchBanner = searchBannerRect();
+  if (searchBanner) blockers.push(searchBanner);
+  for (const rect of session?.breakerCallouts || []) blockers.push(rect);
+  for (const rect of session?.placedLabelRects || []) blockers.push(rect);
+  for (const rect of session?.speechBoxes || []) blockers.push(rect);
+  const cam = session.camera;
+  const people = [session.ruby, ...(session.cast || [])];
+  for (const actor of people) {
+    const box = actorBox(cam, actor);
+    if (box) blockers.push(box);
   }
+  const queue = [];
   for (const guard of hmCalloutGuards(session)) {
-    const pos = toScreen(guard.x * TILE, TOP + guard.y * TILE);
-    if (pos.x < 20 || pos.x > 1000 || pos.y < 56 || pos.y > CONFIG.logicalHeight - CONFIG.hudBottom - 8) continue;
+    const feet = toScreen(guard.x * TILE, TOP + guard.y * TILE);
+    if (feet.x < view.x + 8 || feet.x > view.x + view.w - 8 || feet.y < view.y + 8 || feet.y > view.y + view.h - 8) continue;
+    const crown = toScreen(guard.x * TILE, TOP + (guard.y - 1.55) * TILE);
     const name = firstName(guard);
     const pct = Math.round((guard.suspicion || 0) * 100);
     const searching = !!(guard.recovery || guard.state === 'SEARCH' || guard.state === 'RECOVERING');
-    const hm = drawChip(ctx, pos.x, pos.y - (searching ? 54 : 36), `${name} · Hm? · ${pct}%`, {
-      size: 13, color: COLORS.suspicious, align: 'center', border: '#e4c27a',
-    });
-    void hm;
+    const hmText = `${name} · Hm? · ${pct}%`;
+    const hm = chipSize(ctx, hmText, 14.5);
     if (searching) {
-      drawChip(ctx, pos.x, pos.y - 28, `${name}: "Where did they go?"`, {
-        size: 13, color: COLORS.text, align: 'center', border: '#FFB23E',
-      });
+      const speechText = `${name}: "Where did they go?"`;
+      const speech = chipSize(ctx, speechText, 14.5);
+      const speechRect = placeClear(crown.x, crown.y - 6 - speech.h / 2, speech, blockers, bounds);
+      blockers.push(speechRect);
+      queue.push({ text: speechText, rect: speechRect, size: 14.5 });
+      const hmRect = placeClear(speechRect.x + speechRect.w / 2, speechRect.y - 6 - hm.h / 2, hm, blockers, bounds);
+      blockers.push(hmRect);
+      queue.push({ text: hmText, rect: hmRect, size: 14.5 });
+    } else {
+      const hmRect = placeClear(crown.x, crown.y - 6 - hm.h / 2, hm, blockers, bounds);
+      blockers.push(hmRect);
+      queue.push({ text: hmText, rect: hmRect, size: 14.5 });
     }
+  }
+  for (const mark of session.lastSeenMarks || []) {
+    const guard = guardsOf(session).find((g) => g.id === mark.guardId);
+    const pos = toScreen(mark.x * TILE, TOP + mark.y * TILE);
+    const searching = guard && (guard.state === 'SEARCH' || guard.state === 'INVESTIGATE'
+      || guard.state === 'RECOVERING' || guard.recovery);
+    const text = searching ? 'last seen here' : 'gave up — back to patrol';
+    const size = chipSize(ctx, text, 14.5);
+    const rect = placeClear(pos.x, pos.y - size.h - 10, size, blockers, bounds);
+    blockers.push(rect);
+    queue.push({ text, rect, size: 14.5, pulse: searching });
+  }
+  for (const item of queue) {
+    const chip = drawChip(ctx, item.rect.x, item.rect.y, item.text, {
+      size: item.size, color: '#1a120c', paper: true,
+    });
+    if (item.pulse) pulseBracket(ctx, chip, time);
   }
 
   const toast = session.recoveryToast;
@@ -287,29 +332,28 @@ function drawHideHighlight(ctx, session, world, toScreen, time) {
   ctx.arc(pos.x, pos.y, pulse, 0, Math.PI * 2);
   ctx.stroke();
   ctx.restore();
-  drawChip(ctx, pos.x, pos.y - pulse - 14, 'HIDE HERE', { size: 15, color: COLORS.suspicious, align: 'center' });
+  drawChip(ctx, pos.x, pos.y - pulse - 14, 'HIDE HERE', { size: 15, color: '#1a120c', align: 'center', paper: true });
 }
 
 function drawEdgeChevrons(ctx, session, toScreen) {
   const ruby = session.ruby;
   const zoom = session.camera?.zoom || 1;
   if (zoom < 1.4) return;
-  const watch = !session.coverPose && session.watchOn !== false && (session.camera?.blend || 0) <= 0.2;
-  const right = watch ? 1004 : CONFIG.logicalWidth - 8;
+  const view = playfield().view;
+  const right = view.x + view.w - 8;
   const off = guardsOf(session)
     .map((guard) => ({ guard, pos: toScreen(guard.x * TILE, TOP + guard.y * TILE), d: Math.hypot(guard.x - ruby.x, guard.y - ruby.y) }))
     .filter(({ pos, d }) => d <= 12 && (pos.x < 8 || pos.x > right || pos.y < 52 || pos.y > 720))
     .sort((a, b) => a.d - b.d)
     .slice(0, 4);
   for (const { guard, pos, d } of off) {
-    const x = Math.max(34, Math.min(right - 28, pos.x));
-    const y = Math.max(86, Math.min(692, pos.y));
+    const x = Math.max(view.x + 28, Math.min(right - 28, pos.x));
+    const y = Math.max(view.y + 28, Math.min(view.y + view.h - 36, pos.y));
     const angle = Math.atan2(pos.y - y, pos.x - x);
-    const color = STAGE_COLORS[detectionStageOf(guard)];
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
-    ctx.fillStyle = color;
+    ctx.fillStyle = '#1a120c';
     ctx.beginPath();
     ctx.moveTo(12, 0);
     ctx.lineTo(-6, -8);
@@ -317,7 +361,7 @@ function drawEdgeChevrons(ctx, session, toScreen) {
     ctx.closePath();
     ctx.fill();
     ctx.restore();
-    drawChip(ctx, x, y + 22, `${guard.name} ${Math.round(d)}m`, { size: 13, color, align: 'center' });
+    drawChip(ctx, x, y + 22, `${guard.name} ${Math.round(d)}m`, { size: 14, color: '#1a120c', align: 'center', paper: true });
   }
 }
 

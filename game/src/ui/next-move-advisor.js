@@ -417,10 +417,8 @@ export function computeMoveCosts(session, world) {
 /** Floating card when THE WATCH is closed. Null while the watch panel owns the slot. */
 export function moveCostRect(session) {
   if (!session || session.busted || session.headless) return null;
-  if (session.coverPose || (session.camera?.blend || 0) > 0.2) return null;
-  const watchOn = session.watchOn !== false;
-  if (watchOn) return null;
-  return { x: 968, y: 496, w: 296, h: 112 };
+  // The docked sidebar owns this card. Nothing floats on the floor.
+  return null;
 }
 
 const COST_INK = { safe: COLORS.safe, caution: COLORS.suspicious, risky: '#FF6B6B' };

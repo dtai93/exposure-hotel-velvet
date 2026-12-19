@@ -3,16 +3,17 @@
 import { CONFIG } from '../config.js';
 import { saveProgress } from '../core/save-progress.js';
 import { worldToScreen } from '../render/follow-camera.js';
+import { playfield } from '../render/playfield.js';
 import { getLightLevelAt } from '../render/lighting-compositor.js';
 import { starText, wrapAngle } from '../player/photo-scoring.js';
 import { evidenceComplete } from '../story/targets-and-moments.js';
 import { cellAt } from '../world/tile-grid.js';
-import { COLORS, HUD_CHROME, LAYOUT, UI_FONT, drawChip, drawTextOutlined, finderRect, measureLabel } from './ui-theme.js';
+import { COLORS, HUD_CHROME, LAYOUT, UI_FONT, coverSloganRect, drawChip, drawTextOutlined, finderRect, measureLabel, searchBannerRect } from './ui-theme.js';
 import { floorIntroBlock, holdFloorIntro, showFloorIntroBanner } from './floor-intro-banner.js';
 import { ghostChipWorld } from './ghost-route-overlay.js';
 import { forecastFor, forecastLine, predictiveCues } from '../ai/patrol-forecast.js';
 import { guardIsRecovering } from '../systems/guard-recovery.js';
-import { RECOVERY_BANNER, hmCalloutGuards } from './detection-recovery.js';
+import { hmCalloutGuards } from './detection-recovery.js';
 import { moveCostRect } from './next-move-advisor.js';
 import { signatureHookRect } from './signature-hook.js';
 
@@ -51,8 +52,9 @@ function screenOf(camera, x, y) {
 function onScreen(camera, x, y, pad = 40) {
   if (!camera) return true;
   const p = screenOf(camera, x, y);
-  return p.x >= -pad && p.x <= CONFIG.logicalWidth + pad
-    && p.y >= -pad && p.y <= CONFIG.logicalHeight + pad;
+  const view = playfield().view;
+  return p.x >= view.x - pad && p.x <= view.x + view.w + pad
+    && p.y >= view.y - pad && p.y <= view.y + view.h + pad;
 }
 
 function line(text, color, size) {
@@ -232,12 +234,12 @@ function gatherWorldLabels(state) {
     worldY: ruby.y,
     offsetY: tactical ? 0.85 : -1,
     prefer: tactical ? ['below', 'right', 'above-right', 'above'] : null,
-    lines: [line(`YOU · ${status.word}`, status.color, 17)],
+    lines: [line(`YOU · ${status.word}`, status.color, 15)],
     segments: [
       { text: 'YOU · ', color: COLORS.text },
       { text: status.word, color: status.color },
     ],
-    size: 17,
+    size: 15,
     pips: status.pips,
     pipColor: status.color,
     extraW: status.pips ? 36 : 0,
@@ -279,7 +281,7 @@ function gatherWorldLabels(state) {
       segments: nameOnly
         ? [{ text: name, color: COLORS.text }]
         : [{ text: `${name} · `, color: COLORS.text }, { text: spokenText, color: spokenColor }],
-      size: 16,
+      size: 15,
       icon: iconKind(guard),
       alpha: far ? 0.35 : 1,
       pin: !far && d <= 7,
@@ -305,7 +307,7 @@ function gatherWorldLabels(state) {
       prefer: tactical ? ['above', 'above-left', 'below'] : null,
       pin: tactical || undefined,
       segments: [{ text: `CAM ${index + 1} · `, color: COLORS.text }, { text, color }],
-      size: 16,
+      size: 15,
       icon: 'cam',
       alpha: 1,
       dist: d,
@@ -361,44 +363,27 @@ function gatherWorldLabels(state) {
 
   const exit = world?.exit;
   if (exit) {
-    const read = exitReadout(session, world);
     const door = screenOf(camera, exit.col + 0.5, exit.row + 0.5);
-    const watchCovers = !session.coverPose && session.watchOn !== false && (camera?.blend || 0) <= 0.2;
-    const rightLimit = watchCovers ? 1004 : CONFIG.logicalWidth - 8;
-    const off = !camera || door.x < 8 || door.x > rightLimit || door.y < TOP || door.y > CONFIG.logicalHeight - CONFIG.hudBottom;
-    if (off) {
-      const metres = Math.round(Math.hypot(exit.col + 0.5 - ruby.x, exit.row + 0.5 - ruby.y));
-      labels.push({
-        id: 'exit',
-        kind: 'exit',
-        priority: 95,
-        pin: true,
-        edge: true,
-        worldX: exit.col + 0.5,
-        worldY: exit.row + 0.5,
-        offsetY: 0,
-        lines: [line(`EXIT ${metres} m`, COLORS.exit, 16)],
-        size: 16,
-        alpha: 1,
-        dist: metres,
-      });
-    } else {
-      const into = interior(exit);
-      labels.push({
-        id: 'exit',
-        kind: 'exit',
-        priority: 95,
-        pin: true,
-        worldX: exit.col + 0.5 + into.x,
-        worldY: exit.row + 0.5 + into.y,
-        offsetY: 0,
-        lines: [line(read.line, read.color, 22), line('reach it unseen', COLORS.text, 15)],
-        pill: read.pill,
-        size: 22,
-        alpha: 1,
-        dist: 0,
-      });
-    }
+    const view = playfield().view;
+    const rightLimit = view.x + view.w - 8;
+    const off = !camera || door.x < view.x + 8 || door.x > rightLimit || door.y < view.y + 4 || door.y > view.y + view.h - 8;
+    const metres = Math.round(Math.hypot(exit.col + 0.5 - ruby.x, exit.row + 0.5 - ruby.y));
+    labels.push({
+      id: 'exit',
+      kind: 'exit',
+      priority: 95,
+      pin: true,
+      edge: off,
+      sign: true,
+      metres,
+      worldX: exit.col + 0.5,
+      worldY: exit.row + 0.5,
+      offsetY: 0,
+      lines: [line('EXIT', '#ffffff', 20)],
+      size: 20,
+      alpha: 1,
+      dist: metres,
+    });
   }
 
   const story = session.story;
@@ -417,7 +402,7 @@ function gatherWorldLabels(state) {
     else if (moment.phase === 'warn' && (moment.until || 0) <= 3) {
       sub = `in ${Math.max(1, Math.ceil(moment.until || 1))} s`;
     }
-    if (sub) lines.push(line(sub, subColor, 13));
+    if (sub) lines.push(line(sub, subColor, 14));
     const d = Math.hypot(actor.x - ruby.x, actor.y - ruby.y);
     labels.push({
       id: `target-${actor.id}`,
@@ -507,6 +492,7 @@ function rowWidth(label) {
 }
 
 function labelBox(label) {
+  if (label.sign) return { w: 90, h: 38 };
   const size = label.size || 16;
   let height = label.segments ? size + 4 : 8;
   if (!label.segments) {
@@ -515,7 +501,7 @@ function labelBox(label) {
   let width = rowWidth(label) + (label.segments ? 10 : 12);
   if (label.icon) width += label.segments ? 20 : 18;
   if (label.extraW) width += label.extraW;
-  if (label.pill) width += measureLabel(UI_FONT(13, 700), label.pill) + 16;
+  if (label.pill) width += measureLabel(UI_FONT(14, 800), label.pill) + 16;
   if (label.edge) width += 30;
   if (label.missing || label.stars) width += 22;
   return { w: Math.ceil(width), h: Math.ceil(Math.max(24, height)) };
@@ -633,6 +619,19 @@ export function layoutWorldLabels(labels, camera, safeRect) {
       }
       continue;
     }
+    if (label.sign) {
+      const anchor = screenOf(camera, label.worldX, label.worldY);
+      const rect = clampRect({
+        x: anchor.x - box.w / 2,
+        y: anchor.y - box.h / 2,
+        w: box.w,
+        h: box.h,
+      }, safe);
+      const spot = nudgeClear(rect, blocked, label.id, safe) || rect;
+      placed.push({ ...label, rect: spot, angle: 0 });
+      blocked.push({ ...spot, id: label.id, except: label.id });
+      continue;
+    }
     const anchor = screenOf(camera, label.worldX, label.worldY + (label.offsetY || 0));
     let spot = null;
     const order = label.prefer || modes;
@@ -703,22 +702,34 @@ function shove(rect, block, gap, safe) {
   return true;
 }
 
-/** Obstacles labels must not cover: Ruby, the banner, evidence, the viewfinder. */
+/** Obstacles labels must not cover: Ruby, the banner, the viewfinder. The dock is outside the viewport. */
 export function labelSafe(session) {
-  const safe = { ...LAYOUT.safe, obstacles: [] };
+  const view = playfield().view;
+  const safe = { x: view.x + 8, y: view.y + 6, w: view.w - 16, h: view.h - 12, obstacles: [] };
+  const slogan = coverSloganRect();
+  if (slogan) safe.obstacles.push(slogan);
+  const searchBanner = searchBannerRect();
+  if (searchBanner) safe.obstacles.push(searchBanner);
+  for (const rect of session?.breakerCallouts || []) safe.obstacles.push(rect);
   const ruby = session?.ruby;
   const camera = session?.camera;
   if (ruby && camera && ruby.x != null) {
     const point = screenOf(camera, ruby.x, ruby.y);
-    const zoom = camera.zoom || 1;
-    const w = 26 * zoom;
-    const h = 34 * zoom;
-    safe.obstacles.push({ x: point.x - w / 2, y: point.y - h * 0.7, w, h, except: 'ruby' });
+    const side = screenOf(camera, ruby.x + 1, ruby.y);
+    // screenOf(+1) is one tile, not one pixel.
+    const k = (Math.hypot(side.x - point.x, side.y - point.y) || TILE) / TILE;
+    const haloR = 28 * 1.404 * 1.25 * k + 10;
+    safe.obstacles.push({
+      x: point.x - haloR,
+      y: point.y - haloR,
+      w: haloR * 2,
+      h: haloR * 2,
+      except: 'ruby',
+    });
   }
   const banner = floorIntroBlock(session?.ui?.time || 0);
   if (banner) safe.obstacles.push(banner);
   if ((session?.nearMiss || 0) > 0) {
-    // NEAR MISS title + subtitle block (alert-overlay, centred 506,232).
     safe.obstacles.push({ x: 336, y: 196, w: 340, h: 82 });
   }
   if (camera) {
@@ -730,17 +741,7 @@ export function labelSafe(session) {
       });
     }
   }
-  const count = (session?.story?.evidence || []).length;
-  const watchOn = !session?.coverPose && session?.watchOn !== false && (session?.camera?.blend || 0) <= 0.2 && !session?.busted;
-  if (watchOn) safe.obstacles.push({ ...LAYOUT.watch });
-  else safe.w = CONFIG.logicalWidth - 8;
-  if (count) {
-    const w = count * 72 + (count - 1) * 8;
-    const rightEdge = watchOn ? 1000 : CONFIG.logicalWidth - 22;
-    safe.obstacles.push({ x: rightEdge - w, y: TOP + 34, w, h: 86 });
-  }
   const tactical = (camera?.blend || 0) > 0.5;
-  safe.obstacles.push({ ...HUD_CHROME.detection });
   if (tactical) {
     safe.obstacles.push({ ...HUD_CHROME.header });
     const chip = ghostChipWorld(session);
@@ -757,11 +758,10 @@ export function labelSafe(session) {
   if (ear?.w) safe.obstacles.push({ x: ear.x, y: ear.y, w: ear.w, h: ear.h });
   const hook = signatureHookRect(session);
   if (hook) safe.obstacles.push({ x: hook.x, y: hook.y, w: hook.w, h: hook.h });
-  if (session?.recoveryBanner) safe.obstacles.push({ ...RECOVERY_BANNER });
   const cost = moveCostRect(session);
   if (cost) safe.obstacles.push(cost);
-  if ((session?.blackout?.teach || 0) > 0.05 && !session?.recoveryBanner) {
-    safe.obstacles.push({ x: 16, y: 654, w: 520, h: 22 });
+  if ((session?.blackout?.teach || 0) > 0.05) {
+    safe.obstacles.push({ x: view.x + 8, y: view.y + view.h - 44, w: Math.min(520, view.w - 16), h: 28 });
   }
   if (camera) {
     for (const guard of hmCalloutGuards(session)) {
@@ -858,58 +858,116 @@ function popOf(id, now) {
 function drawPanel(ctx, label) {
   const rect = label.rect;
   ctx.beginPath();
-  ctx.roundRect(rect.x, rect.y, rect.w, rect.h, label.lines.length > 1 ? 8 : 6);
-  ctx.fillStyle = COLORS.panel;
+  ctx.roundRect(rect.x, rect.y, rect.w, rect.h, label.lines.length > 1 ? 8 : 7);
+  ctx.fillStyle = '#f3e6c8';
   ctx.fill();
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = label.border || COLORS.border;
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#1a120c';
   ctx.stroke();
-  const pillFont = UI_FONT(13, 700);
-  const pillW = label.pill ? measureLabel(pillFont, label.pill) + 10 : 0;
-  const markW = label.missing || label.stars ? 20 : 0;
-  let y = rect.y + 5;
+  const pillFont = UI_FONT(14, 800);
+  const pillW = label.pill ? measureLabel(pillFont, label.pill) + 12 : 0;
+  const markW = label.missing || label.stars ? 22 : 0;
+  let y = rect.y + 6;
   label.lines.forEach((item, index) => {
     const side = index === 0 ? pillW + markW : 0;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    drawTextOutlined(ctx, item.text, rect.x + (rect.w - side) / 2, y + item.size / 2, item.font, item.color);
+    ctx.font = item.font;
+    ctx.fillStyle = '#1a120c';
+    ctx.fillText(item.text, rect.x + (rect.w - side) / 2, y + item.size / 2);
     y += item.size + 2;
   });
   if (label.pill) {
     const x = rect.x + rect.w - pillW - markW - 4;
     ctx.beginPath();
-    ctx.roundRect(x, rect.y + 5, pillW, 16, 8);
-    ctx.fillStyle = 'rgba(255,178,62,0.18)';
+    ctx.roundRect(x, rect.y + 5, pillW, 18, 8);
+    ctx.fillStyle = '#1a120c';
     ctx.fill();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    drawTextOutlined(ctx, label.pill, x + pillW / 2, rect.y + 13, pillFont, COLORS.suspicious);
+    ctx.font = pillFont;
+    ctx.fillStyle = '#f3e6c8';
+    ctx.fillText(label.pill, x + pillW / 2, rect.y + 14);
   }
   if (label.stars) {
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-    drawTextOutlined(ctx, `★${label.stars}`, rect.x + rect.w - 6, rect.y + 14, UI_FONT(13, 700), COLORS.gold);
+    ctx.font = UI_FONT(14, 800);
+    ctx.fillStyle = '#1a120c';
+    ctx.fillText(`★${label.stars}`, rect.x + rect.w - 6, rect.y + 15);
   } else if (label.missing) {
-    iconAt(ctx, 'cam', rect.x + rect.w - 12, rect.y + 14);
+    iconAt(ctx, 'cam', rect.x + rect.w - 12, rect.y + 15);
   }
 }
 
-function drawChevron(ctx, rect, angle, text, color) {
-  const ink = color || COLORS.exit;
+function drawExitSign(ctx, rect, metres, angle) {
+  const x = rect.x;
+  const y = rect.y;
+  const w = 90;
+  const h = 38;
+  ctx.fillStyle = '#1f9d55';
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 5);
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#0d2b1a';
+  ctx.stroke();
+  ctx.fillStyle = '#ffffff';
+  ctx.textBaseline = 'middle';
+  const dir = Math.cos(angle || 0) >= 0 ? 1 : -1;
+  ctx.font = '800 20px "Segoe UI", "Helvetica Neue", Arial, sans-serif';
+  const word = 'EXIT';
+  const wordW = ctx.measureText(word).width;
+  const group = wordW + 8 + 12;
+  const left = x + (w - group) / 2;
+  const lineY = metres != null ? y + 13 : y + h / 2;
+  ctx.textAlign = 'left';
+  const wordX = dir > 0 ? left : left + 20;
+  ctx.fillText(word, wordX, lineY);
+  const ax = dir > 0 ? left + wordW + 8 : left;
+  ctx.beginPath();
+  if (dir > 0) {
+    ctx.moveTo(ax, lineY - 6);
+    ctx.lineTo(ax + 12, lineY);
+    ctx.lineTo(ax, lineY + 6);
+  } else {
+    ctx.moveTo(ax + 12, lineY - 6);
+    ctx.lineTo(ax, lineY);
+    ctx.lineTo(ax + 12, lineY + 6);
+  }
+  ctx.closePath();
+  ctx.fill();
+  if (metres != null) {
+    ctx.font = '800 13px "Segoe UI", "Helvetica Neue", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${metres} m`, x + w / 2, y + 29);
+  }
+}
+
+function drawChevron(ctx, rect, angle, text) {
+  ctx.beginPath();
+  ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 7);
+  ctx.fillStyle = '#f3e6c8';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#1a120c';
+  ctx.stroke();
   ctx.save();
-  ctx.translate(rect.x + 14, rect.y + rect.h / 2);
+  ctx.translate(rect.x + 16, rect.y + rect.h / 2);
   ctx.rotate(angle || 0);
   ctx.beginPath();
   ctx.moveTo(-7, -8);
   ctx.lineTo(7, 0);
   ctx.lineTo(-7, 8);
   ctx.closePath();
-  ctx.fillStyle = ink;
+  ctx.fillStyle = '#1a120c';
   ctx.fill();
   ctx.restore();
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  drawTextOutlined(ctx, text, rect.x + 28, rect.y + rect.h / 2, UI_FONT(16, 700), ink);
+  ctx.font = UI_FONT(15, 800);
+  ctx.fillStyle = '#1a120c';
+  ctx.fillText(text, rect.x + 30, rect.y + rect.h / 2);
 }
 
 /** Screen-space chips. Font size stays constant when the camera zooms. */
@@ -935,27 +993,37 @@ export function drawWorldLabels(ctx, placed, time) {
       ctx.lineTo(label.leader.x, label.leader.y);
       ctx.stroke();
     }
-    if (label.edge) drawChevron(ctx, rect, label.angle, label.lines[0].text, label.lines[0].color);
+    if (label.sign) drawExitSign(ctx, rect, label.metres, label.angle);
+    else if (label.edge) drawChevron(ctx, rect, label.angle, label.lines[0].text);
     else if (label.plain) {
+      ctx.beginPath();
+      ctx.roundRect(rect.x, rect.y, rect.w, rect.h, 7);
+      ctx.fillStyle = '#f3e6c8';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#1a120c';
+      ctx.stroke();
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       const item = label.lines[0];
-      drawTextOutlined(ctx, item.text, rect.x + rect.w / 2, rect.y + rect.h / 2, item.font, item.color);
+      ctx.font = item.font;
+      ctx.fillStyle = '#1a120c';
+      ctx.fillText(item.text, rect.x + rect.w / 2, rect.y + rect.h / 2);
     } else if (label.icon && label.lines?.length === 1 && !label.pill) {
       drawChip(ctx, rect.x, rect.y, label.lines[0].text, {
-        color: label.lines[0].color,
-        size: label.size || 15,
+        color: '#1a120c',
+        size: Math.max(14, label.size || 15),
         icon: (context, x, y) => iconAt(context, label.icon, x, y),
-        border: label.border,
+        paper: true,
       });
     } else if (label.segments) {
       drawChip(ctx, rect.x, rect.y, '', {
         segments: label.segments,
-        size: label.size || 16,
+        size: Math.max(14, label.size || 15),
         icon: label.icon ? (context, x, y) => iconAt(context, label.icon, x, y) : null,
         extraW: label.extraW || 0,
-        border: label.border,
         alpha: 1,
+        paper: true,
       });
       if (label.pips) drawPips(ctx, rect.x + rect.w - 28, rect.y + (rect.h - 10) / 2, label.pips, label.pipColor);
     } else drawPanel(ctx, label);

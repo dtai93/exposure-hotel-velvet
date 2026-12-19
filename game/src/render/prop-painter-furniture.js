@@ -1,5 +1,41 @@
-import { TILE, at, hash01 } from './material-floors.js';
+import { TILE, at, hash01, paintFloorMaterials } from './material-floors.js';
 import { traceRound, groundShadow, scaleAbout, propInk } from './prop-painter.js';
+import { rectSliced } from './frame-cull.js';
+
+const PROP_POP = { A: 1.28, B: 1.26, C: 1.32, G: 1.26, H: 1.28 };
+
+/** Sprite rect after the same scaleAbout the painter uses. */
+export function furnitureBounds(prop) {
+  const pop = PROP_POP[prop.char] || 1.3;
+  const w = prop.w * TILE;
+  const h = prop.h * TILE;
+  return {
+    x: prop.col * TILE + w * (1 - pop) / 2,
+    y: prop.row * TILE + h * (1 - pop) / 2,
+    w: w * pop,
+    h: h * pop,
+  };
+}
+
+function propIsSliced(ctx, prop) {
+  const box = furnitureBounds(prop);
+  return rectSliced(ctx, box.x, box.y, box.w, box.h);
+}
+
+/** Replace a baked prop the HUD or the left edge would cut with the floor under it. */
+export function coverSlicedFurniture(ctx, world) {
+  if (!world?.props) return;
+  for (const prop of world.props) {
+    if (!propIsSliced(ctx, prop)) continue;
+    const box = furnitureBounds(prop);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(box.x, box.y, box.w, box.h);
+    ctx.clip();
+    paintFloorMaterials(ctx, world);
+    ctx.restore();
+  }
+}
 
 function cellsOf(world, prop) {
   const cells = [];
@@ -582,6 +618,7 @@ function paintTrolleyBody(ctx, x, y, w, h) {
 export function paintFurniture(ctx, world) {
   if (world.id === 2) {
     for (const prop of world.props) {
+      if (propIsSliced(ctx, prop)) continue;
       if (prop.char === 'C') paintSofa(ctx, world, prop);
       if (prop.char === 'G') paintPiano(ctx, prop);
       if (prop.char === 'A') paintReception(ctx, world, prop);

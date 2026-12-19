@@ -2,7 +2,7 @@
 
 import { CONFIG } from '../config.js';
 import { fullPlate } from './floor-miniatures.js';
-import { MONO, setFont } from './ui-draw.js';
+import { FONT, MONO, setFont } from './ui-draw.js';
 
 const HEAT = {
   clear: '#f7f4ee',
@@ -110,12 +110,13 @@ function circleClearance(rect, cx, cy, radius) {
  * EXIT pill below the exit, or to the right when below is crowded.
  * Stays 12px clear of beat circles and the exit dot.
  */
-function placeExitLabel(ex, ey, tw, bounds, circles) {
-  const padX = 7;
-  const boxH = 18;
+function placeExitLabel(ex, ey, tw, bounds, circles, boxH = 22) {
+  const padX = 8;
   const need = 12;
   const clamp = (lx, ly) => ({
-    lx: Math.max(bounds.x + 8, Math.min(lx, bounds.x + bounds.w - tw - 10)),
+    // The pill is drawn from lx-8 with width tw+16, so its right edge is lx+tw+8.
+    // Keep that edge at least 16px inside the frame (about 14px left of the old clamp).
+    lx: Math.max(bounds.x + 8, Math.min(lx, bounds.x + bounds.w - tw - 26)),
     ly: Math.max(bounds.y + 18, Math.min(ly, bounds.y + bounds.h - boxH - 8)),
   });
   const grade = (lx, ly) => {
@@ -157,26 +158,28 @@ export function paintRouteReplay(ctx, world, route, x, y, w, h, unseen, options 
   const noir = !!options.noir;
   const cols = CONFIG.cols;
   const rows = CONFIG.rows;
-  const pad = 16;
+  const pad = options.pad ?? 16;
+  const topInset = options.topInset ?? 18;
+  const bottomInset = options.bottomInset ?? 8;
   const cw = (w - pad * 2) / cols;
   const ch = (h - pad * 2) / rows;
   ctx.save();
   ctx.beginPath();
   ctx.rect(x, y, w, h);
   ctx.clip();
-  ctx.fillStyle = noir ? '#1a1230' : '#1a1218';
+  ctx.fillStyle = options.paper ? '#efe4cc' : (noir ? '#1a1230' : '#1a1218');
   ctx.fillRect(x, y, w, h);
   const plate = world?.id ? fullPlate(world.id) : null;
   let mapX = x + pad;
-  let mapY = y + pad;
+  let mapY = y + topInset;
   let mapW = w - pad * 2;
-  let mapH = h - pad * 2 - 8;
+  let mapH = h - topInset - bottomInset;
   if (plate) {
     const scale = Math.min(mapW / plate.width, mapH / plate.height);
     const dw = plate.width * scale;
     const dh = plate.height * scale;
     mapX = x + (w - dw) / 2;
-    mapY = y + 18 + (mapH - dh) / 2;
+    mapY = y + topInset + (mapH - dh) / 2;
     mapW = dw;
     mapH = dh;
     ctx.save();
@@ -202,14 +205,23 @@ export function paintRouteReplay(ctx, world, route, x, y, w, h, unseen, options 
     ctx.beginPath();
     ctx.moveTo(px(points[0].x), py(points[0].y));
     for (let i = 1; i < points.length; i += 1) ctx.lineTo(px(points[i].x), py(points[i].y));
-    ctx.strokeStyle = 'rgba(8, 4, 8, 0.72)';
-    ctx.lineWidth = thick + 3.5;
-    ctx.stroke();
+    if (noir) {
+      ctx.strokeStyle = '#1b1220';
+      ctx.lineWidth = 10;
+      ctx.stroke();
+      ctx.strokeStyle = '#f5b62b';
+      ctx.lineWidth = 6;
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = 'rgba(8, 4, 8, 0.72)';
+      ctx.lineWidth = thick + 3.5;
+      ctx.stroke();
+    }
   }
   ctx.lineWidth = thick;
   ctx.shadowColor = 'rgba(0,0,0,0.45)';
-  ctx.shadowBlur = 2;
-  if (points.length) {
+  ctx.shadowBlur = noir ? 0 : 2;
+  if (!noir && points.length) {
     let heat = points[0].heat || 'clear';
     let ink = noir ? pathInk(points[0], true) : (HEAT[heat] || HEAT.clear);
     ctx.beginPath();
@@ -262,7 +274,7 @@ export function paintRouteReplay(ctx, world, route, x, y, w, h, unseen, options 
     beats.forEach((index, n) => {
       const point = points[index];
       if (!point) return;
-      beatMarks.push({ x: px(point.x), y: py(point.y), r: 9, n });
+      beatMarks.push({ x: px(point.x), y: py(point.y), r: options.beatR ?? 14, n });
     });
   }
   const exit = world?.exit;
@@ -274,38 +286,41 @@ export function paintRouteReplay(ctx, world, route, x, y, w, h, unseen, options 
     ctx.arc(ex, ey, 4.5, 0, Math.PI * 2);
     ctx.fill();
     const label = unseen ? 'EXIT · UNSEEN' : 'EXIT';
-    setFont(ctx, 800, 12, MONO);
+    const exitSize = options.exitFont ?? (noir ? 15 : 14);
+    setFont(ctx, 800, exitSize, noir ? FONT : MONO);
     const tw = ctx.measureText(label).width;
+    const boxH = Math.ceil(exitSize + 10);
     const circles = beatMarks.map((mark) => ({ x: mark.x, y: mark.y, r: mark.r }));
     circles.push({ x: ex, y: ey, r: 4.5 });
-    const placed = placeExitLabel(ex, ey, tw, { x, y, w, h }, circles);
+    const placed = placeExitLabel(ex, ey, tw, { x, y, w, h }, circles, boxH);
     const lx = placed.lx;
     const ly = placed.ly;
-    ctx.fillStyle = 'rgba(6, 18, 16, 0.92)';
+    ctx.fillStyle = noir ? '#1f9d55' : 'rgba(6, 18, 16, 0.92)';
     ctx.beginPath();
-    ctx.roundRect(lx - 7, ly - 2, tw + 14, 18, 8);
+    ctx.roundRect(lx - 8, ly - 2, tw + 16, boxH, 6);
     ctx.fill();
-    ctx.strokeStyle = unseen ? '#7dffd0' : '#ff5a6a';
-    ctx.lineWidth = 1.25;
+    ctx.strokeStyle = noir ? '#0d2b1a' : (unseen ? '#7dffd0' : '#ff5a6a');
+    ctx.lineWidth = noir ? 2 : 1.25;
     ctx.stroke();
-    ctx.fillStyle = unseen ? '#e8fff6' : '#ffd4da';
+    ctx.fillStyle = noir ? '#ffffff' : (unseen ? '#e8fff6' : '#ffd4da');
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.fillText(label, lx, ly);
+    ctx.fillText(label, lx, ly + 1);
   }
   if (beatMarks.length) {
     beatMarks.forEach((mark) => {
       const bx = mark.x;
       const by = mark.y;
       const n = mark.n;
+      const radius = mark.r || 12;
       ctx.beginPath();
       ctx.fillStyle = '#f4c97a';
-      ctx.arc(bx, by, 9, 0, Math.PI * 2);
+      ctx.arc(bx, by, radius, 0, Math.PI * 2);
       ctx.fill();
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 2;
       ctx.strokeStyle = '#1a120c';
       ctx.stroke();
-      setFont(ctx, 800, 11, MONO);
+      setFont(ctx, 800, options.beatFont ?? 15, MONO);
       ctx.fillStyle = '#1a120c';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -318,7 +333,7 @@ export function paintRouteReplay(ctx, world, route, x, y, w, h, unseen, options 
   }
   ctx.fillStyle = 'rgba(8, 6, 10, 0.9)';
   ctx.fillRect(x, y + h - 26, w, 26);
-  setFont(ctx, 700, 11, MONO);
+  setFont(ctx, 800, 14, MONO);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.fillStyle = 'rgba(246,241,232,0.9)';
@@ -336,19 +351,73 @@ export function paintRouteReplay(ctx, world, route, x, y, w, h, unseen, options 
   ctx.restore();
 }
 
+function paintBreakerMark(ctx, x, y, w, h, fraction, beats, segments) {
+  const labelW = 58;
+  const innerX = x + labelW;
+  const innerW = Math.max(8, w - labelW * 2);
+  const bx = innerX + fraction * innerW;
+  const cy = y + h / 2;
+  ctx.beginPath();
+  ctx.moveTo(bx, cy - 9);
+  ctx.lineTo(bx + 7, cy);
+  ctx.lineTo(bx, cy + 9);
+  ctx.lineTo(bx - 7, cy);
+  ctx.closePath();
+  ctx.fillStyle = '#f5b62b';
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#1b1220';
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(bx + 1.4, cy - 5);
+  ctx.lineTo(bx - 2.2, cy + 0.3);
+  ctx.lineTo(bx + 0.3, cy + 0.3);
+  ctx.lineTo(bx - 1.4, cy + 5);
+  ctx.lineTo(bx + 2.3, cy - 0.5);
+  ctx.lineTo(bx - 0.2, cy - 0.5);
+  ctx.closePath();
+  ctx.fillStyle = '#1b1220';
+  ctx.fill();
+  const label = 'BREAKER CUT';
+  setFont(ctx, 800, 14, FONT);
+  const tw = ctx.measureText(label).width;
+  let lx = bx + 14;
+  let ly = cy;
+  const pill = { x: lx - 5, y: ly - 10, w: tw + 10, h: 20 };
+  const hitsBeat = (beats || []).some((index) => {
+    const tx = innerX + (index / Math.max(1, segments)) * innerW;
+    const dx = Math.max(pill.x - (tx + 12), tx - 12 - (pill.x + pill.w));
+    const dy = Math.max(pill.y - (cy + 12), cy - 12 - (pill.y + pill.h));
+    return dx < 0 && dy < 0;
+  });
+  if (hitsBeat) ly = Math.max(y + 12, cy - 18);
+  if (lx + tw + 8 > x + w - 6) lx = bx - 14 - tw;
+  ctx.fillStyle = '#fff8e8';
+  ctx.strokeStyle = '#2a1730';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(lx - 5, ly - 10, tw + 10, 20, 4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#2a1730';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, lx, ly + 0.5);
+}
+
 /** Shadow and light across the clear, from 0:00 to the clock on the dossier. */
-export function paintLightTimeline(ctx, route, report, x, y, w, h) {
+export function paintLightTimeline(ctx, route, report, x, y, w, h, options = {}) {
   const points = route?.points || [];
   const beats = route?.beats || [];
   ctx.save();
-  ctx.fillStyle = '#070b16';
+  ctx.fillStyle = '#fff8e8';
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, 6);
   ctx.fill();
-  ctx.strokeStyle = '#c9a35a';
-  ctx.lineWidth = 1;
+  ctx.strokeStyle = '#2a1730';
+  ctx.lineWidth = 2;
   ctx.stroke();
-  const labelW = 44;
+  const labelW = 58;
   const innerX = x + labelW;
   const innerW = Math.max(8, w - labelW * 2);
   const n = Math.max(1, points.length - 1);
@@ -356,7 +425,7 @@ export function paintLightTimeline(ctx, route, report, x, y, w, h) {
     const lit = !!(points[i + 1]?.lit || points[i + 1]?.heat === 'sus' || points[i + 1]?.heat === 'seen');
     const x0 = innerX + (i / n) * innerW;
     const x1 = innerX + ((i + 1) / n) * innerW;
-    ctx.fillStyle = lit ? '#f4c97a' : '#1a2748';
+    ctx.fillStyle = lit ? '#f5b62b' : '#2f3a66';
     ctx.fillRect(x0, y + 8, Math.max(1, x1 - x0 - 1), h - 16);
   }
   beats.forEach((index, beat) => {
@@ -364,22 +433,26 @@ export function paintLightTimeline(ctx, route, report, x, y, w, h) {
     const bx = innerX + t * innerW;
     ctx.beginPath();
     ctx.fillStyle = '#f6f1e8';
-    ctx.arc(bx, y + h / 2, 6, 0, Math.PI * 2);
+    ctx.arc(bx, y + h / 2, 11, 0, Math.PI * 2);
     ctx.fill();
-    setFont(ctx, 800, 9, MONO);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#1b1220';
+    ctx.stroke();
+    setFont(ctx, 800, 14, MONO);
     ctx.fillStyle = '#1a120c';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(beat + 1), bx, y + h / 2 + 0.5);
   });
-  setFont(ctx, 700, 11, MONO);
+  setFont(ctx, 800, 14, FONT);
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#f4e6c4';
+  ctx.fillStyle = '#2a1730';
   ctx.textAlign = 'left';
   ctx.fillText('0:00', x + 8, y + h / 2);
   ctx.textAlign = 'right';
   const whole = Math.max(0, Math.round(Number(report?.timeSeconds) || 0));
   const clock = `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
   ctx.fillText(clock, x + w - 8, y + h / 2);
+  if (options.breakerAt != null) paintBreakerMark(ctx, x, y, w, h, options.breakerAt, beats, n);
   ctx.restore();
 }

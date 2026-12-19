@@ -1,5 +1,6 @@
 import { CONFIG } from '../config.js';
-import { fitScreen, unfitScreen } from './playfield.js';
+import { shotQuery } from '../ui/ui-theme.js';
+import { fitScreen, playfield, unfitScreen } from './playfield.js';
 
 const MAP_W = CONFIG.cols * CONFIG.tileSize;
 const MAP_H = CONFIG.rows * CONFIG.tileSize;
@@ -24,9 +25,16 @@ function smoothDamp(current, target, velocity, smoothTime, dt) {
   return [output, nextVelocity];
 }
 
+/** Half-extents of the world the viewport actually shows, after cover-crop. */
+function viewHalf(zoom) {
+  const field = playfield();
+  const rawW = field.view.w / field.scale;
+  const rawH = field.view.h / field.scale;
+  return { halfW: rawW / zoom / 2, halfH: rawH / zoom / 2 };
+}
+
 function clampCenter(x, y, zoom) {
-  const halfW = CONFIG.logicalWidth / zoom / 2;
-  const halfH = MAP_H / zoom / 2;
+  const { halfW, halfH } = viewHalf(zoom);
   const minX = halfW;
   const maxX = MAP_W - halfW;
   const minY = CONFIG.hudTop + halfH;
@@ -48,17 +56,30 @@ function rubyPixel(ruby) {
 export function screenToWorld(cam, sx, sy) {
   const raw = unfitScreen(sx, sy);
   const zoom = cam?.zoom || 1;
+  const shift = showcaseShift();
   return {
-    x: (raw.x - PLAY_X) / zoom + (cam?.x || PLAY_X),
-    y: (raw.y - PLAY_Y) / zoom + (cam?.y || PLAY_Y),
+    x: (raw.x - PLAY_X) / zoom + (cam?.x || PLAY_X) + shift.x,
+    y: (raw.y - PLAY_Y) / zoom + (cam?.y || PLAY_Y) + shift.y,
   };
+}
+
+/**
+ * Search showcase only. A small upward nudge keeps the lobby wall cap out of
+ * the HUD. It stays small so the top-center banner clears the hidden ring.
+ * Live gameplay never takes this shift.
+ */
+function showcaseShift() {
+  const q = shotQuery();
+  if (q.review && q.scene === 'search') return { x: 0, y: 4 };
+  return { x: 0, y: 0 };
 }
 
 /** World pixel (same space as the follow camera) back to a logical screen pixel. */
 export function worldToScreen(cam, wx, wy) {
   const zoom = cam?.zoom || 1;
-  const rawX = PLAY_X + (wx - (cam?.x || PLAY_X)) * zoom;
-  const rawY = PLAY_Y + (wy - (cam?.y || PLAY_Y)) * zoom;
+  const shift = showcaseShift();
+  const rawX = PLAY_X + (wx - ((cam?.x || PLAY_X) + shift.x)) * zoom;
+  const rawY = PLAY_Y + (wy - ((cam?.y || PLAY_Y) + shift.y)) * zoom;
   return fitScreen(rawX, rawY);
 }
 
@@ -169,7 +190,8 @@ export function placeFollowCamera(cam, worldX, worldY, zoom, blend, options) {
 
 /** World pixels, centred on the playfield. HUD is drawn after this restore. */
 export function applyFollowCamera(ctx, cam) {
+  const shift = showcaseShift();
   ctx.translate(PLAY_X, PLAY_Y);
   ctx.scale(cam.zoom, cam.zoom);
-  ctx.translate(-cam.x, -cam.y);
+  ctx.translate(-(cam.x + shift.x), -(cam.y + shift.y));
 }

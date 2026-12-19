@@ -12,6 +12,7 @@ import {
 } from '../core/score-and-grade.js';
 import { stillsFor } from '../player/photo-stills.js';
 import { FONT, MONO, fillRound, strokeRound, setFont, hit, createPointerEdge } from './ui-draw.js';
+import { SHOT_CHAPTERS } from './ui-theme.js';
 import { computeContentStats } from './content-stats.js';
 import { paintRouteReplay, paintLightTimeline } from './route-replay.js';
 
@@ -36,7 +37,7 @@ const MEDAL_LABEL = {
 };
 
 function buttonRects() {
-  return BUTTONS.map((_, i) => ({ x: 36 + i * 286, y: 668, w: 272, h: 36 }));
+  return BUTTONS.map((_, i) => ({ x: 20 + i * 292, y: 668, w: 280, h: 40 }));
 }
 
 function dossierOf(report, route) {
@@ -62,102 +63,85 @@ function narrativeLines(report, stats) {
   ];
 }
 
-function paintDossier(ctx, report, stats) {
-  const x = 900;
+function paintDossier(ctx, report, stats, showcase) {
+  const x = 908;
+  const ink = '#2a1730';
   const earned = MEDALS.filter((medal) => report.medals?.[medal.id]).length;
-  setFont(ctx, 800, 13, MONO);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#e4c27a';
-  ctx.fillText('EVIDENCE DOSSIER', x, 28);
-  setFont(ctx, 800, 28, FONT);
-  ctx.fillStyle = '#f6f1e8';
-  ctx.fillText(report.ghost ? 'GHOST' : 'SEEN', x, 68);
-  setFont(ctx, 800, 16, MONO);
-  ctx.fillStyle = '#8eb4ff';
-  ctx.fillText(report.ghost ? 'UNSEEN' : 'SPOTTED', x + 148, 66);
-  setFont(ctx, 900, 64, FONT);
-  ctx.fillStyle = '#f4c97a';
-  ctx.fillText(report.grade || 'C', x, 128);
-  setFont(ctx, 700, 13, MONO);
-  ctx.fillStyle = '#f4e6c4';
-  ctx.fillText('GRADE', x + 58, 112);
+  let titleY = 36;
+  if (showcase) {
+    setFont(ctx, 800, 14, FONT);
+    ctx.fillStyle = '#6b4a1e';
+    ctx.fillText(SHOT_CHAPTERS.results, x, 16);
+    titleY = 40;
+  }
+  setFont(ctx, 800, 17, FONT);
+  ctx.fillStyle = '#8a5a12';
+  ctx.fillText('EVIDENCE DOSSIER', x, titleY);
+  setFont(ctx, 800, 44, FONT);
+  ctx.fillStyle = ink;
+  ctx.fillText(report.ghost ? 'GHOST' : 'SEEN', x, 90);
+  ctx.fillStyle = '#2d3f8f';
+  ctx.fillText(report.ghost ? 'UNSEEN' : 'SPOTTED', x, 142);
+  ctx.fillStyle = '#b8860b';
+  ctx.fillText(`GRADE ${report.grade || 'C'}`, x, 194);
   const rows = [
-    ['CLEAR', `${formatClock(report.timeSeconds)}  /  PAR ${formatClock(report.parSeconds)}`],
-    ['IN SHADOW', `${stats.shadow.toFixed(1)} s`],
-    ['WAITED', `${stats.waited.toFixed(1)} s`],
-    ['LIGHT MARGIN', `${stats.margin.toFixed(1)} s`],
-    ['CLOSEST SIGHT', stats.tiles == null ? '—' : `${Number(stats.tiles).toFixed(1)} tiles`],
+    ['TIME', formatClock(report.timeSeconds), `PAR ${formatClock(report.parSeconds)}`],
+    ['SPOTTED', String(report.spotted ?? 0), 'guards at full sight'],
+    ['IN SHADOW', `${stats.shadow.toFixed(1)} s`, 'off the cones'],
+    ['WAITED', `${stats.waited.toFixed(1)} s`, 'in the dark you made'],
+    ['LIGHT MARGIN', `${stats.margin.toFixed(1)} s`, 'before the par'],
   ];
   rows.forEach((row, i) => {
-    const y = 176 + i * 36;
-    setFont(ctx, 700, 11, MONO);
-    ctx.fillStyle = '#b9afa2';
+    const y = 232 + i * 52;
+    setFont(ctx, 800, 15, FONT);
+    ctx.fillStyle = '#6b4a1e';
     ctx.fillText(row[0], x, y);
-    setFont(ctx, 800, 16, MONO);
-    ctx.fillStyle = '#f6f1e8';
-    ctx.fillText(row[1], x, y + 16);
+    setFont(ctx, 800, 28, FONT);
+    ctx.fillStyle = ink;
+    ctx.fillText(row[1], x, y + 28);
+    const numberW = ctx.measureText(row[1]).width;
+    setFont(ctx, 800, 16, FONT);
+    ctx.fillStyle = '#8a5a12';
+    ctx.fillText(row[2], x + numberW + 12, y + 28);
   });
   const medalOrder = ['ghost', 'noGadgets', 'underPar', 'perfect'];
   medalOrder.forEach((id, i) => {
     const medal = MEDALS.find((item) => item.id === id);
     if (!medal) return;
     const on = !!report.medals?.[medal.id];
-    const cx = x + 36 + (i % 2) * 160;
-    const cy = 390 + Math.floor(i / 2) * 78;
+    const cx = x + 26 + (i % 2) * 180;
+    const cy = 516 + Math.floor(i / 2) * 64;
     ctx.beginPath();
-    ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 24, 0, Math.PI * 2);
     if (on) {
-      const metal = ctx.createRadialGradient(cx - 7, cy - 8, 2, cx + 2, cy + 4, 24);
+      const metal = ctx.createRadialGradient(cx - 7, cy - 8, 2, cx + 2, cy + 4, 26);
       metal.addColorStop(0, '#fff8dc');
       metal.addColorStop(0.4, '#f6c445');
       metal.addColorStop(0.76, '#d89a22');
       metal.addColorStop(1, '#8a5a12');
       ctx.fillStyle = metal;
-    } else ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    } else ctx.fillStyle = '#fff8e8';
     ctx.fill();
-    if (on) {
-      ctx.save();
-      ctx.globalAlpha = 0.42;
-      ctx.fillStyle = '#fff6d0';
-      ctx.beginPath();
-      for (let k = 0; k < 8; k += 1) {
-        const ang = -Math.PI / 2 + (k * Math.PI) / 4;
-        const rad = k % 2 === 0 ? 9 : 3.6;
-        const sx = cx + Math.cos(ang) * rad;
-        const sy = cy + Math.sin(ang) * rad;
-        if (k === 0) ctx.moveTo(sx, sy);
-        else ctx.lineTo(sx, sy);
-      }
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-      ctx.strokeStyle = 'rgba(255,255,255,0.75)';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.arc(cx - 4, cy - 5, 10, Math.PI * 1.15, Math.PI * 1.75);
-      ctx.stroke();
-    }
     ctx.lineWidth = 2;
-    ctx.strokeStyle = on ? '#fff4d2' : 'rgba(255,255,255,0.2)';
-    ctx.beginPath();
-    ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+    ctx.strokeStyle = on ? '#fff4d2' : '#2a1730';
     ctx.stroke();
-    setFont(ctx, 800, 10, MONO);
+    setFont(ctx, 800, 13, FONT);
     ctx.textAlign = 'center';
-    ctx.fillStyle = on ? '#1a120c' : '#8d8478';
+    ctx.fillStyle = on ? '#1a120c' : '#6b4a1e';
     ctx.fillText(on ? 'GOLD' : '—', cx, cy + 1);
     ctx.textAlign = 'left';
-    ctx.fillStyle = on ? '#f6f1e8' : '#8d8478';
+    ctx.fillStyle = ink;
     const label = MEDAL_LABEL[medal.id] || medal.name;
-    setFont(ctx, 800, 11, MONO);
-    ctx.fillText(label, cx + 30, cy + 1);
+    setFont(ctx, 800, 16, FONT);
+    ctx.fillText(label, cx + 32, cy + 1);
   });
-  setFont(ctx, 700, 12, MONO);
-  ctx.fillStyle = '#e4c27a';
+  setFont(ctx, 800, 15, FONT);
+  ctx.fillStyle = ink;
   ctx.textAlign = 'left';
   const pool = computeContentStats().medals.toLocaleString('en-US');
-  ctx.fillText(`${earned} MEDALS OF ${pool}`, x, 560);
+  ctx.fillText(`${earned} MEDALS OF ${pool}`, x, 652);
 }
 
 function shown(final, time, showcase) {
@@ -303,49 +287,71 @@ export function createResultsScreen({ ctx, input, save, onNext, onRetry, onAlbum
       if (!report || !world) return;
       const dpr = ctx.canvas.width / CONFIG.logicalWidth;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const bg = ctx.createLinearGradient(0, 0, 0, CONFIG.logicalHeight);
-      bg.addColorStop(0, '#241438');
-      bg.addColorStop(0.5, '#2a1828');
-      bg.addColorStop(1, '#140e18');
-      ctx.fillStyle = bg;
+      ctx.fillStyle = '#f4e8cf';
+      ctx.fillRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
+      const wash = ctx.createRadialGradient(480, 340, 40, 520, 360, 780);
+      wash.addColorStop(0, 'rgba(255, 252, 244, 0.4)');
+      wash.addColorStop(1, 'rgba(140, 96, 40, 0.07)');
+      ctx.fillStyle = wash;
       ctx.fillRect(0, 0, CONFIG.logicalWidth, CONFIG.logicalHeight);
       const stats = dossierOf(report, route);
       const lines = narrativeLines(report, stats);
-      setFont(ctx, 700, 15, FONT);
+      setFont(ctx, 800, 18, FONT);
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#f4e6c4';
-      ctx.fillText(lines[0], 36, 28);
-      ctx.fillText(lines[1], 36, 50);
-      ctx.strokeStyle = 'rgba(201, 163, 90, 0.45)';
+      ctx.fillStyle = '#2a1730';
+      ctx.fillText(lines[0], 20, 18);
+      ctx.fillText(lines[1], 20, 40);
+      ctx.strokeStyle = '#b8893a';
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(36, 68);
-      ctx.lineTo(876, 68);
+      ctx.moveTo(20, 54);
+      ctx.lineTo(888, 54);
       ctx.stroke();
-      fillRound(ctx, 36, 80, 840, 400, 8, '#1a1230');
-      paintRouteReplay(ctx, world, route, 36, 80, 840, 400, report.ghost, { noir: true, beats: route?.beats });
-      paintLightTimeline(ctx, route, report, 36, 492, 840, 32);
-      setFont(ctx, 700, 11, MONO);
-      ctx.fillStyle = '#b9afa2';
+      setFont(ctx, 800, 16, FONT);
+      ctx.fillStyle = '#8a5a12';
+      ctx.fillText('ROUTE REPLAY', 20, 66);
+      const mapX = 20;
+      const mapY = 78;
+      const mapW = 868;
+      const mapH = 468;
+      fillRound(ctx, mapX, mapY, mapW, mapH, 8, '#efe4cc');
+      paintRouteReplay(ctx, world, route, mapX, mapY, mapW, mapH, report.ghost, {
+        noir: true,
+        paper: true,
+        beats: route?.beats,
+        pad: 6,
+        topInset: 6,
+        bottomInset: 6,
+        beatR: 16,
+        beatFont: 18,
+        exitFont: 15,
+      });
+      strokeRound(ctx, mapX, mapY, mapW, mapH, 8, '#b8893a', 3);
+      paintLightTimeline(ctx, route, report, mapX, 556, mapW, 54, showcase ? { breakerAt: 7 / 12 } : {});
+      setFont(ctx, 800, 13.5, FONT);
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#2a1730';
       ctx.textAlign = 'left';
-      ctx.fillText('SHADOW', 36, 540);
-      ctx.fillStyle = '#1a2748';
-      ctx.fillRect(88, 534, 18, 8);
-      ctx.fillStyle = '#b9afa2';
-      ctx.fillText('LIGHT', 120, 540);
-      ctx.fillStyle = '#f4c97a';
-      ctx.fillRect(164, 534, 18, 8);
-      ctx.fillStyle = '#8eb4ff';
-      ctx.fillText('Ruby in the dark', 196, 540);
-      paintDossier(ctx, report, stats);
+      ctx.fillText('SHADOW', 20, 632);
+      ctx.fillStyle = '#2f3a66';
+      ctx.fillRect(108, 626, 22, 10);
+      ctx.fillStyle = '#2a1730';
+      ctx.fillText('LIGHT', 140, 632);
+      ctx.fillStyle = '#f5b62b';
+      ctx.fillRect(196, 626, 22, 10);
+      ctx.fillStyle = '#2a1730';
+      ctx.fillText('Ruby in the dark', 228, 632);
+      paintDossier(ctx, report, stats, showcase);
       buttonRects().forEach((rect, i) => {
+        const next = BUTTONS[i].id === 'next';
         const on = i === index;
-        fillRound(ctx, rect.x, rect.y, rect.w, rect.h, 8, on ? 'rgba(244, 201, 122, 0.22)' : 'rgba(255,255,255,0.04)');
-        strokeRound(ctx, rect.x, rect.y, rect.w, rect.h, 8, on ? '#f4c97a' : 'rgba(255,255,255,0.16)', on ? 2 : 1);
-        setFont(ctx, 700, 16, FONT);
+        fillRound(ctx, rect.x, rect.y, rect.w, rect.h, 8, next ? '#f6c445' : '#fff8e8');
+        strokeRound(ctx, rect.x, rect.y, rect.w, rect.h, 8, next ? '#8a5a12' : '#2a1730', on ? 2.5 : 2);
+        setFont(ctx, 800, 17, FONT);
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#f7f3ea';
+        ctx.fillStyle = '#2a1730';
         ctx.fillText(BUTTONS[i].label, rect.x + rect.w / 2, rect.y + rect.h / 2);
       });
       void time;

@@ -1,6 +1,7 @@
 /** Event ticker: cause and effect in plain words, bottom-left above the legend. */
 
-import { COLORS, UI_FONT, drawTextOutlined, measureLabel } from './ui-theme.js';
+import { playfield } from '../render/playfield.js';
+import { COLORS, UI_FONT, measureLabel } from './ui-theme.js';
 
 const LIFE = 5;
 
@@ -136,6 +137,7 @@ export function drawEventTicker(ctx, session) {
   if (session) session.ticker = lines;
   const shown = lines.slice(-3);
   if (!shown.length) return;
+  const view = playfield().view;
   ctx.save();
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
@@ -143,19 +145,20 @@ export function drawEventTicker(ctx, session) {
     const age = (session.time || 0) - line.born;
     const alpha = Math.max(0, Math.min(1, (LIFE - age) / 0.4));
     const text = line.count > 1 ? `${line.text} ×${line.count}` : line.text;
-    const font = UI_FONT(15, 700);
-    const width = Math.min(560, measureLabel(font, text, ctx) + 34);
-    const y = 712 - (shown.length - 1 - index) * 22;
+    const font = UI_FONT(14.5, 800);
+    const width = Math.min(view.w - 28, measureLabel(font, text, ctx) + 24);
+    const y = view.y + view.h - 20 - (shown.length - 1 - index) * 28;
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = 'rgba(10,8,14,0.72)';
+    ctx.fillStyle = '#f3e6c8';
+    ctx.strokeStyle = '#1a120c';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(16, y - 11, width, 22, 6);
+    ctx.roundRect(view.x + 10, y - 13, width, 26, 7);
     ctx.fill();
-    ctx.fillStyle = line.color;
-    ctx.beginPath();
-    ctx.arc(30, y, 4, 0, Math.PI * 2);
-    ctx.fill();
-    drawTextOutlined(ctx, text, 42, y + 0.5, font, COLORS.text);
+    ctx.stroke();
+    ctx.font = font;
+    ctx.fillStyle = '#1a120c';
+    ctx.fillText(text, view.x + 20, y + 0.5);
   });
   ctx.restore();
 }

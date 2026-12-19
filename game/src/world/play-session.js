@@ -822,6 +822,35 @@ function poseBlackout(session, world) {
   refreshNextMoves(session, world, 1);
 }
 
+/**
+ * Capture pose only. Anyone standing inside Ruby's blackout ring is walked
+ * out along open floor so the sprites do not touch. Guard posts stay put.
+ */
+function separateShowcaseActors(session, world, rx, ry) {
+  const minDist = BLACKOUT_RADIUS + 1.55;
+  let shift = 0;
+  for (const actor of session.cast || []) {
+    if (!actor || actor.mind === 'guard' || actor.role === 'guard') continue;
+    if (Math.hypot(actor.x - rx, actor.y - ry) >= BLACKOUT_RADIUS + 0.45) continue;
+    const dirs = [[1, 0], [1, 0.35], [0.7, 1], [0, 1], [1, -0.2], [-1, 0], [0, -1]];
+    const reach = minDist + shift;
+    let placed = false;
+    for (const [sx, sy] of dirs) {
+      const len = Math.hypot(sx, sy) || 1;
+      const nx = rx + (sx / len) * reach;
+      const ny = ry + (sy / len) * reach;
+      if (nx < 1.2 || ny < 1.2 || nx > CONFIG.cols - 1.2 || ny > CONFIG.rows - 1.2) continue;
+      if (!openSpot(world, nx, ny)) continue;
+      park(actor, nx, ny, Math.atan2(sy, sx), false);
+      actor.nav = null;
+      placed = true;
+      shift += 1.15;
+      break;
+    }
+    if (!placed) shift += 0.4;
+  }
+}
+
 /** Review frame: a guard searching the last-seen tile while Ruby stays in her own dark. */
 function poseSearch(session, world) {
   const byId = (id) => session.cast.find((actor) => actor.id === id);
@@ -868,6 +897,7 @@ function poseSearch(session, world) {
   }
   armGuard(sal, 'PATROL', 0.011, -Math.PI / 2, '');
   armGuard(marge, 'PATROL', 0.01, 0, '');
+  separateShowcaseActors(session, world, rx, ry);
   session.lastSeenMarks = mouse ? [{
     guardId: mouse.id,
     name: mouse.name,

@@ -11,7 +11,7 @@ import { HOURS, NIGHTS, WINGS } from '../levels/shift-variants.js';
 import { proofFor } from '../levels/ghost-proof.js';
 
 /** Top-right of the hotel sky, clear of the moon and the neon title. */
-const MODE_CHIP = { x: 948, y: 12, w: 312, h: 26 };
+const MODE_CHIP = { x: 1028, y: 10, w: 240, h: 32 };
 
 function cycleMode(save) {
   if (!save.settings) save.settings = {};
@@ -24,20 +24,19 @@ function drawModeChip(ctx, save) {
   const profile = difficultyProfile(save?.settings?.difficulty);
   const modes = difficultyOrder().length;
   const box = MODE_CHIP;
-  fillRound(ctx, box.x, box.y, box.w, box.h, 8, 'rgba(12, 8, 14, 0.88)');
-  strokeRound(ctx, box.x, box.y, box.w, box.h, 8, '#e4c27a', 1);
-  setFont(ctx, 800, 12, MONO);
+  fillRound(ctx, box.x, box.y, box.w, box.h, 8, '#fff8e8');
+  strokeRound(ctx, box.x, box.y, box.w, box.h, 8, '#b8893a', 2);
+  setFont(ctx, 800, 14, MONO);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#1a120c';
-  fillRound(ctx, box.x + 8, box.y + 5, 18, 18, 4, '#e4c27a');
-  ctx.fillStyle = '#1a120c';
+  fillRound(ctx, box.x + 8, box.y + 6, 22, 20, 4, '#b8893a');
+  ctx.fillStyle = '#2a1730';
   ctx.textAlign = 'center';
-  ctx.fillText('N', box.x + 17, box.y + 14.5);
+  ctx.fillText('N', box.x + 19, box.y + 16.5);
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#f6f1e8';
-  setFont(ctx, 700, 13, FONT);
-  ctx.fillText(`${modes} MODES  ·  ${profile.label}`, box.x + 34, box.y + 14.5);
+  ctx.fillStyle = '#2a1730';
+  setFont(ctx, 800, 14, FONT);
+  ctx.fillText(`${modes} MODES  ·  ${profile.label}`, box.x + 38, box.y + 16.5);
 }
 
 const SHOWCASE_GRADES = {

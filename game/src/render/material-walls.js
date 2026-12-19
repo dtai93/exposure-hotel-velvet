@@ -1,4 +1,5 @@
 import { TILE, MAP_W, MAP_H, at, floorAt, hash01, clipCells } from './material-floors.js';
+import { spriteSliced } from './frame-cull.js';
 
 const GOLD = {
   2: '#e5b85c',
@@ -509,6 +510,7 @@ export function paintPillars(ctx, world) {
       if (cell.kind !== 'column') continue;
       const cx = (cell.col + 0.5) * TILE;
       const cy = (cell.row + 0.5) * TILE;
+      if (spriteSliced(ctx, cx, cy, 20)) continue;
       if (world.id === 1) paintGaragePillar(ctx, cx, cy);
       else paintRoundColumn(ctx, cx, cy);
     }

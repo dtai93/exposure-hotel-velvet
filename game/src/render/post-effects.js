@@ -44,21 +44,22 @@ export function createPostEffects() {
   return {
     apply(ctx, world, time) {
       const field = playfield();
+      const view = field.view;
       const warm = WARMTH[world.id] ?? 0.028;
       const shiftX = Math.floor((time * 37) % 128);
       const shiftY = Math.floor((time * 19) % 128);
       ctx.save();
       ctx.beginPath();
-      ctx.rect(field.ox, field.oy, field.dw, field.dh);
+      ctx.rect(view.x, view.y, view.w, view.h);
       ctx.clip();
       ctx.globalCompositeOperation = 'soft-light';
       ctx.globalAlpha = warm;
       ctx.fillStyle = '#ffb070';
-      ctx.fillRect(field.ox, field.oy, field.dw, field.dh);
+      ctx.fillRect(view.x, view.y, view.w, view.h);
       ctx.globalCompositeOperation = 'soft-light';
       ctx.globalAlpha = 0.028;
-      for (let y = field.oy - 128; y < field.oy + field.dh; y += 128) {
-        for (let x = field.ox - 128; x < field.ox + field.dw; x += 128) {
+      for (let y = view.y - 128; y < view.y + view.h; y += 128) {
+        for (let x = view.x - 128; x < view.x + view.w; x += 128) {
           ctx.drawImage(grain, x + shiftX, y + shiftY);
         }
       }

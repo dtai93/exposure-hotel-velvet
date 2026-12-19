@@ -60,23 +60,78 @@ export const FLOOR_ACCENTS = {
 /** Logical 1280×720. Scale by canvas/1280 when the backbuffer is not that size. */
 export function layoutFor(width = 1280) {
   const s = width / 1280;
-  const height = CONFIG.logicalHeight;
-  const hud = CONFIG.hudBottom;
   const r = (x, y, w, h) => ({ x: x * s, y: y * s, w: w * s, h: h * s });
   return {
     scale: s,
-    topBar: r(0, 0, 1280, CONFIG.hudTop),
-    bottomBar: r(0, height - hud, 1280, hud - 24),
-    proof: r(0, height - 24, 1280, 24),
-    legend: r(8, height - hud - 26, 1000, 22),
-    watch: r(1016, 56, 264, Math.max(220, height - hud - 70)),
-    banner: r(126, 92, 760, 82),
-    safe: r(0, 52, 1012, height - hud - 60),
-    bannerCenterX: 506 * s,
+    topBar: r(0, 0, 1280, 46),
+    bottomBar: r(0, 664, 1280, 28),
+    proof: r(0, 692, 1280, 28),
+    legend: r(8, 628, 920, 26),
+    watch: r(952, 54, 320, 602),
+    banner: r(80, 70, 700, 82),
+    safe: r(8, 54, 928, 600),
+    bannerCenterX: 472 * s,
   };
 }
 
 export const LAYOUT = layoutFor(1280);
+
+/** Review-shot query. Drawing code uses this so pose data stays untouched. */
+export function shotQuery() {
+  if (typeof location === 'undefined') return { review: false, scene: '', screen: '' };
+  try {
+    const params = new URLSearchParams(location.search);
+    return {
+      review: params.get('review') === '1',
+      scene: params.get('scene') || '',
+      screen: params.get('screen') || '',
+    };
+  } catch {
+    return { review: false, scene: '', screen: '' };
+  }
+}
+
+export const SHOT_CHAPTERS = {
+  blackout: '1 · HIDDEN — BREAKER BLACKOUT',
+  search: '2 · NEAR MISS — GUARD RECOVERING',
+  almanac: '3 · 2,048-MISSION ALMANAC',
+  results: '4 · GHOST · GRADE S DOSSIER',
+};
+
+/** Cover slogan. Fixed so callouts can dodge the same rect the HUD paints. */
+export const COVER_SLOGAN = {
+  text: 'Stay in the dark. Catch them in the light.',
+  x: 172,
+  y: 54,
+  w: 600,
+  h: 42,
+};
+
+export function coverSloganRect() {
+  const q = shotQuery();
+  if (!(q.review && q.scene === 'blackout')) return null;
+  return COVER_SLOGAN;
+}
+
+/** Shot 2 tension banner. Same top-center family as the cover slogan. */
+export const SEARCH_BANNER = {
+  x: 236,
+  y: 52,
+  w: 472,
+  h: 62,
+};
+
+export function searchBannerRect() {
+  const q = shotQuery();
+  if (!(q.review && q.scene === 'search')) return null;
+  return SEARCH_BANNER;
+}
+
+export function playChapter() {
+  const q = shotQuery();
+  if (!q.review) return '';
+  return SHOT_CHAPTERS[q.scene] || '';
+}
 
 /** Detection bar and the aiming cluster stacked under it with a clear gap. */
 export const HUD_CHROME = {
@@ -159,8 +214,8 @@ function paintChip(ctx, x, y, text, opts = {}) {
   const textW = measureLabel(font, full, ctx);
   const iconW = opts.icon ? 16 : 0;
   const gap = opts.icon ? 4 : 0;
-  const padX = opts.padX ?? 5;
-  const padY = opts.padY ?? 2;
+  const padX = opts.padX ?? (opts.paper ? 8 : 5);
+  const padY = opts.padY ?? (opts.paper ? 4 : 2);
   const extra = opts.extraW || 0;
   const w = Math.ceil(textW + iconW + gap + extra + padX * 2);
   const h = Math.ceil(Math.max(size, 12) + padY * 2);
@@ -170,11 +225,11 @@ function paintChip(ctx, x, y, text, opts = {}) {
   const top = y;
   ctx.save();
   ctx.globalAlpha = opts.alpha == null ? 1 : opts.alpha;
-  round(ctx, left, top, w, h, opts.radius ?? 6);
-  ctx.fillStyle = COLORS.panel;
+  round(ctx, left, top, w, h, opts.radius ?? (opts.paper ? 7 : 6));
+  ctx.fillStyle = opts.paper ? '#f3e6c8' : COLORS.panel;
   ctx.fill();
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = opts.border || COLORS.border;
+  ctx.lineWidth = opts.paper ? 2 : 1;
+  ctx.strokeStyle = opts.paper ? '#1a120c' : (opts.border || COLORS.border);
   ctx.stroke();
   if (opts.icon) opts.icon(ctx, left + padX + 8, top + h / 2);
   const textX = left + padX + iconW + gap;
@@ -182,7 +237,14 @@ function paintChip(ctx, x, y, text, opts = {}) {
   ctx.textBaseline = 'middle';
   let cursor = textX;
   for (const part of segments) {
-    drawTextOutlined(ctx, part.text, cursor, top + h / 2 + 0.5, font, part.color || COLORS.text);
+    const color = opts.paper ? '#1a120c' : (part.color || COLORS.text);
+    if (opts.paper) {
+      ctx.font = font;
+      ctx.fillStyle = color;
+      ctx.fillText(part.text, cursor, top + h / 2 + 0.5);
+    } else {
+      drawTextOutlined(ctx, part.text, cursor, top + h / 2 + 0.5, font, color);
+    }
     cursor += measureLabel(font, part.text, ctx);
   }
   ctx.restore();
