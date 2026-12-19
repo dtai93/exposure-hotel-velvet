@@ -1,7 +1,7 @@
 import { CONFIG } from '../config.js';
 import { playfield } from './playfield.js';
 
-const WARMTH = { 1: 0.02, 2: 0.035, 3: 0.028, 4: 0.03, 5: 0.03, 6: 0.028 };
+const WARMTH = { 1: 0.03, 2: 0.05, 3: 0.04, 4: 0.045, 5: 0.04, 6: 0.04 };
 
 function buildGrain() {
   const canvas = document.createElement('canvas');
@@ -30,7 +30,7 @@ function buildVignette() {
   const gradient = ctx.createRadialGradient(640, 349, 180, 640, 349, 620);
   gradient.addColorStop(0, 'rgba(0,0,0,0)');
   gradient.addColorStop(0.72, 'rgba(0,0,0,0)');
-  gradient.addColorStop(1, 'rgba(12, 8, 28, 0.16)');
+  gradient.addColorStop(1, 'rgba(48, 72, 96, 0.035)');
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   return canvas;

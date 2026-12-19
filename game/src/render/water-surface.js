@@ -151,8 +151,8 @@ function paintInnerShadow(ctx, world, body) {
       const x0 = toward === 'left' ? rx + rw : rx;
       const y0 = toward === 'up' ? ry + rh : ry;
       const shade = ctx.createLinearGradient(x0, y0, x1, y1);
-      shade.addColorStop(0, 'rgba(2, 16, 28, 0.55)');
-      shade.addColorStop(1, 'rgba(2, 16, 28, 0)');
+      shade.addColorStop(0, 'rgba(10, 90, 120, 0.22)');
+      shade.addColorStop(1, 'rgba(10, 90, 120, 0)');
       ctx.fillStyle = shade;
       ctx.fillRect(rx, ry, rw, rh);
       ctx.fillStyle = 'rgba(230, 255, 255, 0.45)';

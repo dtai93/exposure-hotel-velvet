@@ -51,7 +51,7 @@ function frostCopy(source) {
   canvas.width = source.width;
   canvas.height = source.height;
   const ctx = canvas.getContext('2d');
-  ctx.filter = 'blur(1.4px) brightness(0.92) saturate(1.15)';
+  ctx.filter = 'blur(1.4px) brightness(1.05) saturate(1.24)';
   ctx.drawImage(source, 0, 0);
   ctx.filter = 'none';
   ctx.fillStyle = 'rgba(255, 214, 160, 0.1)';

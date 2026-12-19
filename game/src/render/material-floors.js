@@ -88,25 +88,25 @@ function cellsWith(world, key) {
 
 const MARBLE = {
   2: {
-    base: '#e8d5b0',
-    cloud: 'rgba(217, 190, 140, 0.42)',
-    mist: 'rgba(255, 244, 214, 0.32)',
-    vein: 'rgba(160, 108, 42, 0.42)',
-    gold: 'rgba(201, 156, 74, 0.92)',
+    base: '#f8e8c8',
+    cloud: 'rgba(244, 214, 164, 0.26)',
+    mist: 'rgba(255, 250, 236, 0.42)',
+    vein: 'rgba(186, 128, 58, 0.32)',
+    gold: 'rgba(214, 168, 74, 0.88)',
   },
   6: {
-    base: '#f4e6d4',
-    cloud: 'rgba(214, 168, 120, 0.22)',
-    mist: 'rgba(255, 248, 236, 0.26)',
-    vein: 'rgba(150, 96, 52, 0.32)',
-    gold: 'rgba(201, 156, 74, 0.62)',
+    base: '#f8ead6',
+    cloud: 'rgba(232, 186, 132, 0.18)',
+    mist: 'rgba(255, 250, 240, 0.32)',
+    vein: 'rgba(168, 108, 58, 0.28)',
+    gold: 'rgba(212, 168, 82, 0.62)',
   },
   10: {
-    base: '#f6d4c4',
-    cloud: 'rgba(232, 140, 112, 0.22)',
-    mist: 'rgba(255, 236, 220, 0.26)',
-    vein: 'rgba(168, 84, 64, 0.34)',
-    gold: 'rgba(212, 156, 64, 0.75)',
+    base: '#f8dcc8',
+    cloud: 'rgba(240, 156, 120, 0.18)',
+    mist: 'rgba(255, 242, 228, 0.3)',
+    vein: 'rgba(176, 92, 68, 0.3)',
+    gold: 'rgba(220, 164, 72, 0.72)',
   },
 };
 
@@ -354,22 +354,22 @@ function paintMarble(ctx, world, _cells, seed) {
   if (world.id === 2) {
     ctx.save();
     ctx.globalCompositeOperation = 'soft-light';
-    ctx.fillStyle = 'rgba(255, 236, 196, 0.46)';
+    ctx.fillStyle = 'rgba(255, 226, 170, 0.4)';
     ctx.fillRect(0, 0, MAP_W, MAP_H);
     ctx.restore();
     paintBrassInlay(ctx);
   }
   const slab = 64;
   for (let x = 0; x <= MAP_W; x += slab) {
-    ctx.fillStyle = 'rgba(128, 132, 138, 0.2)';
+    ctx.fillStyle = 'rgba(186, 150, 104, 0.16)';
     ctx.fillRect(x, 0, 1, MAP_H);
-    ctx.fillStyle = 'rgba(255, 252, 248, 0.28)';
+    ctx.fillStyle = 'rgba(255, 250, 240, 0.36)';
     ctx.fillRect(x + 1, 0, 1, MAP_H);
   }
   for (let y = 0; y <= MAP_H; y += slab) {
-    ctx.fillStyle = 'rgba(128, 132, 138, 0.18)';
+    ctx.fillStyle = 'rgba(186, 150, 104, 0.14)';
     ctx.fillRect(0, y, MAP_W, 1);
-    ctx.fillStyle = 'rgba(255, 252, 248, 0.22)';
+    ctx.fillStyle = 'rgba(255, 250, 240, 0.3)';
     ctx.fillRect(0, y + 1, MAP_W, 1);
   }
 }
@@ -441,7 +441,7 @@ function paintStoneFloor(ctx, world, cells, seed) {
 }
 
 const CARPET = {
-  2: { base: [142, 31, 56], deep: [168, 40, 68], gold: '#e5b85c' },
+  2: { base: [176, 34, 62], deep: [208, 48, 76], gold: '#f0c56e' },
   3: { base: [196, 92, 48], deep: [232, 140, 72], gold: '#f0d08a' },
   4: { base: [196, 72, 88], deep: [232, 112, 104], gold: '#f0d08a' },
   5: { base: [176, 28, 52], deep: [214, 48, 72], gold: '#e5b85c' },

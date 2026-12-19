@@ -61,7 +61,7 @@ function sideSpot(actor, point) {
 }
 
 /** Open floor gets the full curve. Past a low prop the second pass is skipped, so that band stays about half as bright. Fills stay light so the red reads as danger without painting out the floor. */
-const FILL_CURVE = [[0, 0.2], [0.28, 0.13], [0.62, 0.075], [1, 0.04]];
+const FILL_CURVE = [[0, 0.28], [0.28, 0.17], [0.62, 0.1], [1, 0.05]];
 
 function fillScale(look) {
   if (look.staff) return 0.5;
@@ -157,8 +157,8 @@ export function paintConeEdges(ctx, actor, cone, zoom) {
   const points = shown.points;
   const z = Math.max(1, zoom || 1);
   const width = (look.staff ? 1.05 : 1.25) / z;
-  const nearAlpha = look.camera ? 0.72 : look.staff ? 0.38 : 0.64;
-  const farAlpha = look.camera ? 0.36 : look.staff ? 0.2 : 0.46;
+  const nearAlpha = look.camera ? 0.86 : look.staff ? 0.48 : 0.78;
+  const farAlpha = look.camera ? 0.46 : look.staff ? 0.26 : 0.56;
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';

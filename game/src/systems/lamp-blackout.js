@@ -228,10 +228,10 @@ export function drawBlackoutFloor(ctx, session) {
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
     const wash = ctx.createRadialGradient(x, y, radius * 0.08, x, y, radius);
-    wash.addColorStop(0, 'rgba(10, 12, 42, 0.94)');
-    wash.addColorStop(0.58, 'rgba(22, 27, 68, 0.88)');
-    wash.addColorStop(0.82, 'rgba(30, 22, 64, 0.42)');
-    wash.addColorStop(1, 'rgba(30, 22, 64, 0)');
+    wash.addColorStop(0, 'rgba(58, 118, 186, 0.38)');
+    wash.addColorStop(0.72, 'rgba(64, 124, 190, 0.36)');
+    wash.addColorStop(0.9, 'rgba(110, 156, 204, 0.12)');
+    wash.addColorStop(1, 'rgba(110, 156, 204, 0)');
     ctx.fillStyle = wash;
     ctx.beginPath();
     ctx.arc(x, y, radius, 0, Math.PI * 2);

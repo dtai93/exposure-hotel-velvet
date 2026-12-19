@@ -10,25 +10,26 @@ const MAP_H = ROWS * TILE;
 const HALF_W = MAP_W / 2;
 const HALF_H = MAP_H / 2;
 
-/** Royal-indigo / plum veil. Lit pools punch this back to the true floor.
- *  High alpha keeps unlit tiles at the jewel night color instead of a grey mix. */
+/** Pale morning air. A light sky wash, never a night sheet.
+ *  Alpha stays inside 0.07–0.12 so champagne marble and carpet stay bright.
+ *  Lamp pools ease it back; architectural shade is a separate pass. */
 const NIGHT = {
-  1: { hex: '#161b44', alpha: 0.96 },
-  2: { hex: '#1e1640', alpha: 0.97 },
-  3: { hex: '#1a1844', alpha: 0.94 },
-  4: { hex: '#102448', alpha: 0.55 },
-  5: { hex: '#2a1234', alpha: 0.92 },
-  6: { hex: '#1e1640', alpha: 0.94 },
-  7: { hex: '#1a1028', alpha: 0.95 },
-  8: { hex: '#0e2818', alpha: 0.88 },
-  9: { hex: '#0c2830', alpha: 0.78 },
-  10: { hex: '#1e1640', alpha: 0.93 },
-  11: { hex: '#102040', alpha: 0.72 },
-  12: { hex: '#1a1438', alpha: 0.9 },
-  13: { hex: '#2a160c', alpha: 0.82 },
-  14: { hex: '#2a101c', alpha: 0.9 },
-  15: { hex: '#121c34', alpha: 0.92 },
-  16: { hex: '#101838', alpha: 0.9 },
+  1: { hex: '#d4e4f4', alpha: 0.1 },
+  2: { hex: '#d6e6f6', alpha: 0.09 },
+  3: { hex: '#d6e6f6', alpha: 0.09 },
+  4: { hex: '#e4eef8', alpha: 0.07 },
+  5: { hex: '#d4e4f4', alpha: 0.1 },
+  6: { hex: '#d8e6f4', alpha: 0.09 },
+  7: { hex: '#d4e2f2', alpha: 0.1 },
+  8: { hex: '#d6eae8', alpha: 0.08 },
+  9: { hex: '#d4eaf0', alpha: 0.08 },
+  10: { hex: '#d6e6f6', alpha: 0.09 },
+  11: { hex: '#e2eef8', alpha: 0.07 },
+  12: { hex: '#d6e4f4', alpha: 0.09 },
+  13: { hex: '#f0e4d4', alpha: 0.08 },
+  14: { hex: '#e8dce8', alpha: 0.09 },
+  15: { hex: '#d6e2f2', alpha: 0.09 },
+  16: { hex: '#d8e6f8', alpha: 0.08 },
 };
 
 const WARM_LIGHT = new Set([
@@ -335,24 +336,23 @@ function lobbyShade(tiles, grid) {
       const cell = tiles[row][col];
       if (!cell || cell.kind === 'wall' || cell.kind === 'glass' || cell.kind === 'column' || cell.kind === 'water') continue;
       const wood = cell.floor === '_' || cell.char === '_';
-      const deep = cell.kind === 'shadow';
-      if (!wood && !deep) continue;
+      if (!wood || cell.kind === 'shadow') continue;
       const level = grid[row][col];
-      if (!deep && level >= 0.42) continue;
-      const strength = deep ? 1 : Math.max(0, Math.min(1, (0.42 - level) / 0.28));
+      if (level >= 0.42) continue;
+      const strength = Math.max(0, Math.min(1, (0.42 - level) / 0.28));
       cells.push({ col, row, strength });
     }
   }
   return cells;
 }
 
-/** Royal-indigo on dim wood. Marble stays warm and is not shaded here. */
+/** Cool morning shade on dim wood. Marble is not shaded here. Alpha stays 0.18–0.26. */
 function paintLobbyShade(ctx, cells, top) {
   ctx.save();
   ctx.globalCompositeOperation = 'source-over';
   for (const cell of cells) {
-    const alpha = (0.12 + 0.16 * cell.strength);
-    ctx.fillStyle = `rgba(18, 14, 52, ${alpha.toFixed(3)})`;
+    const alpha = 0.18 + 0.08 * cell.strength;
+    ctx.fillStyle = `rgba(108, 142, 174, ${alpha.toFixed(3)})`;
     ctx.fillRect(cell.col * TILE, top + cell.row * TILE, TILE, TILE);
   }
   ctx.restore();
@@ -419,7 +419,7 @@ function windowLights(tiles) {
         found.push({
           col,
           row,
-          color: '#c5d6ff',
+          color: '#ffd7a6',
           radius: 3.15,
           type: 'moon',
           cone: dir.name,
@@ -526,9 +526,9 @@ function bakeSheen(world, lights) {
     ctx.translate(light.origin.x, light.origin.y + (polished ? 10 : 4));
     ctx.rotate(0.35 + (light.index % 4) * 0.18);
     const len = Math.min(68, light.radius * (polished ? 0.34 : 0.22));
-    const tone = wet ? { r: 214, g: 246, b: 255 } : { r: 255, g: 236, b: 206 };
+    const tone = wet ? { r: 214, g: 246, b: 255 } : { r: 255, g: 196, b: 120 };
     const fade = ctx.createRadialGradient(0, 0, 1, 0, 0, len);
-    fade.addColorStop(0, rgba(tone, polished ? 0.72 : 0.5));
+    fade.addColorStop(0, rgba(tone, polished ? 0.34 : 0.26));
     fade.addColorStop(1, rgba(tone, 0));
     ctx.fillStyle = fade;
     ctx.scale(polished ? 2.15 : 1.5, 0.32);
@@ -575,53 +575,47 @@ function fillLight(ctx, light, gain, time, mode) {
     || light.raw.type === 'moon' || light.raw.type === 'street' || light.raw.type === 'bulb';
   if (mode === 'punch') {
     const alpha = Math.min(1, gain);
-    // Hold a full punch across the dim-and-lit body of the lamp, then a short
-    // falloff so the indigo veil returns as a crisp edge. Gameplay light is untouched.
+    // Soft mask. Alpha lifts the twilight veil; the amber is the later screen pass.
+    // Gameplay light is untouched.
+    const core = warmOn ? '255,176,72' : '255,210,150';
+    const halo = warmOn ? '255,196,110' : '230,214,190';
+    const edge = warmOn ? '255,214,150' : '220,210,196';
     if (wide && light.tightPool) {
-      const core = warmOn ? '255,196,110' : '255,220,170';
-      const ring = warmOn ? '255,214,136' : '255,236,200';
-      const edge = warmOn ? '255,226,164' : '255,244,220';
-      gradient.addColorStop(0, `rgba(${core},${0.99 * alpha})`);
-      gradient.addColorStop(0.46, `rgba(${ring},${0.98 * alpha})`);
-      gradient.addColorStop(0.62, `rgba(${edge},${0.55 * alpha})`);
-      gradient.addColorStop(0.74, `rgba(${edge},0)`);
+      gradient.addColorStop(0, `rgba(${core},${(0.78 * alpha).toFixed(3)})`);
+      gradient.addColorStop(0.28, `rgba(${halo},${(0.48 * alpha).toFixed(3)})`);
+      gradient.addColorStop(0.55, `rgba(${edge},${(0.2 * alpha).toFixed(3)})`);
+      gradient.addColorStop(0.82, `rgba(${edge},${(0.05 * alpha).toFixed(3)})`);
       gradient.addColorStop(1, `rgba(${edge},0)`);
     } else if (wide) {
-      const core = warmOn ? '255,204,120' : '255,246,230';
-      const halo = warmOn ? '255,220,150' : '255,255,255';
-      gradient.addColorStop(0, `rgba(${core},${0.99 * alpha})`);
-      gradient.addColorStop(0.5, `rgba(${halo},${0.97 * alpha})`);
-      gradient.addColorStop(0.68, `rgba(${halo},${0.42 * alpha})`);
-      gradient.addColorStop(0.8, `rgba(${halo},0)`);
-      gradient.addColorStop(1, `rgba(${halo},0)`);
+      gradient.addColorStop(0, `rgba(${core},${(0.82 * alpha).toFixed(3)})`);
+      gradient.addColorStop(0.3, `rgba(${halo},${(0.5 * alpha).toFixed(3)})`);
+      gradient.addColorStop(0.58, `rgba(${edge},${(0.2 * alpha).toFixed(3)})`);
+      gradient.addColorStop(0.84, `rgba(${edge},${(0.04 * alpha).toFixed(3)})`);
+      gradient.addColorStop(1, `rgba(${edge},0)`);
     } else if (mid) {
-      const core = warmOn ? '255,196,100' : '255,246,230';
-      const halo = warmOn ? '255,216,140' : '255,255,255';
-      gradient.addColorStop(0, `rgba(${core},${0.99 * alpha})`);
-      gradient.addColorStop(0.42, `rgba(${halo},${0.96 * alpha})`);
-      gradient.addColorStop(0.58, `rgba(${halo},${0.36 * alpha})`);
-      gradient.addColorStop(0.7, `rgba(${halo},0)`);
-      gradient.addColorStop(1, `rgba(${halo},0)`);
+      gradient.addColorStop(0, `rgba(${core},${(0.76 * alpha).toFixed(3)})`);
+      gradient.addColorStop(0.24, `rgba(${halo},${(0.42 * alpha).toFixed(3)})`);
+      gradient.addColorStop(0.52, `rgba(${edge},${(0.16 * alpha).toFixed(3)})`);
+      gradient.addColorStop(0.8, `rgba(${edge},${(0.03 * alpha).toFixed(3)})`);
+      gradient.addColorStop(1, `rgba(${edge},0)`);
     } else {
-      const core = warmOn ? '255,186,92' : '255,246,230';
-      const halo = warmOn ? '255,210,130' : '255,255,255';
-      gradient.addColorStop(0, `rgba(${core},${0.98 * alpha})`);
-      gradient.addColorStop(0.36, `rgba(${halo},${0.92 * alpha})`);
-      gradient.addColorStop(0.52, `rgba(${halo},${0.22 * alpha})`);
-      gradient.addColorStop(0.64, `rgba(${halo},0)`);
-      gradient.addColorStop(1, `rgba(${halo},0)`);
+      gradient.addColorStop(0, `rgba(${core},${(0.68 * alpha).toFixed(3)})`);
+      gradient.addColorStop(0.22, `rgba(${halo},${(0.34 * alpha).toFixed(3)})`);
+      gradient.addColorStop(0.48, `rgba(${edge},${(0.12 * alpha).toFixed(3)})`);
+      gradient.addColorStop(0.74, `rgba(${edge},0)`);
+      gradient.addColorStop(1, `rgba(${edge},0)`);
     }
   } else {
     const color = warmOn ? {
-      r: Math.round(light.color.r * 0.16 + 255 * 0.84),
-      g: Math.round(light.color.g * 0.16 + 168 * 0.84),
-      b: Math.round(light.color.b * 0.1 + 64 * 0.9),
+      r: Math.round(light.color.r * 0.28 + 255 * 0.72),
+      g: Math.round(light.color.g * 0.28 + 164 * 0.72),
+      b: Math.round(light.color.b * 0.22 + 64 * 0.78),
     } : light.color;
-    const alpha = 0.94 * gain;
-    gradient.addColorStop(0, rgba(color, alpha));
-    gradient.addColorStop(0.14, rgba(color, (warmOn ? 0.74 : 0.62) * alpha));
-    gradient.addColorStop(0.36, rgba(color, (warmOn ? 0.3 : 0.2) * alpha));
-    gradient.addColorStop(0.62, rgba(color, (warmOn ? 0.08 : 0.04) * alpha));
+    const alpha = 0.62 * gain;
+    gradient.addColorStop(0, rgba(color, alpha * 0.82));
+    gradient.addColorStop(0.22, rgba(color, alpha * (warmOn ? 0.5 : 0.38)));
+    gradient.addColorStop(0.5, rgba(color, alpha * (warmOn ? 0.2 : 0.12)));
+    gradient.addColorStop(0.78, rgba(color, alpha * 0.05));
     gradient.addColorStop(1, rgba(color, 0));
   }
   ctx.fillStyle = gradient;
@@ -720,7 +714,7 @@ export function createLightingCompositor() {
     const lights = rawLights.map((light, index) => prepareLight(light, index, segments, world.tiles));
     if (world.id === 2) {
       for (const light of lights) {
-        if (light.raw.type === 'moon') light.visualMul = 0.25;
+        if (light.raw.type === 'moon') light.visualMul = 0.62;
         if (light.raw.type === 'chandelier') light.tightPool = true;
       }
     }
@@ -766,8 +760,8 @@ export function createLightingCompositor() {
     ctx.globalCompositeOperation = 'destination-out';
     ctx.drawImage(punch.canvas, 0, 0, MAP_W, MAP_H);
     ctx.globalCompositeOperation = 'source-over';
-    // Crisp royal-indigo shadow tiles so lit pools stay the bright read.
-    ctx.fillStyle = 'rgba(12, 10, 40, 0.38)';
+    // Architectural shade: light sky-slate, about 0.22, still shows the floor.
+    ctx.fillStyle = 'rgba(102, 138, 172, 0.22)';
     for (const cell of data.shadows) {
       ctx.fillRect(cell.col * TILE, cell.row * TILE, TILE, TILE);
     }
@@ -797,15 +791,15 @@ export function createLightingCompositor() {
       ctx.drawImage(overlay.canvas, 0, top);
       if (data.shade?.length) paintLobbyShade(ctx, data.shade, top);
       ctx.globalCompositeOperation = 'screen';
-      ctx.globalAlpha = world.id === 6 ? 0.22 : world.id === 2 ? 0.14 : 0.12;
+      ctx.globalAlpha = world.id === 6 ? 0.16 : world.id === 2 ? 0.18 : 0.14;
       ctx.drawImage(punch.canvas, 0, top, MAP_W, MAP_H);
       ctx.globalCompositeOperation = 'soft-light';
-      ctx.globalAlpha = world.id === 2 ? 0.16 : 0.22;
+      ctx.globalAlpha = world.id === 2 ? 0.3 : 0.22;
       ctx.drawImage(tint.canvas, 0, top, MAP_W, MAP_H);
       ctx.globalCompositeOperation = 'screen';
-      ctx.globalAlpha = world.id === 2 ? 0.14 : 0.12;
+      ctx.globalAlpha = world.id === 2 ? 0.16 : 0.12;
       ctx.drawImage(tint.canvas, 0, top, MAP_W, MAP_H);
-      ctx.globalAlpha = world.id === 2 ? 0.3 : 0.32;
+      ctx.globalAlpha = world.id === 2 ? 0.22 : 0.16;
       ctx.drawImage(data.sheen, 0, top, MAP_W, MAP_H);
       paintBloom(ctx, tint.canvas, bloomQuarter, bloomBlur, top);
       ctx.globalCompositeOperation = 'source-over';
@@ -830,7 +824,7 @@ function paintBloom(ctx, source, quarter, blur, top) {
   blur.ctx.filter = 'none';
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  ctx.globalAlpha = 0.24;
+  ctx.globalAlpha = 0.18;
   ctx.drawImage(blur.canvas, 0, top, MAP_W, MAP_H);
   ctx.restore();
 }
@@ -890,7 +884,7 @@ function paintFixtures(ctx, lights, time, top) {
 function paintChandelier(ctx, x, y, index) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  paintGlow(ctx, x, y, 48, { r: 255, g: 214, b: 140 }, 0.92);
+  paintGlow(ctx, x, y, 48, { r: 255, g: 186, b: 96 }, 0.58);
   ctx.restore();
   ctx.strokeStyle = '#c48a3a';
   ctx.lineWidth = 2.2;
@@ -969,7 +963,7 @@ function paintBulb(ctx, x, y, light, type) {
   const tungsten = type === 'pendant' || type === 'lamp' || type === 'downlight' || type === 'candle' || type === 'bulb' || type === 'banker';
   const glow = type === 'pendant' ? 26 : type === 'candle' ? 12 : tungsten ? 18 : 14;
   const tint = tungsten ? { r: 255, g: 186, b: 96 } : color;
-  paintGlow(ctx, x, y, glow, tint, type === 'emergency' ? 0.4 : tungsten ? 0.74 : 0.62);
+  paintGlow(ctx, x, y, glow, tint, type === 'emergency' ? 0.34 : tungsten ? 0.52 : 0.44);
   ctx.restore();
   if (type === 'pendant') {
     ctx.strokeStyle = '#3a342c';
@@ -1054,7 +1048,7 @@ function paintPoolLight(ctx, x, y, light) {
 function paintSconce(ctx, x, y, light) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  paintGlow(ctx, x, y, 26, { r: 255, g: 214, b: 140 }, 0.94);
+  paintGlow(ctx, x, y, 26, { r: 255, g: 186, b: 96 }, 0.56);
   ctx.restore();
   ctx.fillStyle = '#8a6230';
   ctx.fillRect(x - 2.1, y - 10, 4.2, 20);

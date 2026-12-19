@@ -180,13 +180,9 @@ export function paintRouteReplay(ctx, world, route, x, y, w, h, unseen, options 
     mapW = dw;
     mapH = dh;
     ctx.save();
-    ctx.filter = 'brightness(1.14) saturate(1.28)';
+    ctx.filter = 'brightness(1.08) saturate(1.22)';
     ctx.drawImage(plate, mapX, mapY, mapW, mapH);
     ctx.filter = 'none';
-    if (noir) {
-      ctx.fillStyle = 'rgba(22, 16, 40, 0.1)';
-      ctx.fillRect(mapX, mapY, mapW, mapH);
-    }
     ctx.restore();
   } else if (world?.tiles) {
     for (let row = 0; row < rows; row += 1) {
